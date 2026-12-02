@@ -1,0 +1,23 @@
+{
+  "formato": 1,
+  "id": "gmh.termo",
+  "nome": "Termo",
+  "versao": "1.0",
+  "autor": "e_Almeida25",
+  "autorLink": "https://github.com/enzoleite78-svg",
+  "icone": "🔤",
+  "descricao": "O jogo de adivinhar a palavra do dia (Termo) numa aba do GameModeHub. Ótimo para uma partida rápida entre um jogo e outro. Precisa de internet.",
+  "appOriginal": {
+    "nome": "Termo",
+    "autor": "Fernando Serboncini",
+    "link": "https://term.ooo"
+  },
+  "pagina": {
+    "titulo": "Termo",
+    "subtitulo": "Descubra a palavra em 6 tentativas. Clique na página e comece a digitar.",
+    "web": "https://term.ooo",
+    "secoes": [
+      { "titulo": "", "itens": [ { "tipo": "link", "icone": "🌐", "texto": "Abrir no navegador", "url": "https://term.ooo" } ] }
+    ]
+  }
+}

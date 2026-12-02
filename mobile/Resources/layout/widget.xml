@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@drawable/widget_fundo" android:padding="6dp">
+        <ImageButton android:id="@+id/wLigar" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@drawable/w_raio" android:contentDescription="Ligar PC" android:padding="10dp" android:scaleType="fitCenter" />
+        <ImageButton android:id="@+id/wModo" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@drawable/w_tv" android:contentDescription="Modo favorito" android:padding="10dp" android:scaleType="fitCenter" />
+        <ImageButton android:id="@+id/wVolMenos" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@drawable/w_volmenos" android:contentDescription="Volume menos" android:padding="10dp" android:scaleType="fitCenter" />
+        <ImageButton android:id="@+id/wPlay" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@drawable/w_play" android:contentDescription="Tocar ou pausar" android:padding="10dp" android:scaleType="fitCenter" />
+        <ImageButton android:id="@+id/wVolMais" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@drawable/w_volume" android:contentDescription="Volume mais" android:padding="10dp" android:scaleType="fitCenter" />
+        <ImageButton android:id="@+id/wRestaurar" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:src="@drawable/w_restaurar" android:contentDescription="Restaurar desktop" android:padding="10dp" android:scaleType="fitCenter" />
+</LinearLayout>

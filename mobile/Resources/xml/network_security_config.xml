@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  O PC fala HTTP sem HTTPS (não tem certificado na rede de casa).
+  O Android não deixa limitar "só IPs locais" por faixa aqui, então o próprio app recusa qualquer endereço
+  que não seja de rede local/VPN (veja PcClient.EnderecoPermitido). Tudo o resto do sistema continua só HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

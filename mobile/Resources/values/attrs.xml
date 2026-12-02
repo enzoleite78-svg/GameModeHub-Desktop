@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- estilos usados pelo código para criar botões/cartões -->
+    <attr name="gmhTonal" format="reference" />
+    <attr name="gmhTexto" format="reference" />
+    <attr name="gmhContorno" format="reference" />
+    <attr name="gmhIcone" format="reference" />
+    <attr name="gmhCartao" format="reference" />
+    <attr name="gmhChip" format="reference" />
+    <attr name="gmhChipFiltro" format="reference" />
+</resources>

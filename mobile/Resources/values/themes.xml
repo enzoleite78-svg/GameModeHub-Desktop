@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema base: Material 3, segue claro/escuro do sistema. Com "Cor do sistema" usa Material You (Android 12+). -->
+    <style name="Tema.Gmh" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#2BBF73</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#B6F2CF</item>
+        <item name="colorOnPrimaryContainer">#00210F</item>
+        <item name="colorSecondaryContainer">#CDE9D7</item>
+        <item name="colorOnSecondaryContainer">#092015</item>
+        <item name="gmhTonal">@style/Widget.Material3.Button.TonalButton</item>
+        <item name="gmhTexto">@style/Widget.Material3.Button.TextButton</item>
+        <item name="gmhContorno">@style/Widget.Material3.Button.OutlinedButton</item>
+        <item name="gmhIcone">@style/Widget.Material3.Button.IconButton.Filled.Tonal</item>
+        <item name="gmhCartao">@style/Widget.Material3.CardView.Filled</item>
+        <item name="gmhChip">@style/Widget.Material3.Chip.Assist</item>
+        <item name="gmhChipFiltro">@style/Widget.Material3.Chip.Filter</item>
+    </style>
+
+    <!-- Tela de compartilhar: transparente, só mostra o diálogo -->
+    <style name="Tema.Gmh.Transparente" parent="Tema.Gmh">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+
+    <!-- Cores de destaque escolhidas em Ajustes (sobrepõem o tema) -->
+    <style name="Cor.Verde" parent="">
+        <item name="colorPrimary">#2BBF73</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#B6F2CF</item><item name="colorOnPrimaryContainer">#00210F</item>
+        <item name="colorSecondaryContainer">#CDE9D7</item><item name="colorOnSecondaryContainer">#092015</item>
+    </style>
+    <style name="Cor.Azul" parent="">
+        <item name="colorPrimary">#3B82F6</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D6E3FF</item><item name="colorOnPrimaryContainer">#001B3E</item>
+        <item name="colorSecondaryContainer">#D8E2F7</item><item name="colorOnSecondaryContainer">#111C2B</item>
+    </style>
+    <style name="Cor.Laranja" parent="">
+        <item name="colorPrimary">#F56A0E</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFDBCB</item><item name="colorOnPrimaryContainer">#341000</item>
+        <item name="colorSecondaryContainer">#F9DDD1</item><item name="colorOnSecondaryContainer">#2B160C</item>
+    </style>
+    <style name="Cor.Roxo" parent="">
+        <item name="colorPrimary">#8B5CF6</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#E9DDFF</item><item name="colorOnPrimaryContainer">#22005D</item>
+        <item name="colorSecondaryContainer">#E8DEF8</item><item name="colorOnSecondaryContainer">#1D192B</item>
+    </style>
+    <style name="Cor.Rosa" parent="">
+        <item name="colorPrimary">#E5487F</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFD9E2</item><item name="colorOnPrimaryContainer">#3E001D</item>
+        <item name="colorSecondaryContainer">#FFD9E2</item><item name="colorOnSecondaryContainer">#2B151C</item>
+    </style>
+    <style name="Cor.Ciano" parent="">
+        <item name="colorPrimary">#0EA5C6</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#B8EAFF</item><item name="colorOnPrimaryContainer">#001F28</item>
+        <item name="colorSecondaryContainer">#CDE6F0</item><item name="colorOnSecondaryContainer">#061E26</item>
+    </style>
+</resources>

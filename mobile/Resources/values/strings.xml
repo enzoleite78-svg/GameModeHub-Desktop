@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GameModeHub</string>
+    <string name="tile_ligar">Ligar PC</string>
+    <string name="tile_modo">Modo favorito</string>
+    <string name="widget_nome">GameModeHub</string>
+    <string name="canal_controle">Controle rápido</string>
+    <string name="canal_avisos">Avisos do PC</string>
+    <string name="compartilhar">Enviar para o PC</string>
+</resources>

@@ -1,0 +1,43 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>GameModeHubMobile</RootNamespace>
+    <ApplicationId>com.companyname.gamemodehubmobile</ApplicationId>
+    <ApplicationVersion>7</ApplicationVersion>
+    <ApplicationDisplayVersion>5.2</ApplicationDisplayVersion>
+    <ApplicationTitle>GameModeHub</ApplicationTitle>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- um .apk que roda em qualquer celular (ARM e ARM64) -->
+    <RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
+    <NoWarn>$(NoWarn);CA1416;CA1422;XA4218</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- sem redução (trimming): no .NET 10 ela pede um pacote ainda não publicado -->
+    <AndroidLinkMode>None</AndroidLinkMode>
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- CORREÇÃO 5.1: os "marshal methods" do Release faziam o app fechar ao abrir
+         (UnsatisfiedLinkError em App.onCreate). Com eles desligados, o Release liga o código igual ao Debug. -->
+    <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <!-- chave fixa: as próximas versões instalam por cima sem desinstalar -->
+    <AndroidKeyStore>True</AndroidKeyStore>
+    <AndroidSigningKeyStore>gmh.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>gmh</AndroidSigningKeyAlias>
+    <!-- a senha NÃO fica no repositório: defina a variável de ambiente GMH_KEYSTORE_PASS antes de compilar -->
+    <AndroidSigningStorePass>env:GMH_KEYSTORE_PASS</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>env:GMH_KEYSTORE_PASS</AndroidSigningKeyPass>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Xamarin.AndroidX.AppCompat" Version="1.8.0" />
+    <PackageReference Include="Xamarin.Google.Android.Material" Version="1.14.0.6" />
+    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.17" />
+  </ItemGroup>
+</Project>

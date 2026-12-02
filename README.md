@@ -1,18 +1,75 @@
-GameModeHub é um aplicativo desktop avançado desenvolvido em C# (.NET 8 / WPF), (feito 99% com o google gemini), projetado para centralizar, 
-otimizar e dar total liberdade de personalização à sua experiência de jogos no Windows.
-Ele oferece desde automação de processos e controle de hardware até uma interface totalmente customizável e
-integração móvel via servidor HTTP local.
-Ele foi feito pra quem quer otimzar seu tempo quando quer jogar, 
-botões customizaveis pra escolher qual monitor voce quer jogar,
-se vc tem multiplos monitores vc apenas aperta um botao e so o monitor
-principal fica ligado e ja executa o modo steam bigpicture (ou o laucher de sua preferencia),
-fecha todos os apps selecionados por vc no memu de configurações automaticamente.
-varios atalhos para o usuario criar para otimizar mais ainda o tempo 
-se você joga na apenas na tv, ou se seu Desktop fica ligado o monitor e em uma tv 
-esse aplicativo foi feito pra você, ele desliga o monitor e apenas liga a tv com o modo jogo,
-so pegar o controle e sentar no sofá,  existe um app mobile que desenvolvi,  
-e ja esta tudo funcionando só preciso dar os ultimos ajustes para ser lançado,
-mas ele foi desenvolvido pensado em quem joga com o pc na tv,
-ja que vc nao vai precisar pegar o mouse nem o teclado pra precisar aceitar os termos nos jogos, 
-tudo feito pelo app no celular, com trackpad e teclado virtual,
-ele vira literalmente um controle remoto para o pc.
+# GameModeHub
+
+Controle de **modos de jogo para o PC Windows**: com um clique (ou pelo celular, ou pelo controle do Xbox) ele acende só a tela que você quer, troca o áudio, fecha os programas que atrapalham, limpa a RAM, liga o HDR do jogo e abre o Steam Big Picture. Ao restaurar, tudo volta como estava.
+
+Pensado para quem joga no PC pela TV: sem mouse e sem teclado, tudo pelo celular (trackpad, teclado virtual, volume, mídia) ou pelo controle.
+
+> 🤖 **Feito com ajuda de IA.** Este projeto foi criado por **e_Almeida25** com ajuda de inteligência artificial: começou com o Google Gemini e hoje é desenvolvido com o **Claude Code** (Anthropic). A direção, os testes e as decisões são do criador; boa parte do código foi escrito pela IA. Leia o código e use por sua conta e risco.
+
+## Baixar
+
+Vá em **[Releases](../../releases/latest)** e baixe:
+
+| Arquivo | O que é |
+|---|---|
+| `GameModeHub.exe` | Edição **Padrão** (tudo: addons, loja de temas, HDR por jogo, EmuSync, limpeza) |
+| `GameModeHub-Lite.exe` | Edição **Lite** (só o essencial: modos, programas, celular, controle) |
+| `GameModeHub.apk` | App do **celular** (Android) |
+| `SHA256SUMS.txt` | Códigos para conferir se o arquivo baixado está íntegro |
+
+Não precisa instalar nada (o .NET já vem dentro). Dois cliques e pronto. O Windows pode mostrar o aviso do *SmartScreen*, porque o programa ainda não é assinado digitalmente.
+
+As duas edições usam os mesmos modos e configurações, mas **não abrem ao mesmo tempo**.
+
+## Atualizar
+
+Em **Geral → Atualizações → Verificar agora**. Se houver versão nova, o botão **Baixar e instalar agora** baixa o arquivo da sua edição, confere o SHA-256, guarda uma cópia da versão atual na pasta `backup-atualizacao` (ao lado do programa), troca e abre de novo.
+
+Versões antigas (4.x) só abrem a página da release para você baixar à mão.
+
+### Como as versões são numeradas
+1.0 foi em `.bat`, 2.0 em Python e este app é a série **3.x** (a atual: 3.4.N). A *tag* da release é `v4.N.0` (ex.: 3.4.14 → `v4.14.0`) de propósito, para que as versões que ainda usavam a numeração 4.x consigam enxergar a atualização.
+
+## O que tem
+
+- **Modos**: telas, áudio, energia, HDR, programas a fechar/abrir, launcher (Steam Big Picture etc.), atalho de teclado, atalho na área de trabalho.
+- **Otimizador** por modo: Silencioso / Desempenho / Turbo.
+- **Programas**: varredura que só oferece o que é seguro fechar (sem Windows, drivers, antivírus e anti-cheat).
+- **HDR nos jogos** (Padrão): liga o HDR quando um jogo abre e desliga quando fecha.
+- **Celular**: controle remoto completo pela rede local, com pareamento por QR code.
+- **Addons** (Padrão): loja de addons e de temas, EmuSync (sincronização de saves) e Limpeza (BleachBit) dentro do app.
+- **Temas**: Escuro, OLED, Azul, Claro e pacotes de vidro transparente.
+
+## Pastas
+
+- `desktop/` — app do PC (WPF, .NET 10). Notas de cada versão em `desktop/MUDANCAS-*.md`.
+- `mobile/` — app do celular (Android, .NET 10).
+- Loja de addons e temas: repositório [GameModeHub-Addons](https://github.com/enzoleite78-svg/GameModeHub-Addons).
+
+## Compilar
+
+```powershell
+# PC (Padrão)
+dotnet publish desktop/GameModeHub.csproj -c Release -o publish
+# PC (Lite)
+dotnet publish desktop/GameModeHub.csproj -c Release -p:Lite=true -o publish-lite
+```
+
+O app do celular é assinado com uma chave privada que **não** está neste repositório. Para compilar o seu: crie o seu `gmh.keystore`, aponte `GMH_KEYSTORE_PASS` com a senha e rode `dotnet build mobile/GameModeHubMobile.csproj -c Release`. (Se a chave for outra, o seu APK não instala por cima do oficial.)
+
+## Segurança
+
+- O servidor do celular só aceita aparelhos pareados (token) e só na rede local (ou VPN, se você ligar).
+- Addons são declarativos (sem código executável); programas integrados só vêm de addons com selo **Oficial**, com SHA-256 fixo.
+- Atualizações e downloads sempre conferem SHA-256.
+- Achou um problema de segurança? Abra uma *issue* sem detalhes sensíveis ou fale com o criador.
+
+## Créditos
+
+- **e_Almeida25** — criador e direção do projeto.
+- Desenvolvido com o **Claude Code** (Anthropic) e, no começo, com o Google Gemini.
+- Integrações de terceiros (cada uma com a licença do seu autor): [EmuSync](https://github.com/emu-sync/EmuSync), [BleachBit](https://github.com/bleachbit/bleachbit) (GPL-3.0), [term.ooo](https://term.ooo).
+
+## Licença
+
+Ainda não definida pelo criador. Enquanto isso, valem os direitos autorais padrão (código visível, mas sem permissão de redistribuição).

@@ -1,0 +1,18 @@
+bin/
+obj/
+publish/
+publish-lite/
+dist/
+out-*/
+*.user
+.vs/
+data/
+backup-atualizacao/
+# chaves e senhas NUNCA vão para o GitHub
+*.keystore
+*.jks
+*.pfx
+*.p12
+*.pem
+.env
+keystore-pass.txt
