@@ -1,0 +1,11 @@
+GameModeHub
+===========
+
+Controle de modos de jogo para o PC (telas, áudio, programas, energia, HDR, celular).
+
+Como abrir: pelo atalho "GameModeHub" no Menu Iniciar (ou na área de trabalho, se você marcou).
+Atualizar: dentro do app, em Geral > Atualizações > Verificar agora.
+Seus modos e configurações ficam em %APPDATA%\GameModeHub e não são apagados ao atualizar.
+
+Projeto feito com ajuda de IA (Claude Code). Código e versões:
+https://github.com/enzoleite78-svg/GameModeHub-Desktop

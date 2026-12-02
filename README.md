@@ -1,4 +1,4 @@
-# GameModeHub
+﻿# GameModeHub
 
 Controle de **modos de jogo para o PC Windows**: com um clique (ou pelo celular, ou pelo controle do Xbox) ele acende só a tela que você quer, troca o áudio, fecha os programas que atrapalham, limpa a RAM, liga o HDR do jogo e abre o Steam Big Picture. Ao restaurar, tudo volta como estava.
 
@@ -12,12 +12,14 @@ Vá em **[Releases](../../releases/latest)** e baixe:
 
 | Arquivo | O que é |
 |---|---|
-| `GameModeHub.exe` | Edição **Padrão** (tudo: addons, loja de temas, HDR por jogo, EmuSync, limpeza) |
-| `GameModeHub-Lite.exe` | Edição **Lite** (só o essencial: modos, programas, celular, controle) |
+| `GameModeHub-Setup.exe` | **Instalador** da edição Padrão (recomendado): instala só para o seu usuário, cria atalho no Menu Iniciar e permite atualizar pelo próprio app |
+| `GameModeHub-Lite-Setup.exe` | **Instalador** da edição Lite |
+| `GameModeHub.exe` | Edição **Padrão** portátil (tudo: addons, loja de temas, HDR por jogo, EmuSync, limpeza) |
+| `GameModeHub-Lite.exe` | Edição **Lite** portátil (só o essencial: modos, programas, celular, controle) |
 | `GameModeHub.apk` | App do **celular** (Android) |
 | `SHA256SUMS.txt` | Códigos para conferir se o arquivo baixado está íntegro |
 
-Não precisa instalar nada (o .NET já vem dentro). Dois cliques e pronto. O Windows pode mostrar o aviso do *SmartScreen*, porque o programa ainda não é assinado digitalmente.
+Os `.exe` portáteis não precisam de instalação (o .NET já vem dentro): dois cliques e pronto. O instalador não pede administrador. Ao desinstalar, ele pergunta se você quer apagar também seus modos e configurações (o padrão é **não** apagar). O Windows pode mostrar o aviso do *SmartScreen*, porque o programa ainda não é assinado digitalmente.
 
 As duas edições usam os mesmos modos e configurações, mas **não abrem ao mesmo tempo**.
 
@@ -44,6 +46,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 
 - `desktop/` — app do PC (WPF, .NET 10). Notas de cada versão em `desktop/MUDANCAS-*.md`.
 - `mobile/` — app do celular (Android, .NET 10).
+- `installer/` — script do instalador (Inno Setup 6).
 - Loja de addons e temas: repositório [GameModeHub-Addons](https://github.com/enzoleite78-svg/GameModeHub-Addons).
 
 ## Compilar
