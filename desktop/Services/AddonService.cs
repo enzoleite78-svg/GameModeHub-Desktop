@@ -157,7 +157,6 @@ namespace GameModeHub.Services
         public string Sha256 { get; set; } = "";
         public string AppOriginal { get; set; } = "";
 
-        [JsonIgnore] public bool Embutido { get; set; }
     }
 
     public static class AddonService
@@ -340,48 +339,6 @@ namespace GameModeHub.Services
             return m;
         }
 
-        /// <summary>Addons oficiais que já vêm dentro do .exe (funcionam sem internet).</summary>
-        public static List<(ItemLoja item, string json)> Embutidos()
-        {
-            var lista = new List<(ItemLoja, string)>();
-            var asm = Assembly.GetExecutingAssembly();
-            foreach (var nome in asm.GetManifestResourceNames().Where(n => n.StartsWith("addon.", StringComparison.Ordinal)))
-            {
-                try
-                {
-                    using var s = asm.GetManifestResourceStream(nome);
-                    using var r = new StreamReader(s, Encoding.UTF8);
-                    var json = r.ReadToEnd();
-                    var m = JsonSerializer.Deserialize<AddonManifest>(json, Json);
-                    Validar(m);
-                    lista.Add((new ItemLoja
-                    {
-                        Id = m.Id, Nome = m.Nome, Versao = m.Versao, Autor = m.Autor, Descricao = m.Descricao, Icone = m.Icone,
-                        Oficial = true, Embutido = true, AppOriginal = m.AppOriginal?.Nome ?? ""
-                    }, json));
-                }
-                catch (Exception ex) { Log.Warn($"Addon embutido {nome}: {ex.Message}"); }
-            }
-            return lista;
-        }
-
-        public static AddonManifest InstalarEmbutido(string id)
-        {
-            var (item, json) = Embutidos().FirstOrDefault(e => e.item.Id == id);
-            if (item == null) throw new InvalidOperationException("addon não encontrado");
-            var m = JsonSerializer.Deserialize<AddonManifest>(json, Json);
-            Validar(m);
-            var tmp = Path.Combine(Paths.AddonsDir, ".tmp-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tmp);
-            try
-            {
-                File.WriteAllText(Path.Combine(tmp, "manifest.json"), json, new UTF8Encoding(false));
-                Finalizar(tmp, m, true);
-            }
-            catch { try { Directory.Delete(tmp, true); } catch { } throw; }
-            return m;
-        }
-
         static void Finalizar(string tmp, AddonManifest m, bool oficial)
         {
             File.WriteAllText(Path.Combine(tmp, ".origem"), oficial ? "oficial" : "importado");
@@ -426,7 +383,12 @@ namespace GameModeHub.Services
         // ---------- loja ----------
         public static async Task<List<ItemLoja>> LerLoja()
         {
-            var json = await Http.GetStringAsync(BaseLoja + "catalogo.json");
+            var bytesCat = await Http.GetByteArrayAsync(BaseLoja + "catalogo.json");
+            // NOVO 3.4.15: só vale o selo ✔ Oficial se o catálogo estiver assinado pelo criador
+            LojaAssinada = false;
+            try { LojaAssinada = VerificarAssinatura(bytesCat, await Http.GetStringAsync(BaseLoja + "catalogo.json.sig")); }
+            catch (HttpRequestException) { /* sem arquivo de assinatura: nada é oficial */ }
+            var json = Encoding.UTF8.GetString(bytesCat).TrimStart('\uFEFF');
             var cat = JsonSerializer.Deserialize<CatalogoLoja>(json, Json) ?? new CatalogoLoja();
             var lista = new List<ItemLoja>();
             foreach (var i in cat.Addons ?? new())
@@ -435,11 +397,27 @@ namespace GameModeHub.Services
                 if (string.IsNullOrWhiteSpace(i.Arquivo) || !ArquivoLocalValido(i.Arquivo.Replace('\\', '/'))) continue;
                 if (!Regex.IsMatch(i.Sha256 ?? "", "^[0-9a-fA-F]{64}$")) continue;   // sem hash não entra
                 i.Id = i.Id.ToLowerInvariant();
+                i.Oficial = i.Oficial && LojaAssinada;
                 i.Nome = Cortar(i.Nome, 40); i.Autor = Cortar(i.Autor, 40); i.Descricao = Cortar(i.Descricao, 400);
                 i.Icone = Cortar(i.Icone, 4); if (i.Icone.Length == 0) i.Icone = "🧩";
                 lista.Add(i);
             }
             return lista;
+        }
+
+        /// <summary>true se o catalogo.json da loja veio com assinatura válida do criador (só então o selo ✔ Oficial vale).</summary>
+        public static bool LojaAssinada { get; private set; }
+
+        /// <summary>Confere uma assinatura ECDSA P-256/SHA-256 (base64) feita com a chave privada do criador.</summary>
+        public static bool VerificarAssinatura(byte[] dados, string assinaturaBase64)
+        {
+            try
+            {
+                using var k = ECDsa.Create();
+                k.ImportSubjectPublicKeyInfo(Convert.FromBase64String(ChaveOficial.PublicaBase64), out _);
+                return k.VerifyData(dados, Convert.FromBase64String((assinaturaBase64 ?? "").Trim()), HashAlgorithmName.SHA256);
+            }
+            catch { return false; }
         }
 
         public static async Task<AddonManifest> BaixarDaLoja(ItemLoja item)
@@ -453,6 +431,14 @@ namespace GameModeHub.Services
             var hash = Convert.ToHexString(SHA256.HashData(bytes));
             if (!hash.Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("o arquivo baixado não confere com a loja (pode estar corrompido). Tente de novo mais tarde.");
+            // NOVO 3.4.15: addon oficial precisa da assinatura do criador (além do hash)
+            if (item.Oficial)
+            {
+                string sig;
+                try { sig = await Http.GetStringAsync(url + ".sig"); } catch (HttpRequestException) { sig = ""; }
+                if (!VerificarAssinatura(bytes, sig))
+                    throw new InvalidDataException("este addon oficial não tem a assinatura do criador (ou ela não confere). Por segurança, não foi instalado.");
+            }
             var tmp = Path.Combine(Path.GetTempPath(), "gmh-" + Guid.NewGuid().ToString("N") + Extensao);
             await File.WriteAllBytesAsync(tmp, bytes);
             try

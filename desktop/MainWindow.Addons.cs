@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -169,13 +169,12 @@ namespace GameModeHub
         {
             ListaLoja.Children.Clear();
             var itens = new Dictionary<string, ItemLoja>();
-            foreach (var (item, _) in AddonService.Embutidos()) itens[item.Id] = item;
-            foreach (var i in _lojaRemota ?? new List<ItemLoja>())
-                if (!itens.TryGetValue(i.Id, out var ja) || AddonService.CompararVersao(i.Versao, ja.Versao) > 0) itens[i.Id] = i;
+            foreach (var i in _lojaRemota ?? new List<ItemLoja>()) itens[i.Id] = i;
 
             if (_lendoLoja) TxtLojaStatus.Text = "Procurando addons na loja online…";
-            else if (_erroLoja != null) TxtLojaStatus.Text = "A loja online não respondeu agora (" + _erroLoja + "). Os addons oficiais que já vêm no app continuam disponíveis.";
-            else TxtLojaStatus.Text = $"{itens.Count} addon(s) disponíveis. A loja fica no GitHub de {AppInfo.Criador} e é conferida antes de instalar.";
+            else if (_erroLoja != null) TxtLojaStatus.Text = "A loja online não respondeu agora (" + _erroLoja + "). Os addons ficam no GitHub: é preciso internet para baixar. Os que você já instalou continuam funcionando.";
+            else TxtLojaStatus.Text = $"{itens.Count} addon(s) disponíveis. A loja fica no GitHub de {AppInfo.Criador}; cada addon é conferido (hash e assinatura) antes de instalar."
+                + (AddonService.LojaAssinada || itens.Count == 0 ? "" : "  ⚠ A assinatura da loja não confere: nenhum addon recebe o selo Oficial.");
 
             void Grupo(string titulo, IEnumerable<ItemLoja> lista)
             {
@@ -208,9 +207,7 @@ namespace GameModeHub
             b.Content = "Instalando…";
             try
             {
-                AddonManifest m = i.Embutido
-                    ? await Task.Run(() => AddonService.InstalarEmbutido(i.Id))
-                    : await AddonService.BaixarDaLoja(i);
+                AddonManifest m = await AddonService.BaixarDaLoja(i);
                 AvisarInstalado(m);
             }
             catch (Exception ex)

@@ -1,4 +1,4 @@
-﻿# GameModeHub
+# GameModeHub
 
 Controle de **modos de jogo para o PC Windows**: com um clique (ou pelo celular, ou pelo controle do Xbox) ele acende só a tela que você quer, troca o áudio, fecha os programas que atrapalham, limpa a RAM, liga o HDR do jogo e abre o Steam Big Picture. Ao restaurar, tudo volta como estava.
 
@@ -39,7 +39,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - **Programas**: varredura que só oferece o que é seguro fechar (sem Windows, drivers, antivírus e anti-cheat).
 - **HDR nos jogos** (Padrão): liga o HDR quando um jogo abre e desliga quando fecha.
 - **Celular**: controle remoto completo pela rede local, com pareamento por QR code.
-- **Addons** (Padrão): loja de addons e de temas, EmuSync (sincronização de saves) e Limpeza (BleachBit) dentro do app.
+- **Addons** (Padrão): loja de addons e de temas, EmuSync (sincronização de saves) e Limpeza (BleachBit) dentro do app. Os addons **não vêm no programa**: são baixados do GitHub e conferidos por hash e **assinatura digital** do criador.
 - **Temas**: Escuro, OLED, Azul, Claro e pacotes de vidro transparente.
 
 ## Pastas
@@ -47,6 +47,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - `desktop/` — app do PC (WPF, .NET 10). Notas de cada versão em `desktop/MUDANCAS-*.md`.
 - `mobile/` — app do celular (Android, .NET 10).
 - `installer/` — script do instalador (Inno Setup 6).
+- `tools/AssinarAddon/` — ferramenta do criador para empacotar e **assinar** addons oficiais (a chave privada nunca vai para o GitHub).
 - Loja de addons e temas: repositório [GameModeHub-Addons](https://github.com/enzoleite78-svg/GameModeHub-Addons).
 
 ## Compilar

@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeHub</RootNamespace>
     <AssemblyName>GameModeHub</AssemblyName>
-    <Version>3.4.14</Version>
+    <Version>3.4.15</Version>
     <Product>GameModeHub</Product>
     <Description>GameModeHub Remaster — modos de jogo para PC + controle pelo celular</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -55,8 +55,7 @@
 
   <ItemGroup>
     <Resource Include="icone.ico" />
-    <!-- NOVO 4.3: addons oficiais que já vêm dentro do .exe -->
-    <EmbeddedResource Include="AddonsOficiais/*.json" LogicalName="addon.%(Filename).json" />
+    <!-- 3.4.15: os addons oficiais NÃO vêm mais dentro do .exe: ficam no GitHub (repo GameModeHub-Addons), assinados -->
   </ItemGroup>
 
 </Project>
