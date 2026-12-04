@@ -27,6 +27,8 @@ namespace GameModeHub.Services
         public bool HdrLigadoPeloModo { get; set; }
         public int NotificacoesAnteriores { get; set; } = -1;
         public bool AbriuBigPicture { get; set; }
+        /// <summary>NOVO 3.4.16: interface de tela cheia aberta pelo modo (Playnite, Big Box…), fechada ao restaurar.</summary>
+        public string FecharLauncher { get; set; } = "";
     }
 
     /// <summary>Orquestra o que acontece ao ativar um modo e ao restaurar.</summary>
@@ -193,6 +195,7 @@ namespace GameModeHub.Services
                     Thread.Sleep(1200); // deixa a tela estabilizar antes de abrir
                     bool ok = LauncherService.Abrir(m);
                     if (ok && m.Launcher == "Steam Big Picture") _estado.AbriuBigPicture = true;
+                    if (ok && LauncherService.ProcessoParaFechar(m.Launcher) is { } proc) _estado.FecharLauncher = proc;
                     r.Passos.Add(ok ? "Abrindo " + LauncherService.Descricao(m) : LauncherService.Descricao(m) + " não encontrado");
                 }
 
@@ -252,6 +255,7 @@ namespace GameModeHub.Services
 
                 // 6) Big Picture: fecha a interface de TV da Steam (comportamento da v3)
                 if (_estado.AbriuBigPicture) ProcessService.Abrir("steam://close/bigpicture");
+                if (!string.IsNullOrEmpty(_estado.FecharLauncher)) ProcessService.Fechar(new[] { _estado.FecharLauncher }, true);
 
                 // 7) reabre exatamente o que foi fechado (sem abrir duplicado o que o usuário já reabriu)
                 int reabertos = 0;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -32,6 +32,9 @@ namespace GameModeHub.Services
 
         public static void AplicarTema(string tema)
         {
+#if LITE
+            tema = Normalizar(tema) == "Light" ? "Light" : "Dark";   // a Lite só tem claro e escuro
+#else
             // NOVO 4.4: pacote de tema da loja de temas ("pacote:<id>")
             if (tema != null && tema.StartsWith("pacote:", StringComparison.Ordinal))
             {
@@ -47,6 +50,7 @@ namespace GameModeHub.Services
                 if (def != null) { AplicarCores(tema, Derivar(def)); return; }
                 tema = "Dark";   // addon removido → volta ao escuro
             }
+#endif
             TemaAtual = Normalizar(tema);
             string[] cores = TemaAtual switch
             {
@@ -79,6 +83,7 @@ namespace GameModeHub.Services
             foreach (Window w in Application.Current.Windows) AplicarBarraTitulo(w);
         }
 
+#if !LITE
         /// <summary>NOVO 4.4: aplica um pacote da loja de temas (cores, vidro com transparência/degradê e arredondamento).</summary>
         public static void AplicarPacote(TemaPacote p)
         {
@@ -131,6 +136,8 @@ namespace GameModeHub.Services
                 fundo, sup, sup2, Alfa(sup, 0xE6), linha, texto, apagado, Alfa(lateral, escuro ? (byte)0xE6 : (byte)0xF2), Alfa(sup, 0xF0), perigo
             };
         }
+
+#endif
 
         public static double Luminancia(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
         public static Color Misturar(Color a, Color b, double t) =>

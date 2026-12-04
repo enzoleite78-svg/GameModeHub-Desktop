@@ -66,14 +66,13 @@ namespace GameModeHub
             var c = ConfigService.Atual;
             UpdateService.LimparTemporarios();   // NOVO 3.4.14: apaga o .exe baixado numa atualização anterior
             Log.Info($"Iniciado v{AppInfo.Versao} | portátil={Paths.Portable} | admin={SystemService.EhAdmin()} | dados={Paths.DataDir}");
-            if (!AppInfo.Lite)   // a edição Lite não tem addons, loja de temas nem EmuSync
-            {
-                AddonService.Carregar();          // NOVO 4.3: antes do tema (o tema pode vir de um addon)
-                TemaPacoteService.Carregar();     // NOVO 4.4: pacotes de tema baixados
-                ComponenteService.IniciarAutomatico();   // NOVO 4.4: liga o que pede para rodar junto (ex.: sincronização do EmuSync)
-            }
+#if !LITE
+            AddonService.Carregar();          // NOVO 4.3: antes do tema (o tema pode vir de um addon)
+            TemaPacoteService.Carregar();     // NOVO 4.4: pacotes de tema baixados
+            ComponenteService.IniciarAutomatico();   // NOVO 4.4: liga o que pede para rodar junto (ex.: sincronização do EmuSync)
+#endif
             ThemeService.AplicarTema(c.Tema);
-            ThemeService.AplicarAccent(c.Accent);
+            ThemeService.AplicarAccent(AppInfo.Lite ? "#3DDC84" : c.Accent);
             ModeService.Inicializar();
             SystemService.SincronizarIniciarComWindows();
             if (!AppInfo.Lite) HdrJogosService.Iniciar();   // NOVO 4.8: HDR automático quando um jogo abre
@@ -336,7 +335,9 @@ namespace GameModeHub
         {
             try
             {
+#if !LITE
                 ComponenteService.Parar();      // NOVO 4.4: desliga programas integrados (ex.: motor do EmuSync)
+#endif
                 if (_donoDoMutex) HdrJogosService.Parar();   // NOVO 4.8: não deixa o HDR ligado
                 Servidor?.Dispose(); Farol?.Dispose(); Controle?.Dispose(); Atalhos?.Dispose();
                 _bandeja?.Dispose();

@@ -1,0 +1,62 @@
+﻿using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using GameModeHub.Core;
+using GameModeHub.Services;
+
+namespace GameModeHub
+{
+    /// <summary>
+    /// NOVO 3.4.16: o que só existe na edição Lite (este arquivo não entra na Padrão).
+    /// Interface limpa: sem Addons, HDR por jogo, cores, papel de parede e Aparência; só tema claro ou escuro, em Geral.
+    /// </summary>
+    public partial class MainWindow
+    {
+        private void PrepararLite()
+        {
+            foreach (var el in new UIElement[] { NavHdr, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
+                el.Visibility = Visibility.Collapsed;
+            // o rótulo "COR" do editor de modo some junto com as bolinhas
+            if (PainelCores.Parent is Panel editor)
+            {
+                int i = editor.Children.IndexOf(PainelCores);
+                if (i > 0 && editor.Children[i - 1] is TextBlock rotulo) rotulo.Visibility = Visibility.Collapsed;
+            }
+            // a escolha Claro/Escuro vai para o topo de Geral (a tela Aparência não existe na Lite)
+            if (PgGeral.Content is Panel geral && PainelTemas.Parent is Panel antigo)
+            {
+                antigo.Children.Remove(PainelTemas);
+                var rotulo = new TextBlock { Text = "TEMA" };
+                rotulo.SetResourceReference(StyleProperty, "Rotulo");
+                geral.Children.Insert(1, rotulo);
+                geral.Children.Insert(2, PainelTemas);
+            }
+        }
+
+        private void CarregarAparencia()
+        {
+            PainelTemas.Children.Clear();
+            var atual = ThemeService.TemaAtual == "Light" ? "Light" : "Dark";
+            foreach (var (id, nome) in new[] { ("Dark", "🌙  Escuro"), ("Light", "☀  Claro") })
+            {
+                var rb = new RadioButton { Style = (Style)FindResource("Segmento"), GroupName = "tema", Content = nome, Tag = id, IsChecked = atual == id, MinWidth = 120 };
+                rb.Checked += (s, e) =>
+                {
+                    ConfigService.Atual.Tema = (string)((RadioButton)s).Tag;
+                    ThemeService.AplicarTema(ConfigService.Atual.Tema);
+                    ConfigService.Salvar(true);
+                };
+                PainelTemas.Children.Add(rb);
+            }
+        }
+
+        // a tela de Addons continua no XAML (compartilhado), mas escondida: estes eventos não fazem nada na Lite
+        private void MostrarAddon(string id) { }
+        private void CarregarAddons() { }
+        private void TxtCriador_Click(object sender, MouseButtonEventArgs e) { }
+        private void BtnImportarAddon_Click(object sender, RoutedEventArgs e) { }
+        private void BtnAtualizarLoja_Click(object sender, RoutedEventArgs e) { }
+        private void BtnPastaAddons_Click(object sender, RoutedEventArgs e) { }
+    }
+}

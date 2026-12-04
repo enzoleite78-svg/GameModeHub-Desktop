@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -25,7 +25,7 @@ namespace GameModeHub.Views
 
             var c = ConfigService.Atual;
             // NOVO 4.1: papel de parede próprio do Modo TV (se não escolher, usa o mesmo da janela)
-            var wp = string.IsNullOrWhiteSpace(c.WallpaperFullscreenPath) ? c.WallpaperPath : c.WallpaperFullscreenPath;
+            var wp = GameModeHub.Core.AppInfo.Lite ? "" : string.IsNullOrWhiteSpace(c.WallpaperFullscreenPath) ? c.WallpaperPath : c.WallpaperFullscreenPath;
             Escuro.Fill = ThemeService.Escuro ? Brushes.Black : Brushes.White;
             Escuro.Opacity = string.IsNullOrWhiteSpace(wp) ? 0 : Math.Max(0.35, c.NivelFoscoWallpaper / 100.0 * 0.9);
             if (!string.IsNullOrWhiteSpace(wp))

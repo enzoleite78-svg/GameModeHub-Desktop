@@ -67,7 +67,6 @@ namespace GameModeHub
         {
             InitializeComponent();
             TxtVersaoLateral.Text = $"v{AppInfo.Versao} · {AppInfo.Edicao}";
-            if (AppInfo.Lite) { NavHdr.Visibility = Visibility.Collapsed; NavAddons.Visibility = Visibility.Collapsed; }   // NOVO 3.4.12
 
             Closing += AoFechar;
             SourceInitialized += (s, e) => ThemeService.AplicarBarraTitulo(this);
@@ -107,9 +106,13 @@ namespace GameModeHub
 
             CarregarPerfis();
             CarregarAparencia();
+#if LITE
+            PrepararLite();
+#else
             AddonService.Mudou += () => Dispatcher.BeginInvoke(new Action(AoMudarAddons));
             TemaPacoteService.Mudou += () => Dispatcher.BeginInvoke(new Action(CarregarAparencia));   // NOVO 4.4: tema usado/desativado/removido
             MontarNavAddons(); MontarAddonsAparencia();
+#endif
             _carregando = false;
         }
 
@@ -191,10 +194,12 @@ namespace GameModeHub
                 case "celular": AtualizarCelular(); _qrTimer.Start(); break;
                 case "programas": AtualizarProgramas(); BtnVarrer_Click(null, null); break;
                 case "controles": CarregarControles(); break;
+#if !LITE
                 case "hdr":
                     if (ConteudoHdr.Content is not HdrJogosView hdr) ConteudoHdr.Content = hdr = new HdrJogosView(this);
                     hdr.Atualizar();
                     break;
+#endif
                 case "aparencia": CarregarAparencia(); break;
                 case "geral": CarregarGeral(); _perfTimer.Start(); AtualizarPerf(); break;
                 case "addons": CarregarAddons(); break;
@@ -509,7 +514,7 @@ namespace GameModeHub
             TxtAudioEditor.Text = string.IsNullOrEmpty(c.AudioSaidaACmd) || string.IsNullOrEmpty(c.AudioSaidaBCmd)
                 ? "Dica: escolha os aparelhos de A e B em Geral → Saídas de áudio." : "";
 
-            EdLauncher.SelectedItem = LauncherService.Opcoes.Contains(m.Launcher) ? m.Launcher : (string.IsNullOrEmpty(m.LauncherCaminho) ? "Nenhum" : "Outro...");
+            EdLauncher.SelectedItem = LauncherService.Opcoes.Contains(LauncherService.Normalizar(m.Launcher)) ? LauncherService.Normalizar(m.Launcher) : (string.IsNullOrEmpty(m.LauncherCaminho) ? "Nenhum" : "Outro...");
             AtualizarDetalheLauncher();
             EdHdr.IsChecked = m.Hdr; EdGentil.IsChecked = m.FecharGentil;
             EdLiberarRam.IsChecked = m.LiberarRam; EdEsconderCursor.IsChecked = m.EsconderCursor; EdFecharTudoSeguro.IsChecked = m.FecharTudoSeguro;
@@ -1181,6 +1186,7 @@ namespace GameModeHub
         }
 
         // ================= APARÊNCIA =================
+#if !LITE
         private void CarregarAparencia()
         {
             bool antes = _carregando; _carregando = true;
@@ -1233,12 +1239,16 @@ namespace GameModeHub
             _carregando = antes;
         }
 
+#endif
+
         private void DefinirAccent(string hex)
         {
             ConfigService.Atual.Accent = hex;
             ThemeService.AplicarAccent(hex);
             ConfigService.Salvar(true);
+#if !LITE
             CarregarAparencia();
+#endif
         }
 
         private void CarregarMiniatura(Image img, TextBlock vazio, string caminho)
@@ -1255,6 +1265,7 @@ namespace GameModeHub
 
         private void AplicarWallpaper()
         {
+            if (AppInfo.Lite) return;   // a Lite não usa papel de parede
             var c = ConfigService.Atual;
             AplicarEscurecer();
             if (string.IsNullOrWhiteSpace(c.WallpaperPath)) { Fundo.Source = null; _wpCarregado = ""; return; }
@@ -1583,7 +1594,7 @@ namespace GameModeHub
             var erro = ConfigService.ImportarBackup(dlg.FileName);
             if (erro != null) { ToastWindow.Mostrar("Não consegui importar", erro, "⚠"); return; }
             var c = ConfigService.Atual;
-            ThemeService.AplicarTema(c.Tema); ThemeService.AplicarAccent(c.Accent);
+            ThemeService.AplicarTema(c.Tema); ThemeService.AplicarAccent(AppInfo.Lite ? "#3DDC84" : c.Accent);
             SystemService.DefinirIniciarComWindows(c.IniciarComWindows);
             if (App.Controle != null) App.Controle.VibracaoAtiva = c.VibrarControle;
             _wpCarregado = "";

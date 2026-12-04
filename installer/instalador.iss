@@ -91,6 +91,31 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\{#ExeApp}"; Description: "Abrir o {#NomeApp} agora"; Flags: nowait postinstall skipifsilent
 
 [Code]
+#if Edicao == "Lite"
+// A Lite é pequena porque usa o .NET 10 Desktop do Windows. Se faltar, avisa e abre o download oficial da Microsoft.
+function TemDotNet10: Boolean;
+var
+  Achado: TFindRec;
+begin
+  Result := False;
+  if FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\10.*'), Achado) then
+  begin
+    Result := True;
+    FindClose(Achado);
+  end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Erro: Integer;
+begin
+  if (CurPageID = wpFinished) and (not TemDotNet10) then
+    if SuppressibleMsgBox('A edição Lite precisa do ".NET 10 Desktop Runtime" (gratuito, da Microsoft), que não está neste PC.'#13#10#13#10 +
+       'Abrir a página oficial de download agora? Escolha "Desktop Runtime" para x64.',
+       mbConfirmation, MB_YESNO, IDNO) = IDYES then
+      ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/10.0', '', '', SW_SHOWNORMAL, ewNoWait, Erro);
+end;
+#endif
 // Ao desinstalar, pergunta se também apaga os modos e configurações (padrão: NÃO apagar).
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var

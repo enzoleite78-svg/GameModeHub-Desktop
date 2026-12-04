@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeHub</RootNamespace>
     <AssemblyName>GameModeHub</AssemblyName>
-    <Version>3.4.15</Version>
+    <Version>3.4.16</Version>
     <Product>GameModeHub</Product>
     <Description>GameModeHub Remaster — modos de jogo para PC + controle pelo celular</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -39,12 +39,7 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- NOVO 3.4.12: edição Lite (dotnet publish -p:Lite=true): outro .exe, sem addons, loja de temas, HDR por jogo e EmuSync -->
-  <PropertyGroup Condition="'$(Lite)' == 'true'">
-    <DefineConstants>$(DefineConstants);LITE</DefineConstants>
-    <AssemblyName>GameModeHub-Lite</AssemblyName>
-    <Product>GameModeHub Lite</Product>
-  </PropertyGroup>
+
 
   <ItemGroup>
     <PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="1.1.0" />
@@ -56,6 +51,29 @@
   <ItemGroup>
     <Resource Include="icone.ico" />
     <!-- 3.4.15: os addons oficiais NÃO vêm mais dentro do .exe: ficam no GitHub (repo GameModeHub-Addons), assinados -->
+  </ItemGroup>
+
+  <!-- Edição Lite (dotnet publish -p:Lite=true). 3.4.16: bem menor — usa o .NET 10 Desktop instalado no PC
+       e não compila addons, loja de temas, telas extras nem o WebView2. Fica no fim para valer sobre o Release. -->
+  <PropertyGroup Condition="'$(Lite)' == 'true'">
+    <DefineConstants>$(DefineConstants);LITE</DefineConstants>
+    <AssemblyName>GameModeHub-Lite</AssemblyName>
+    <Product>GameModeHub Lite</Product>
+    <SelfContained>false</SelfContained>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <!-- sem a biblioteca do Windows SDK (uns 24 MB): a Lite não mostra o nome/capa da música no celular -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Lite)' == 'true'">
+    <Compile Remove="Services\MediaService.cs;Services\AddonService.cs;Services\ComponenteService.cs;Services\LimpezaService.cs;Services\TemaPacoteService.cs;Core\ChaveOficial.cs;MainWindow.Addons.cs" />
+    <Compile Remove="Views\AddonPageView.cs;Views\AjustarVidroWindow.cs;Views\CobrinhaWindow.cs;Views\ComponentePageView.cs;Views\CriarTemaWindow.cs;Views\HdrJogosView.cs;Views\LimpezaPainel.cs;Views\TemasPainel.cs" />
+    <PackageReference Remove="Microsoft.Web.WebView2" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Lite)' != 'true'">
+    <Compile Remove="MainWindow.Lite.cs;Services\MediaService.Lite.cs" />
   </ItemGroup>
 
 </Project>
