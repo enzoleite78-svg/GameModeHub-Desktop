@@ -27,6 +27,8 @@ namespace GameModeHub.Services
         public string Caminho { get; set; } = "";
         public string Titulo { get; set; } = "";
         public bool TemJanela { get; set; }
+        /// <summary>NOVO 3.4.17: false = programa instalado que não estava aberto na hora da varredura.</summary>
+        public bool Aberto { get; set; } = true;
         /// <summary>NOVO 4.8: memória RAM usada (soma de todos os processos com o mesmo nome).</summary>
         public long Memoria { get; set; }
     }
@@ -101,7 +103,7 @@ namespace GameModeHub.Services
         private static readonly string[] NomesEscondidos =
         {
             "steam", "gameoverlayui", "vgc", "vgtray", "easyanticheat", "beservice", "emusync", "nvcontainer", "nvidia",
-            "radeonsoftware", "amdow", "gameinput", "winrtutil", "fvcontainer", "nvdisplay", "nvbackend", "lghub", "logioptions", "razer", "icue", "steelseries", "amdrsserv", "rtkaud", "igfx", "vmmem", "wsl", "python", "powershell", "pwsh", "cmd", "windowsterminal", "openconsole"
+            "radeonsoftware", "amdow", "gameinput", "winrtutil", "hidhide", "usbip", "wusbip", "fvcontainer", "nvdisplay", "nvbackend", "lghub", "logioptions", "razer", "icue", "steelseries", "amdrsserv", "rtkaud", "igfx", "vmmem", "wsl", "python", "powershell", "pwsh", "cmd", "windowsterminal", "openconsole"
         };
 
         /// <summary>NOVO 4.8: este programa pode ser oferecido para fechar? (não é Windows, Microsoft, driver, antivírus ou anti-cheat)</summary>
@@ -181,6 +183,60 @@ namespace GameModeHub.Services
                 finais.Add(a);
             }
             return finais.OrderByDescending(a => a.Memoria).ToList();
+        }
+
+        /// <summary>
+        /// NOVO 3.4.17: programas INSTALADOS (pelos atalhos do Menu Iniciar e da área de trabalho), mesmo fechados,
+        /// com o mesmo filtro de segurança da varredura (sem Windows, drivers, antivírus, anti-cheat e jogos).
+        /// </summary>
+        public static List<ProgramaAchado> Instalados()
+        {
+            var res = new Dictionary<string, ProgramaAchado>(StringComparer.OrdinalIgnoreCase);
+            var pastas = new[] { Environment.SpecialFolder.CommonStartMenu, Environment.SpecialFolder.StartMenu,
+                                 Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory }
+                .Select(Environment.GetFolderPath).Where(Directory.Exists);
+            var opcoes = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 4 };
+            List<string> pastasJogos;
+            try { pastasJogos = HdrJogosService.Jogos().Select(j => j.Pasta.TrimEnd('\\') + "\\").ToList(); }
+            catch { pastasJogos = new List<string>(); }
+            // atalhos que não são o programa em si
+            string[] nomesRuins = { "uninstall", "desinstal", "remover", "readme", "leia-me", "help", "ajuda", "manual", "website", "documentation", "license", "repair", "safe mode", "modo de segurança", "report",
+                                  "atualizador", "updater", "recovery", "installer", "configuration", "private browsing", "git bash", "git cmd", "git gui", "node.js", "command prompt" };
+            string[] exesRuins = { "unins", "uninstall", "setup", "install", "update", "maintenancetool", "crash", "repair" };
+
+            foreach (var lnk in pastas.SelectMany(p => Directory.EnumerateFiles(p, "*.lnk", opcoes)))
+            {
+                try
+                {
+                    var titulo = Path.GetFileNameWithoutExtension(lnk);
+                    if (nomesRuins.Any(r => titulo.Contains(r, StringComparison.OrdinalIgnoreCase))) continue;
+                    var (alvo, args) = SystemService.LerAtalho(lnk);
+                    alvo = Environment.ExpandEnvironmentVariables(alvo ?? "");
+                    if (!alvo.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    alvo = ProgramaDeVerdade(alvo, args);
+                    if (alvo == null || !File.Exists(alvo)) continue;
+                    var exe = Path.GetFileNameWithoutExtension(alvo);
+                    var minusculo = exe.ToLowerInvariant();
+                    if (res.ContainsKey(exe) || exesRuins.Any(minusculo.StartsWith) || minusculo.Contains("installer") || minusculo.Contains("gamemodehub")) continue;
+                    if (pastasJogos.Any(p => alvo.StartsWith(p, StringComparison.OrdinalIgnoreCase))) continue;
+                    var d = Versao(alvo);
+                    if (!PodeOferecerParaFechar(exe, alvo, d)) continue;
+                    res[exe] = new ProgramaAchado { Exe = exe, Nome = titulo, Caminho = alvo, Aberto = false };
+                }
+                catch { }
+            }
+            return res.Values.OrderBy(a => a.Nome, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        /// <summary>Atalhos de alguns programas (Discord, por exemplo) apontam para o "Update.exe": acha o programa real.</summary>
+        private static string ProgramaDeVerdade(string alvo, string args)
+        {
+            if (!Path.GetFileName(alvo).Equals("Update.exe", StringComparison.OrdinalIgnoreCase)) return alvo;
+            var m = System.Text.RegularExpressions.Regex.Match(args ?? "", "--processStart[= ]+\"?([^\"]+?\\.exe)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!m.Success) return null;
+            var pasta = Path.GetDirectoryName(alvo);
+            return Directory.GetDirectories(pasta, "app-*").OrderByDescending(x => Directory.GetLastWriteTimeUtc(x))
+                .Select(x => Path.Combine(x, m.Groups[1].Value)).FirstOrDefault(File.Exists);
         }
 
         public static bool EstaRodando(string caminhoOuNome)

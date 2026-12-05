@@ -15,7 +15,7 @@ namespace GameModeHub
     /// <summary>
     /// NOVO 4.8: varredura da tela Programas. Procura sozinha ao abrir a tela, mostra só o que é seguro fechar
     /// (sem Windows, Microsoft, drivers, antivírus ou anti-cheat), com ícone e memória usada,
-    /// e deixa decidir vários de uma vez.
+    /// e deixa decidir vários de uma vez. NOVO 3.4.17: mostra também os programas instalados que estão fechados, com busca.
     /// </summary>
     public partial class MainWindow
     {
@@ -23,6 +23,7 @@ namespace GameModeHub
         private readonly HashSet<string> _marcados = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ImageSource> _icones = new(StringComparer.OrdinalIgnoreCase);
         private bool _varrendo;
+        private string _busca = "";
 
         private async void BtnVarrer_Click(object sender, RoutedEventArgs e)
         {
@@ -32,9 +33,11 @@ namespace GameModeHub
             TxtVarredura.Text = "Procurando…";
             try
             {
-                _achados = await Task.Run(() => ProcessService.Varrer());
-                _rodandoAgora = new HashSet<string>(_achados.Select(a => a.Exe), StringComparer.OrdinalIgnoreCase);
-                _marcados.IntersectWith(_rodandoAgora);
+                var abertos = await Task.Run(() => ProcessService.Varrer());
+                var instalados = await Task.Run(() => ProcessService.Instalados());
+                _rodandoAgora = new HashSet<string>(abertos.Select(a => a.Exe), StringComparer.OrdinalIgnoreCase);
+                _achados = abertos.Concat(instalados.Where(i => !_rodandoAgora.Contains(i.Exe))).ToList();
+                _marcados.IntersectWith(_achados.Select(a => a.Exe));
                 AtualizarProgramas();
                 MontarVarredura();
             }
@@ -54,9 +57,10 @@ namespace GameModeHub
             PainelVarredura.Children.Clear();
             var novos = Pendentes();
             var perfil = ConfigService.Perfil;
+            int abertos = novos.Count(a => a.Aberto);
             TxtVarredura.Text = novos.Count == 0
-                ? "Nenhum programa novo aberto agora. Todos já estão nas listas."
-                : $"{novos.Count} programa(s) que podem ser fechados (os que mais usam memória primeiro). Marque e escolha o que fazer.";
+                ? "Nenhum programa novo. Todos já estão nas listas."
+                : $"{novos.Count} programa(s) que podem ser fechados: {abertos} aberto(s) agora e {novos.Count - abertos} fechado(s). Marque e escolha o que fazer.";
 
             var topo = new WrapPanel { Margin = new Thickness(0, 4, 0, 6) };
             var tudo = new Button { Content = "🛡  Fechar tudo seguro agora", Style = (Style)FindResource("BtnSecundario"), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6),
@@ -67,25 +71,50 @@ namespace GameModeHub
 
             if (novos.Count > 0)
             {
+                var busca = new TextBox { Text = _busca, Width = 320, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8), ToolTip = "Procurar pelo nome" };
+                System.Windows.Automation.AutomationProperties.SetName(busca, "Procurar programa");
+                var rotuloBusca = new TextBlock { Text = "Procurar pelo nome:", Margin = new Thickness(0, 2, 0, 4) };
+                rotuloBusca.SetResourceReference(StyleProperty, "Sub");
+                var lista = new StackPanel();
+                List<ProgramaAchado> Visiveis() => novos.Where(a => _busca.Length == 0
+                    || a.Nome.Contains(_busca, StringComparison.CurrentCultureIgnoreCase) || a.Exe.Contains(_busca, StringComparison.OrdinalIgnoreCase)).ToList();
+                void Listar()
+                {
+                    lista.Children.Clear();
+                    var v = Visiveis();
+                    foreach (var (titulo, itens) in new[] { ("ABERTOS AGORA", v.Where(a => a.Aberto).ToList()), ("INSTALADOS (FECHADOS AGORA)", v.Where(a => !a.Aberto).ToList()) })
+                    {
+                        if (itens.Count == 0) continue;
+                        var cab = new TextBlock { Text = $"{titulo} ({itens.Count})", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 8) };
+                        lista.Children.Add(cab);
+                        foreach (var a in itens) lista.Children.Add(LinhaAchado(a));
+                    }
+                    if (v.Count == 0) lista.Children.Add(new TextBlock { Text = "Nenhum programa com esse nome. Use “Escolher .exe” no fim da tela." });
+                }
+                busca.TextChanged += (s, e) => { _busca = busca.Text.Trim(); Listar(); };
+
                 var barra = new WrapPanel { Margin = new Thickness(0, 4, 0, 10) };
-                Button B(string texto, string estilo, Action acao)
+                void B(string texto, string estilo, Action acao)
                 {
                     var b = new Button { Content = texto, Style = (Style)FindResource(estilo), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) };
                     b.Click += (s, e) => acao();
                     barra.Children.Add(b);
-                    return b;
                 }
-                B("☑  Marcar todos", "BtnSecundario", () =>
+                B("☑  Marcar todos", "BtnSecundario", () =>   // marca o que está aparecendo (respeita a busca)
                 {
-                    if (novos.All(a => _marcados.Contains(a.Exe))) _marcados.Clear();
-                    else foreach (var a in novos) _marcados.Add(a.Exe);
-                    MontarVarredura();
+                    var v = Visiveis();
+                    if (v.All(a => _marcados.Contains(a.Exe))) foreach (var a in v) _marcados.Remove(a.Exe);
+                    else foreach (var a in v) _marcados.Add(a.Exe);
+                    Listar();
                 });
                 B("✖  Fechar no modo", "BtnPrimario", () => Decidir(true));
                 B("🔒  Manter aberto", "BtnSecundario", () => Decidir(false));
                 B("Ignorar", "BtnTexto", () => Decidir(null));
+                PainelVarredura.Children.Add(rotuloBusca);
+                PainelVarredura.Children.Add(busca);
                 PainelVarredura.Children.Add(barra);
-                foreach (var a in novos) PainelVarredura.Children.Add(LinhaAchado(a));
+                PainelVarredura.Children.Add(lista);
+                Listar();
             }
 
             int ignorados = _achados.Count(a => !perfil.AppsMonitorados.ContainsKey(a.Exe)
@@ -134,7 +163,7 @@ namespace GameModeHub
             var linha = new Border { Background = (Brush)FindResource("Surface2Brush"), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 9, 14, 9), Margin = new Thickness(0, 0, 0, 6) };
             var dock = new DockPanel();
 
-            var mem = new TextBlock { Text = a.Memoria >= 1L << 30 ? $"{a.Memoria / (double)(1L << 30):0.0} GB" : $"{a.Memoria / 1048576} MB", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            var mem = new TextBlock { Text = !a.Aberto ? "fechado" : a.Memoria >= 1L << 30 ? $"{a.Memoria / (double)(1L << 30):0.0} GB" : $"{a.Memoria / 1048576} MB", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
             mem.Style = (Style)FindResource("Sub");
             DockPanel.SetDock(mem, Dock.Right);
             dock.Children.Add(mem);
@@ -144,7 +173,7 @@ namespace GameModeHub
             if (icone != null) conteudo.Children.Add(new Image { Source = icone, Width = 28, Height = 28, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
             var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             txt.Children.Add(new TextBlock { Text = a.Nome, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 480 });
-            var detalhe = new TextBlock { Text = a.Exe + ".exe  ·  " + (a.TemJanela ? "com janela aberta" : "em segundo plano"), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 480 };
+            var detalhe = new TextBlock { Text = a.Exe + ".exe  ·  " + (!a.Aberto ? "instalado, fechado agora" : a.TemJanela ? "com janela aberta" : "em segundo plano"), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 480 };
             detalhe.Style = (Style)FindResource("Sub");
             txt.Children.Add(detalhe);
             conteudo.Children.Add(txt);

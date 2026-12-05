@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -224,6 +224,25 @@ namespace GameModeHub.Services
             void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, int dwReserved);
             void Resolve(IntPtr hwnd, int fFlags);
             void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+        }
+
+        /// <summary>NOVO 3.4.17: para onde um atalho (.lnk) aponta, e com quais argumentos.</summary>
+        public static (string alvo, string argumentos) LerAtalho(string lnk)
+        {
+            try
+            {
+                var link = (IShellLinkW)new ShellLink();
+                try
+                {
+                    ((IPersistFile)link).Load(lnk, 0);
+                    var alvo = new StringBuilder(1024); var args = new StringBuilder(1024);
+                    link.GetPath(alvo, alvo.Capacity, IntPtr.Zero, 0);
+                    link.GetArguments(args, args.Capacity);
+                    return (alvo.ToString(), args.ToString());
+                }
+                finally { Marshal.FinalReleaseComObject(link); }
+            }
+            catch { return ("", ""); }
         }
 
         /// <summary>NOVO 4.1: cria um atalho na área de trabalho que ativa um modo com dois cliques.</summary>
