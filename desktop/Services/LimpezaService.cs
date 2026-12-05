@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -124,6 +124,7 @@ namespace GameModeHub.Services
         {
             if (!Opcoes.Any(o => o.Id == opcao)) throw new ArgumentException("opção de limpeza desconhecida: " + opcao);
             if (!Pronto) throw new InvalidOperationException("o BleachBit ainda não foi baixado");
+            ProtegerArquivosDoApp();
             var psi = new ProcessStartInfo(Programa)
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -155,6 +156,36 @@ namespace GameModeHub.Services
                 throw;
             }
             return LerTamanho(fim);
+        }
+
+        /// <summary>
+        /// CORREÇÃO 3.4.18: "Arquivos temporários" apagava também as bibliotecas que o próprio GameModeHub (e outros
+        /// programas .NET de um .exe só) extraem em %TEMP%\.net e usam enquanto estão abertos ("Dll was not found").
+        /// Antes de cada execução, grava no BleachBit.ini a lista de pastas que ele nunca pode tocar.
+        /// </summary>
+        private static void ProtegerArquivosDoApp()
+        {
+            var ini = Path.Combine(Path.GetDirectoryName(Programa), "BleachBit.ini");
+            var temp = Path.GetFullPath(Path.GetTempPath());
+            var proteger = new[] { Path.Combine(temp, ".net"), UpdateService.PastaTemporaria };
+
+            var linhas = new List<string>();
+            bool dentro = false;   // tira a seção antiga, se houver
+            foreach (var l in File.Exists(ini) ? File.ReadAllLines(ini) : new[] { "[bleachbit]", "check_online_updates = False", "", "[Portable]" })
+            {
+                if (l.StartsWith("[")) dentro = l.Trim().Equals("[whitelist/paths]", StringComparison.OrdinalIgnoreCase);
+                if (!dentro) linhas.Add(l);
+            }
+            while (linhas.Count > 0 && linhas[^1].Trim().Length == 0) linhas.RemoveAt(linhas.Count - 1);
+            linhas.Add("");
+            linhas.Add("[whitelist/paths]");
+            for (int i = 0; i < proteger.Length; i++)
+            {
+                linhas.Add($"{i}_type = folder");
+                linhas.Add($"{i}_path = {proteger[i]}");
+            }
+            // se não der para gravar, a limpeza NÃO roda (melhor falhar do que apagar o que está em uso)
+            File.WriteAllLines(ini, linhas, new UTF8Encoding(false));
         }
 
         /// <summary>Lê o "Espaço em disco …: 1.49GB" do resumo (o texto muda com o idioma; o número e a unidade, não).</summary>
