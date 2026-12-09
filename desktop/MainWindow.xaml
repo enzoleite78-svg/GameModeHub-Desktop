@@ -56,6 +56,8 @@
                     <RadioButton x:Name="NavControles" Style="{StaticResource NavItem}" GroupName="nav" Tag="controles" Content="🕹   Controle e atalhos" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavSaves3ds" Style="{StaticResource NavItem}" GroupName="nav" Tag="saves3ds" Content="🎮   Saves do 3DS" Checked="Nav_Checked"
                                  ToolTip="Leva os backups do Checkpoint do Nintendo 3DS para o emulador do PC e de volta"/>
+                    <RadioButton x:Name="NavSaude" Style="{StaticResource NavItem}" GroupName="nav" Tag="saude" Content="🚦   Saúde dos saves" Checked="Nav_Checked"
+                                 ToolTip="Mostra quais saves do EmuSync estão com problema"/>
                     <RadioButton x:Name="NavAparencia" Style="{StaticResource NavItem}" GroupName="nav" Tag="aparencia" Content="🎨   Aparência" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavGeral" Style="{StaticResource NavItem}" GroupName="nav" Tag="geral" Content="⚙   Geral" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavAddons" Style="{StaticResource NavItem}" GroupName="nav" Tag="addons" Content="🛒   Addons" Checked="Nav_Checked"
@@ -373,6 +375,15 @@
                     <TextBlock Text="Saves do 3DS" Style="{StaticResource Titulo}"/>
                     <TextBlock Text="Leve os backups do Checkpoint do seu Nintendo 3DS para o emulador do PC (Azahar) e de volta, pela rede local." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     <ContentControl x:Name="ConteudoSaves3ds" Focusable="False"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== SAÚDE DOS SAVES (3.4.25: Views/SaudeSavesView.cs) ===== -->
+            <ScrollViewer x:Name="PgSaude" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
+                <StackPanel MaxWidth="780" HorizontalAlignment="Left">
+                    <TextBlock Text="Saúde dos saves" Style="{StaticResource Titulo}"/>
+                    <TextBlock Text="Veja quais jogos do EmuSync estão em dia e quais têm pasta sumida, vazia ou em branco neste PC." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <ContentControl x:Name="ConteudoSaude" Focusable="False"/>
                 </StackPanel>
             </ScrollViewer>
 

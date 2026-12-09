@@ -50,6 +50,7 @@ Views/                   telas e janelas montadas em código ou XAML
 | `AddonService` / `ComponenteService` / `LimpezaService` | **addons** (formato, loja, assinatura, ações); componente EmuSync; addon Limpeza (BleachBit) |
 | `UpdateService` | botão Atualizar: consulta a release, baixa, confere SHA-256, troca o `.exe` |
 | `Saves3dsService` | ponte de saves do **3DS** (ver seção 5) |
+| `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
 | `TimerService`, `IconeService` | temporizador de energia; ícone do atalho "Voltar ao Modo Jogo" |
 
 ### Como acrescentar…
