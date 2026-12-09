@@ -10,6 +10,7 @@
 #include <malloc.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,7 +19,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSAO "0.3"
+#define VERSAO "0.4"
 #define DIR_APP "sdmc:/3ds/GameModeHub3DS"
 #define ARQ_CFG DIR_APP "/config.txt"
 #define DIR_CHECKPOINT "sdmc:/3ds/Checkpoint/saves"
@@ -37,6 +38,36 @@ static void pinta_topo_preto(void) {
     }
 }
 static char g_ip[32] = "", g_porta[8] = "", g_token[128] = "";
+
+// ---------- nomes para mostrar ----------
+// Nomes de pastas do Checkpoint vem com acentos, simbolos (TM, R), japones etc. (UTF-8). A fonte do 3DS nao tem isso e
+// o texto sai embaralhado. Aqui o nome vira ASCII simples SO PARA MOSTRAR (o caminho real continua o original).
+static void so_ascii(const char *nome, char *out, size_t tam, int tira_codigo) {
+    static const char *latin = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";   // U+00C0..U+00FF
+    const unsigned char *p = (const unsigned char *)nome;
+    if (tira_codigo && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {   // "0x00335 Nome" -> "Nome"
+        p += 2;
+        while (isxdigit(*p)) p++;
+        while (*p == ' ') p++;
+    }
+    size_t i = 0;
+    while (*p && i + 1 < tam) {
+        unsigned cp; int extra;
+        if (*p < 0x80) { cp = *p; extra = 0; }
+        else if ((*p & 0xE0) == 0xC0) { cp = *p & 0x1F; extra = 1; }
+        else if ((*p & 0xF0) == 0xE0) { cp = *p & 0x0F; extra = 2; }
+        else if ((*p & 0xF8) == 0xF0) { cp = *p & 0x07; extra = 3; }
+        else { p++; continue; }                                       // byte solto: ignora
+        p++;
+        for (int k = 0; k < extra; k++) { if ((*p & 0xC0) != 0x80) break; cp = (cp << 6) | (*p & 0x3F); p++; }
+        if (cp >= 0x20 && cp < 0x7F) out[i++] = (char)cp;
+        else if (cp >= 0xC0 && cp <= 0xFF) out[i++] = latin[cp - 0xC0];
+        else if (cp == '\t') out[i++] = ' ';
+        // qualquer outra coisa (controle, simbolos, japones...) e descartada
+    }
+    out[i] = 0;
+    if (i == 0) snprintf(out, tam, "(sem nome)");
+}
 
 // ---------- tela ----------
 static void msg(const char *fmt, ...) {
@@ -246,21 +277,31 @@ static int lista_dir(const char *dir, int so_pastas) {
 static int escolhe(const char *titulo, const char *dica, int n) {
     int sel = 0, topo_i = 0;
     const int linhas = 24;
+    int desenhar = 1;
     for (;;) {
-        consoleSelect(&base); consoleClear();
-        printf("\x1b[1;1H\x1b[32m%.39s\x1b[0m\n%s\n\n", titulo, dica);
-        if (n == 0) printf("  (nada aqui)\n");
-        if (sel < topo_i) topo_i = sel;
-        if (sel >= topo_i + linhas) topo_i = sel - linhas + 1;
-        for (int i = topo_i; i < n && i < topo_i + linhas; i++) printf("%s %.36s\n", i == sel ? ">" : " ", itens[i]);
+        // So redesenha quando algo muda: apagar e escrever a tela 60 vezes por segundo (sem buffer duplo) aparecia "rasgada" na foto.
+        if (desenhar) {
+            consoleSelect(&base); consoleClear();
+            printf("\x1b[1;1H\x1b[32m%.39s\x1b[0m\n%s\n\n", titulo, dica);
+            if (n == 0) printf("  (nada aqui)\n");
+            if (sel < topo_i) topo_i = sel;
+            if (sel >= topo_i + linhas) topo_i = sel - linhas + 1;
+            for (int i = topo_i; i < n && i < topo_i + linhas; i++) {
+                char bonito[MAX_NOME]; so_ascii(itens[i], bonito, sizeof bonito, 1);
+                printf("%s %.36s\n", i == sel ? ">" : " ", bonito);
+            }
+            desenhar = 0;
+        }
         gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
         hidScanInput();
         u32 k = hidKeysDown();
         if (!aptMainLoop()) return -1;
+        int antes = sel;
         if (k & KEY_DOWN && sel + 1 < n) sel++;
         if (k & KEY_UP && sel > 0) sel--;
         if (k & KEY_RIGHT) sel = (sel + 10 < n) ? sel + 10 : n - 1;
         if (k & KEY_LEFT) sel = (sel > 10) ? sel - 10 : 0;
+        if (sel != antes) desenhar = 1;
         if (k & KEY_A && n > 0) return sel;
         if (k & KEY_B) return -1;
         if (k & KEY_SELECT) return -2;
@@ -306,7 +347,8 @@ static void envia_backup(const char *pasta_jogo, const char *backup, const char 
     if (nn == 0) { msg("Backup vazio."); return; }
 
     limpa_base();
-    msg("Enviar \"%.30s\" ao PC?", backup);
+    char bonito[MAX_NOME]; so_ascii(backup, bonito, sizeof bonito, 0);
+    msg("Enviar \"%.30s\" ao PC?", bonito);
     msg("O save do PC sera trocado.\nO atual vai para uma pasta de backup.\n\nA = enviar    B = cancelar");
     for (;;) {
         hidScanInput(); u32 k = hidKeysDown();
@@ -399,12 +441,17 @@ static void recebe_do_pc(const char *pasta_jogo, const char *tok) {
 static void menu_jogo(const char *pasta_jogo) {
     char tok[32];
     if (!token_da_pasta(pasta_jogo, tok, sizeof tok)) { limpa_base(); msg("Nao entendi o codigo desta pasta:\n%s", pasta_jogo); espera_tecla(KEY_A | KEY_B); return; }
+    int desenhar = 1;
     for (;;) {
-        consoleSelect(&base); consoleClear();
-        printf("\x1b[1;1H\x1b[32m%.39s\x1b[0m\n\n", pasta_jogo);
-        printf("  A  Enviar um backup ao PC\n");
-        printf("  Y  Receber o save do PC\n");
-        printf("  B  Voltar\n");
+        if (desenhar) {   // desenha uma vez (e de novo depois de cada acao), nao a cada quadro
+            consoleSelect(&base); consoleClear();
+            char bonito[MAX_NOME]; so_ascii(pasta_jogo, bonito, sizeof bonito, 1);
+            printf("\x1b[1;1H\x1b[32m%.39s\x1b[0m\n\n", bonito);
+            printf("  A  Enviar um backup ao PC\n");
+            printf("  Y  Receber o save do PC\n");
+            printf("  B  Voltar\n");
+            desenhar = 0;
+        }
         gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
         hidScanInput(); u32 k = hidKeysDown();
         if (!aptMainLoop() || (k & KEY_B)) return;
@@ -413,8 +460,9 @@ static void menu_jogo(const char *pasta_jogo) {
             int n = lista_dir(dir, 1);
             int s = escolhe("Escolha o backup", "A = enviar   B = voltar", n);
             if (s >= 0) { char b[MAX_NOME]; strcpy(b, itens[s]); envia_backup(pasta_jogo, b, tok); espera_tecla(KEY_A | KEY_B); }
+            desenhar = 1;
         }
-        if (k & KEY_Y) { recebe_do_pc(pasta_jogo, tok); espera_tecla(KEY_A | KEY_B); }
+        if (k & KEY_Y) { recebe_do_pc(pasta_jogo, tok); espera_tecla(KEY_A | KEY_B); desenhar = 1; }
     }
 }
 
