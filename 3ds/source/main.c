@@ -19,13 +19,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSAO "0.5"
+#define VERSAO "0.6"
 #define DIR_APP "sdmc:/3ds/GameModeHub3DS"
 #define ARQ_CFG DIR_APP "/config.txt"
 #define DIR_CHECKPOINT "sdmc:/3ds/Checkpoint/saves"
 #define MAX_ITENS 256
 #define MAX_NOME 96
 #define MAX_ARQ (16 * 1024 * 1024)
+#define MAX_ARQS 128      // arquivos por save (inclui subpastas)
+#define MAX_REL 160       // caminho relativo dentro do save, ex.: "sub/arq.bin"
 
 // Toda a interface fica na tela de BAIXO (a de cima mostrou o texto torto no aparelho de teste); a de cima fica preta.
 static PrintConsole base;
@@ -332,19 +334,34 @@ static int le_arquivo(const char *caminho, unsigned char **d, size_t *n) {
     return *n == (size_t)tam;
 }
 
-static void envia_backup(const char *pasta_jogo, const char *backup, const char *tok) {
-    char dir[512]; snprintf(dir, sizeof dir, "%s/%s/%s", DIR_CHECKPOINT, pasta_jogo, backup);
-    char nomes[32][MAX_NOME]; int nn = 0;
+// Junta os arquivos de uma pasta, inclusive subpastas (ate 4 niveis), como caminhos relativos "sub/arq.bin".
+static char nomes[MAX_ARQS][MAX_REL];
+static int g_nn, g_estourou;
+static void junta(const char *base, const char *rel, int nivel) {
+    char dir[640];
+    if (rel[0]) snprintf(dir, sizeof dir, "%s/%s", base, rel); else snprintf(dir, sizeof dir, "%s", base);
     DIR *d = opendir(dir);
-    if (!d) { msg("Nao abri a pasta do backup."); return; }
+    if (!d) return;
     struct dirent *e;
-    while ((e = readdir(d)) && nn < 32) {
+    while ((e = readdir(d))) {
         if (e->d_name[0] == '.') continue;
-        if (e->d_type == DT_DIR) { closedir(d); msg("Este backup tem subpastas.\nA versao %s ainda nao suporta.", VERSAO); return; }
-        strncpy(nomes[nn], e->d_name, MAX_NOME - 1); nomes[nn][MAX_NOME - 1] = 0; nn++;
+        char r[MAX_REL];
+        int n = rel[0] ? snprintf(r, sizeof r, "%s/%s", rel, e->d_name) : snprintf(r, sizeof r, "%s", e->d_name);
+        if (n < 0 || n >= (int)sizeof r) { g_estourou = 1; continue; }
+        if (e->d_type == DT_DIR) { if (nivel < 3) junta(base, r, nivel + 1); else g_estourou = 1; continue; }
+        if (g_nn >= MAX_ARQS) { g_estourou = 1; break; }
+        strcpy(nomes[g_nn++], r);
     }
     closedir(d);
+}
+
+static void envia_backup(const char *pasta_jogo, const char *backup, const char *tok) {
+    char dir[512]; snprintf(dir, sizeof dir, "%s/%s/%s", DIR_CHECKPOINT, pasta_jogo, backup);
+    g_nn = 0; g_estourou = 0;
+    junta(dir, "", 0);
+    int nn = g_nn;
     if (nn == 0) { msg("Backup vazio."); return; }
+    if (g_estourou) { msg("Este backup tem arquivos demais ou\ncaminhos longos demais para enviar."); return; }
 
     limpa_base();
     char bonito[MAX_NOME]; so_ascii(backup, bonito, sizeof bonito, 0);
@@ -358,10 +375,10 @@ static void envia_backup(const char *pasta_jogo, const char *backup, const char 
     }
     limpa_base();
     for (int i = 0; i < nn; i++) {
-        char arq[640]; snprintf(arq, sizeof arq, "%s/%s", dir, nomes[i]);
+        char arq[800]; snprintf(arq, sizeof arq, "%s/%s", dir, nomes[i]);
         unsigned char *dados; size_t nd;
         if (!le_arquivo(arq, &dados, &nd)) { msg("Nao li %s", nomes[i]); return; }
-        char enc[256], cam[768], nome_jogo[MAX_NOME], enc_jogo[256];
+        char enc[512], cam[1024], nome_jogo[MAX_NOME], enc_jogo[256];
         codifica(nomes[i], enc, sizeof enc);
         so_ascii(pasta_jogo, nome_jogo, sizeof nome_jogo, 1);   // o PC mostra este nome na tela "Saves do 3DS"
         codifica(nome_jogo, enc_jogo, sizeof enc_jogo);
@@ -388,7 +405,7 @@ static void envia_backup(const char *pasta_jogo, const char *backup, const char 
 
 // ---------- receber do PC ----------
 // acha no JSON da lista o jogo cujo "id" ou "curto" vale v e copia os nomes dos arquivos
-static int acha_jogo(const char *json, unsigned long v, char nomes[][MAX_NOME], int max) {
+static int acha_jogo(const char *json, unsigned long v, char nomes_out[][MAX_REL], int max) {
     const char *p = json;
     while ((p = strstr(p, "{\"id\":\"")) != NULL) {
         const char *prox = strstr(p + 5, "{\"id\":\"");
@@ -401,8 +418,8 @@ static int acha_jogo(const char *json, unsigned long v, char nomes[][MAX_NOME], 
             int n = 0; const char *q = a;
             while ((q = strstr(q, "\"nome\":\"")) != NULL && q < fim && n < max) {
                 q += 8; size_t i = 0;
-                while (*q && *q != '"' && i + 1 < MAX_NOME) nomes[n][i++] = *q++;
-                nomes[n][i] = 0; n++;
+                while (*q && *q != '"' && i + 1 < MAX_REL) { if (*q == '\\' && q[1]) q++; nomes_out[n][i++] = *q++; }
+                nomes_out[n][i] = 0; n++;
             }
             return n;
         }
@@ -416,8 +433,7 @@ static void recebe_do_pc(const char *pasta_jogo, const char *tok) {
     unsigned char *lista; size_t nl;
     int st = http("GET", "/3ds/jogos", NULL, 0, &lista, &nl);
     if (st != 200 || !lista) { msg(st == 401 ? "Pareamento invalido. Aperte SELECT\nna lista de jogos para parear de novo." : "Nao consegui falar com o PC (%d).", st); free(lista); return; }
-    static char nomes[32][MAX_NOME];
-    int nn = acha_jogo((char *)lista, strtoul(tok, NULL, 16), nomes, 32);
+    int nn = acha_jogo((char *)lista, strtoul(tok, NULL, 16), nomes, MAX_ARQS);
     free(lista);
     if (nn == 0) { msg("O PC nao tem save desse jogo\n(ou o emulador ainda nao o criou).\nAbra o jogo uma vez no Azahar."); return; }
 
@@ -426,12 +442,13 @@ static void recebe_do_pc(const char *pasta_jogo, const char *tok) {
     do { snprintf(dest, sizeof dest, k == 1 ? "%s/%s/GMH-PC" : "%s/%s/GMH-PC-%d", DIR_CHECKPOINT, pasta_jogo, k); k++; } while (access(dest, F_OK) == 0 && k < 100);
     mkdir(dest, 0777);
     for (int i = 0; i < nn; i++) {
-        char enc[256], cam[512]; codifica(nomes[i], enc, sizeof enc);
+        char enc[512], cam[768]; codifica(nomes[i], enc, sizeof enc);
         snprintf(cam, sizeof cam, "/3ds/baixar?id=%s&nome=%s", tok, enc);
         unsigned char *d; size_t nd;
         st = http("GET", cam, NULL, 0, &d, &nd);
         if (st != 200 || !d) { msg("Falhou em %s (%d)", nomes[i], st); free(d); return; }
-        char arq[640]; snprintf(arq, sizeof arq, "%s/%s", dest, nomes[i]);
+        char arq[800]; snprintf(arq, sizeof arq, "%s/%s", dest, nomes[i]);
+        for (char *s = strchr(arq + strlen(dest) + 1, '/'); s; s = strchr(s + 1, '/')) { *s = 0; mkdir(arq, 0777); *s = '/'; }   // cria as subpastas
         FILE *f = fopen(arq, "wb");
         if (!f || fwrite(d, 1, nd, f) != nd) { msg("Nao consegui gravar %s", nomes[i]); if (f) fclose(f); free(d); return; }
         fclose(f); free(d);

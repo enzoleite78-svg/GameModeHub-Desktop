@@ -148,7 +148,7 @@ namespace GameModeHub.Services
                 var titulo = Path.GetFileName(d);
                 var dados = PastaDados(raiz, titulo);
                 if (!Directory.Exists(dados) || !uint.TryParse(titulo, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var baixo)) continue;
-                var arq = Directory.GetFiles(dados).Select(f => new FileInfo(f)).ToList();
+                var arq = Directory.GetFiles(dados, "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToList();
                 lista.Add(new JogoNoEmulador
                 {
                     Id = titulo, Curto = (baixo >> 8).ToString("X5"), Nome = nomes.TryGetValue(titulo, out var n) ? n : "", Pasta = dados,
@@ -168,19 +168,38 @@ namespace GameModeHub.Services
                 jogos = jogos.Select(j => new
                 {
                     id = j.Id, curto = j.Curto, subpastas = j.Subpastas,
-                    arquivos = Directory.GetFiles(j.Pasta).Select(f => new FileInfo(f)).Select(a => new { nome = a.Name, tamanho = a.Length }),
+                    arquivos = Directory.GetFiles(j.Pasta, "*", SearchOption.AllDirectories).Take(512).Select(f => new FileInfo(f)).Select(a => new { nome = Path.GetRelativePath(j.Pasta, a.FullName).Replace('\\', '/'), tamanho = a.Length }),
                     modificado = j.Modificado?.ToString("yyyy-MM-dd HH:mm") ?? ""
                 })
             };
         }
 
+        /// <summary>3.4.23: aceita "arq.bin" ou "pasta/arq.bin" (até 4 níveis; cada parte só com letras, números, . _ - e espaço; sem ".." nem ponto/espaço no fim).</summary>
+        public static string[] PartesDoCaminho(string nome)
+        {
+            if (string.IsNullOrEmpty(nome) || nome.Length > 240) return null;
+            var partes = nome.Split('/');
+            if (partes.Length > 4) return null;
+            foreach (var p in partes)
+                if (!NomeValido.IsMatch(p) || p == "." || p == ".." || p.EndsWith(".") || p.EndsWith(" ")) return null;
+            return partes;
+        }
+
+        private static string CaminhoSeguro(string baseDir, string[] partes)
+        {
+            var full = Path.GetFullPath(Path.Combine(new[] { baseDir }.Concat(partes).ToArray()));
+            return full.StartsWith(Path.GetFullPath(baseDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full : null;
+        }
+
         public static (bool ok, string erro, byte[] dados) Baixar(string token, string nome)
         {
-            if (!NomeValido.IsMatch(nome ?? "")) return (false, "nome de arquivo inválido", null);
+            var partes = PartesDoCaminho(nome);
+            if (partes == null) return (false, "nome de arquivo inválido", null);
             var raiz = RaizTitulos(out _);
             var titulo = AcharTitulo(raiz, token);
             if (titulo == null) return (false, "jogo não encontrado no emulador", null);
-            var f = Path.Combine(PastaDados(raiz, titulo), nome);
+            var f = CaminhoSeguro(PastaDados(raiz, titulo), partes);
+            if (f == null) return (false, "nome de arquivo inválido", null);
             if (!File.Exists(f)) return (false, "arquivo não existe", null);
             return (true, "", File.ReadAllBytes(f));
         }
@@ -188,7 +207,8 @@ namespace GameModeHub.Services
         /// <summary>Guarda um arquivo recebido numa área temporária; só vira save de verdade em Confirmar.</summary>
         public static (bool ok, string erro) Receber(string token, string nome, string arquivoTemp, bool limpar, string jogo = "")
         {
-            if (!NomeValido.IsMatch(nome ?? "")) return (false, "nome de arquivo inválido");
+            var partes = PartesDoCaminho(nome);
+            if (partes == null) return (false, "nome de arquivo inválido");
             var raiz = RaizTitulos(out _);
             var titulo = AcharTitulo(raiz, token);
             if (titulo == null) return (false, "jogo não encontrado no emulador — abra o jogo uma vez no Azahar para criar a pasta do save");
@@ -196,7 +216,10 @@ namespace GameModeHub.Services
             var st = Staging(titulo);
             if (limpar && Directory.Exists(st)) Directory.Delete(st, true);
             Directory.CreateDirectory(st);
-            var destino = Path.Combine(st, nome);
+            var destino = CaminhoSeguro(st, partes);
+            if (destino == null) return (false, "nome de arquivo inválido");
+            if (Directory.GetFiles(st, "*", SearchOption.AllDirectories).Length >= 512) return (false, "arquivos demais neste save");
+            Directory.CreateDirectory(Path.GetDirectoryName(destino));
             if (File.Exists(destino)) File.Delete(destino);
             File.Move(arquivoTemp, destino);
             GuardarNome(titulo, jogo);
@@ -206,9 +229,20 @@ namespace GameModeHub.Services
         public static bool EmuladorAberto() =>
             ProcessosEmulador.Any(n => { try { return Process.GetProcessesByName(n).Length > 0; } catch { return false; } });
 
-        /// <summary>Troca o save do emulador pelos arquivos de "origem", depois de guardar o antigo em backup.</summary>
-        private static (bool ok, string resumo) Aplicar(string raiz, string emu, string titulo, string[] novos)
+        private static void CopiarArvore(string de, string para)
         {
+            foreach (var f in Directory.GetFiles(de, "*", SearchOption.AllDirectories))
+            {
+                var alvo = Path.Combine(para, Path.GetRelativePath(de, f));
+                Directory.CreateDirectory(Path.GetDirectoryName(alvo));
+                File.Copy(f, alvo, true);
+            }
+        }
+
+        /// <summary>Troca o save do emulador pelo conteúdo (com subpastas) da pasta "origem", depois de guardar o antigo em backup.</summary>
+        private static (bool ok, string resumo) Aplicar(string raiz, string emu, string titulo, string origem)
+        {
+            var novos = Directory.Exists(origem) ? Directory.GetFiles(origem, "*", SearchOption.AllDirectories) : Array.Empty<string>();
             if (novos.Length == 0) return (false, "nenhum arquivo para gravar");
             if (EmuladorAberto()) return (false, "feche o " + (emu ?? "emulador") + " antes (ele sobrescreveria o arquivo)");
 
@@ -218,12 +252,12 @@ namespace GameModeHub.Services
             var bk = Path.Combine(PastaBackups, titulo + "-" + agora.ToString("yyyyMMdd-HHmmss"));
             while (Directory.Exists(bk)) { agora = agora.AddSeconds(1); bk = Path.Combine(PastaBackups, titulo + "-" + agora.ToString("yyyyMMdd-HHmmss")); }
             Directory.CreateDirectory(bk);
-            var antigos = Directory.Exists(dados) ? Directory.GetFiles(dados) : Array.Empty<string>();
-            foreach (var a in antigos) File.Copy(a, Path.Combine(bk, Path.GetFileName(a)), true);
+            if (Directory.Exists(dados)) CopiarArvore(dados, bk);
 
             Directory.CreateDirectory(dados);
-            foreach (var a in antigos) File.Delete(a);
-            foreach (var n in novos) File.Copy(n, Path.Combine(dados, Path.GetFileName(n)), true);
+            foreach (var a in Directory.GetFiles(dados)) File.Delete(a);
+            foreach (var s in Directory.GetDirectories(dados)) Directory.Delete(s, true);
+            CopiarArvore(origem, dados);
             Log.Info($"Save do 3DS gravado: {titulo} ({novos.Length} arquivo(s)); backup do anterior em {bk}");
             return (true, $"{novos.Length} arquivo(s) gravados no {emu}. O save anterior ficou em backup.");
         }
@@ -235,9 +269,8 @@ namespace GameModeHub.Services
             var titulo = AcharTitulo(raiz, token);
             if (titulo == null) return (false, "jogo não encontrado no emulador");
             var st = Staging(titulo);
-            var novos = Directory.Exists(st) ? Directory.GetFiles(st) : Array.Empty<string>();
-            if (novos.Length == 0) return (false, "nenhum arquivo recebido");
-            var r = Aplicar(raiz, emu, titulo, novos);
+            if (!Directory.Exists(st) || Directory.GetFiles(st, "*", SearchOption.AllDirectories).Length == 0) return (false, "nenhum arquivo recebido");
+            var r = Aplicar(raiz, emu, titulo, st);
             if (r.ok) Directory.Delete(st, true);
             return r;
         }
@@ -255,7 +288,7 @@ namespace GameModeHub.Services
             {
                 var m = Regex.Match(Path.GetFileName(d), @"^([0-9A-Fa-f]{8})-(\d{8}-\d{6})$");
                 if (!m.Success || !DateTime.TryParseExact(m.Groups[2].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var data)) continue;
-                var arq = Directory.GetFiles(d).Select(f => new FileInfo(f)).ToList();
+                var arq = Directory.GetFiles(d, "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToList();
                 r.Add(new BackupInfo { Pasta = d, Id = m.Groups[1].Value.ToUpperInvariant(), Nome = nomes.TryGetValue(m.Groups[1].Value, out var n) ? n : "", Data = data, Arquivos = arq.Count, Bytes = arq.Sum(a => a.Length) });
             }
             return r.OrderByDescending(b => b.Data).ToList();
@@ -270,9 +303,8 @@ namespace GameModeHub.Services
             if (raiz == null) return (false, "não achei a pasta de saves do emulador");
             var titulo = AcharTitulo(raiz, b.Id);
             if (titulo == null) return (false, "esse jogo não tem pasta no emulador (abra o jogo uma vez para criá-la)");
-            var arquivos = Directory.GetFiles(pastaBackup);
-            if (arquivos.Length == 0) return (false, "esse backup está vazio (o jogo ainda não tinha save no emulador)");
-            return Aplicar(raiz, emu, titulo, arquivos);
+            if (Directory.GetFiles(pastaBackup, "*", SearchOption.AllDirectories).Length == 0) return (false, "esse backup está vazio (o jogo ainda não tinha save no emulador)");
+            return Aplicar(raiz, emu, titulo, pastaBackup);
         }
 
         // ================= aparelho =================

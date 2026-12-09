@@ -137,7 +137,7 @@ namespace GameModeHub.Views
                 var txt = new StackPanel();
                 txt.Children.Add(new TextBlock { Text = j.Nome.Length > 0 ? j.Nome : "Jogo sem nome (o nome aparece depois do primeiro envio pelo 3DS)", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 var det = $"código 0x{j.Curto} · {j.Arquivos} arquivo(s) · {Tamanho(j.Bytes)}" + (j.Modificado is { } m ? $" · mudou em {m:dd/MM/yyyy HH:mm}" : "");
-                txt.Children.Add(Sub(det + (j.Subpastas ? " · ⚠ tem subpastas (o programa do 3DS ainda não leva este jogo)" : ""), new Thickness(0, 2, 0, 0)));
+                txt.Children.Add(Sub(det + (j.Subpastas ? " · com subpastas" : ""), new Thickness(0, 2, 0, 0)));
                 linha.Children.Add(txt);
                 p.Children.Add(linha);
             }
