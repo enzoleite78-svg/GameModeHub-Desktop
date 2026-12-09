@@ -37,7 +37,7 @@
 
                 <StackPanel DockPanel.Dock="Bottom">
                     <Button x:Name="BtnModoTv" Style="{StaticResource BtnPrimario}" Content="📺  Abrir Modo TV" Click="BtnModoTv_Click" Padding="16,11"
-                            ToolTip="Tela cheia para usar no sofá só com o controle (também abre segurando o botão Xbox por 3,5 s)"/>
+                            ToolTip="Tela cheia para usar no sofá só com o controle (também abre segurando o botão central do controle por 3,5 s)"/>
                     <Border Style="{StaticResource Chip}" Margin="0,10,0,0" Padding="10,8" CornerRadius="10">
                         <TextBlock x:Name="TxtControle" FontSize="12" Text="🎮 Nenhum controle" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
                     </Border>
@@ -371,7 +371,7 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock x:Name="TxtControleDet" FontWeight="SemiBold" Text="Nenhum controle conectado"/>
-                            <TextBlock Style="{StaticResource Sub}" Margin="0,3,0,12" Text="Funciona com qualquer controle compatível com Xbox, em qualquer porta (1 a 4)."/>
+                            <TextBlock Style="{StaticResource Sub}" Margin="0,3,0,12" Text="Funciona com qualquer controle no padrão Xbox (XInput), em qualquer porta (1 a 4)."/>
                             <CheckBox x:Name="ChkVibrar" Style="{StaticResource Interruptor}" Click="ChkControle_Click" Content="Vibrar o controle para confirmar as ações"/>
                         </StackPanel>
                     </Border>

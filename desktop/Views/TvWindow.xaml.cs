@@ -22,6 +22,7 @@ namespace GameModeHub.Views
         public TvWindow()
         {
             InitializeComponent();
+            TxtDicaControle.Text = GameModeHub.Services.AtalhosControle.Rotular("Direcionais: mover   ·   {A}: escolher   ·   {B}: fechar   ·   {LB}+{RB}+▲/▼: volume   ·   {LB}+{RB}+▶: trocar áudio");
 
             var c = ConfigService.Atual;
             // NOVO 4.1: papel de parede próprio do Modo TV (se não escolher, usa o mesmo da janela)

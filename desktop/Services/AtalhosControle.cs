@@ -84,12 +84,64 @@ namespace GameModeHub.Services
             ConfigService.Salvar(true);
         }
 
-        public static readonly (Botao botao, string nome)[] NomesDosBotoes =
+        // ---------- NOVO 3.4.20: nomes dos botões no desenho do seu controle (só muda o visual) ----------
+        // O app sempre lê pela POSIÇÃO do botão (padrão XInput): o de baixo é A no Xbox, ✕ no PlayStation e B no Nintendo.
+        public const string Xbox = "xbox", PlayStation = "playstation", Nintendo = "nintendo";
+
+        public static string Estilo => ConfigService.Atual.EstiloBotoes is PlayStation or Nintendo ? ConfigService.Atual.EstiloBotoes : Xbox;
+
+        public static string Nome(Botao b)
         {
-            (Botao.Guia, "Xbox"), (Botao.LB, "LB"), (Botao.RB, "RB"), (Botao.Back, "Select"), (Botao.Start, "Start"),
-            (Botao.Cima, "▲"), (Botao.Baixo, "▼"), (Botao.Esq, "◀"), (Botao.Dir, "▶"),
-            (Botao.A, "A"), (Botao.B, "B"), (Botao.X, "X"), (Botao.Y, "Y"), (Botao.L3, "L3"), (Botao.R3, "R3"),
+            var e = Estilo;
+            string Q(string xbox, string ps, string nin) => e == PlayStation ? ps : e == Nintendo ? nin : xbox;
+            return b switch
+            {
+                Botao.A => Q("A", "✕", "B"),
+                Botao.B => Q("B", "○", "A"),
+                Botao.X => Q("X", "□", "Y"),
+                Botao.Y => Q("Y", "△", "X"),
+                Botao.LB => Q("LB", "L1", "L"),
+                Botao.RB => Q("RB", "R1", "R"),
+                Botao.Back => Q("Select", "Share", "Minus"),
+                Botao.Start => Q("Start", "Options", "Plus"),
+                Botao.Guia => Q("Xbox", "PS", "Home"),
+                Botao.L3 => "L3",
+                Botao.R3 => "R3",
+                Botao.Cima => "▲",
+                Botao.Baixo => "▼",
+                Botao.Esq => "◀",
+                Botao.Dir => "▶",
+                _ => b.ToString()
+            };
+        }
+
+        /// <summary>Troca {A} {B} {X} {Y} {LB} {RB} {LT} {RT} {Select} {Start} {Guia} pelos nomes do controle escolhido.</summary>
+        public static string Rotular(string texto)
+        {
+            var e = Estilo;
+            return texto
+                .Replace("{LT}", e == PlayStation ? "L2" : e == Nintendo ? "ZL" : "LT")
+                .Replace("{RT}", e == PlayStation ? "R2" : e == Nintendo ? "ZR" : "RT")
+                .Replace("{A}", Nome(Botao.A)).Replace("{B}", Nome(Botao.B)).Replace("{X}", Nome(Botao.X)).Replace("{Y}", Nome(Botao.Y))
+                .Replace("{LB}", Nome(Botao.LB)).Replace("{RB}", Nome(Botao.RB))
+                .Replace("{Select}", Nome(Botao.Back)).Replace("{Start}", Nome(Botao.Start)).Replace("{Guia}", Nome(Botao.Guia));
+        }
+
+        /// <summary>Cor do símbolo nos botões da frente (como no controle de verdade). null = cor normal do texto.</summary>
+        public static string Cor(Botao b)
+        {
+            if (Estilo == Xbox) return b switch { Botao.A => "#4CC25A", Botao.B => "#F0575D", Botao.X => "#4A9BF5", Botao.Y => "#E8B923", _ => null };
+            if (Estilo == PlayStation) return b switch { Botao.A => "#6F9BE8", Botao.B => "#F0675F", Botao.X => "#D98AC4", Botao.Y => "#3FC1A5", _ => null };
+            return null;
+        }
+
+        private static readonly Botao[] Ordem =
+        {
+            Botao.Guia, Botao.LB, Botao.RB, Botao.Back, Botao.Start, Botao.Cima, Botao.Baixo, Botao.Esq, Botao.Dir,
+            Botao.A, Botao.B, Botao.X, Botao.Y, Botao.L3, Botao.R3
         };
+
+        public static (Botao botao, string nome)[] NomesDosBotoes => Ordem.Select(b => (b, Nome(b))).ToArray();
 
         public static List<string> Botoes(ushort mascara) =>
             NomesDosBotoes.Where(n => (mascara & (ushort)n.botao) != 0).Select(n => n.nome).ToList();

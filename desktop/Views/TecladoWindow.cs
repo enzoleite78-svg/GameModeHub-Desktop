@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -42,7 +42,7 @@ namespace GameModeHub.Views
 
             var corpo = new StackPanel { Margin = new Thickness(12) };
             corpo.Children.Add(_teclas);
-            var ajuda = new TextBlock { Text = "A digita · X apaga · Y espaço · LB maiúsculas · RB símbolos · Start Enter · B ou Select+X fecha", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+            var ajuda = new TextBlock { Text = AtalhosControle.Rotular("{A} digita · {X} apaga · {Y} espaço · {LB} maiúsculas · {RB} símbolos · {Start} Enter · {B} ou {Select}+{X} fecha"), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
             ajuda.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             corpo.Children.Add(ajuda);
             var borda = new Border { BorderThickness = new Thickness(1), Child = corpo };

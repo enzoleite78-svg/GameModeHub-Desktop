@@ -36,6 +36,8 @@ namespace GameModeHub.Core
         /// <summary>NOVO 3.4.19: atalhos do controle (null = ainda não criados: usa os de fábrica).</summary>
         public List<AtalhoControle> AtalhosControle { get; set; }
         /// <summary>NOVO 3.4.19: controle como mouse (fora dos jogos).</summary>
+        /// <summary>NOVO 3.4.20: como mostrar os botões — xbox | playstation | nintendo (só visual).</summary>
+        public string EstiloBotoes { get; set; } = "xbox";
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10

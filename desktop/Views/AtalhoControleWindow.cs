@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -176,7 +176,7 @@ namespace GameModeHub.Views
             int quantos = AtalhosControle.Botoes(_mascara).Count;
             bool deMenu = _mascara is (ushort)Botao.Guia or (ushort)Botao.Back or (ushort)Botao.Start or (ushort)Botao.L3 or (ushort)Botao.R3;
             if (quantos == 1 && !(deMenu && tempo >= 1000))
-            { _erro.Text = "Um botão sozinho atrapalharia os jogos. Junte dois botões, ou use Xbox, Select, Start, L3 ou R3 segurando pelo menos 1 s."; return; }
+            { _erro.Text = AtalhosControle.Rotular("Um botão sozinho atrapalharia os jogos. Junte dois botões, ou use {Guia}, {Select}, {Start}, L3 ou R3 segurando pelo menos 1 s."); return; }
 
             var lista = AtalhosControle.Lista;
             var repetido = lista.FirstOrDefault(a => a != _original && a.Botoes == _mascara);

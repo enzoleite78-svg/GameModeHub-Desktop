@@ -61,7 +61,7 @@ namespace GameModeHub.Services
             _proxAnalise = DateTime.MinValue;
             App.Controle?.Vibrar(_forcado == true ? 160 : 60);
             ToastWindow.Mostrar(_forcado == true ? "Modo mouse LIGADO" : "Modo mouse desligado",
-                _forcado == true ? "A = clique · X = botão direito · analógicos movem e rolam" : "O controle volta ao normal neste programa.", "🖱");
+                _forcado == true ? AtalhosControle.Rotular("{A} = clique · {X} = botão direito · analógicos movem e rolam") : "O controle volta ao normal neste programa.", "🖱");
         }
 
         /// <summary>Chamado ~60 vezes por segundo pelo leitor do controle.</summary>

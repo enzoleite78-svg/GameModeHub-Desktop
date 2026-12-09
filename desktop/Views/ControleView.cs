@@ -27,6 +27,7 @@ namespace GameModeHub.Views
         public ControleView(Window dono)
         {
             _dono = dono;
+            MontarEstilo();
             MontarMouse();
             MontarAtalhos();
             _timer.Tick += (s, e) => AtualizarEstado();
@@ -72,6 +73,48 @@ namespace GameModeHub.Views
                 : "Agora: " + (ModoMouseService.Ativo ? "🖱 o controle é um mouse" : "🎮 controle normal") + " — " + ModoMouseService.Motivo + ".";
         }
 
+        // ================= DESENHO DOS BOTÕES (só visual) =================
+        private void MontarEstilo()
+        {
+            Children.Add(Rotulo("DESENHO DOS BOTÕES"));
+            var p = new StackPanel();
+            var linha = new WrapPanel();
+            foreach (var (id, nome) in new[] { (AtalhosControle.Xbox, "Xbox"), (AtalhosControle.PlayStation, "PlayStation"), (AtalhosControle.Nintendo, "Nintendo") })
+            {
+                var rb = new RadioButton { Content = nome, GroupName = "estilo-botoes", IsChecked = AtalhosControle.Estilo == id, MinWidth = 120 };
+                rb.SetResourceReference(StyleProperty, "Segmento");
+                var escolha = id;
+                rb.Checked += (s, e) =>
+                {
+                    C.EstiloBotoes = escolha;
+                    ConfigService.Salvar(true);
+                    // refaz a tela com os nomes novos
+                    if (Parent is ContentControl dono)
+                        Dispatcher.BeginInvoke(new Action(() => { var nova = new ControleView(_dono); dono.Content = nova; nova.Atualizar(); }));
+                };
+                linha.Children.Add(rb);
+            }
+            p.Children.Add(linha);
+            var amostra = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+            foreach (var b in new[] { Services.Botao.A, Services.Botao.B, Services.Botao.X, Services.Botao.Y, Services.Botao.LB, Services.Botao.RB, Services.Botao.Back, Services.Botao.Start })
+            { var chip = ChipBotao(b); chip.Margin = new Thickness(0, 0, 6, 6); amostra.Children.Add(chip); }
+            p.Children.Add(amostra);
+            p.Children.Add(Sub("Muda só os nomes que aparecem no app; os atalhos continuam nos mesmos lugares do controle. O app lê controles no padrão Xbox: um controle PlayStation ou Nintendo precisa aparecer como Xbox (pela Steam ou por programas como o DS4Windows).", new Thickness(0, 6, 0, 0)));
+            Children.Add(Cartao(p));
+        }
+
+        private static Border ChipBotao(Botao botao)
+        {
+            var chip = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 3, 9, 3), BorderThickness = new Thickness(1), MinWidth = 30 };
+            chip.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+            chip.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+            var texto = new TextBlock { Text = AtalhosControle.Nome(botao), FontWeight = FontWeights.Bold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
+            if (AtalhosControle.Estilo == AtalhosControle.PlayStation && botao is Services.Botao.A or Services.Botao.B or Services.Botao.X or Services.Botao.Y) texto.FontSize = 16;   // símbolos maiores
+            if (AtalhosControle.Cor(botao) is { } cor) texto.Foreground = new System.Windows.Media.SolidColorBrush(ThemeService.CorDe(cor, System.Windows.Media.Colors.Gray));
+            chip.Child = texto;
+            return chip;
+        }
+
         // ================= MODO MOUSE =================
         private void MontarMouse()
         {
@@ -81,7 +124,7 @@ namespace GameModeHub.Views
             var auto = Chave("Ligar sozinho quando precisar de mouse (área de trabalho, janelas, caixas de erro)", C.MouseAutomatico, v => { C.MouseAutomatico = v; });
             auto.Margin = new Thickness(0, 12, 0, 0);
             p.Children.Add(auto);
-            p.Children.Add(Sub("Em jogos, telas cheias, Big Picture e emuladores o controle continua normal. Select + Start (1 s) liga ou desliga na hora.", new Thickness(0, 8, 0, 0)));
+            p.Children.Add(Sub("Em jogos, telas cheias, Big Picture e emuladores o controle continua normal. Select + Start (1 s) liga ou desliga na hora.".Replace("Select + Start", AtalhosControle.Rotular("{Select} + {Start}")), new Thickness(0, 8, 0, 0)));
 
             var vel = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
             var rot = new TextBlock { Text = "Velocidade do cursor", Width = 170, VerticalAlignment = VerticalAlignment.Center };
@@ -101,16 +144,16 @@ namespace GameModeHub.Views
             var grade = new StackPanel();
             foreach (var (botao, faz) in new[]
             {
-                ("Analógico esquerdo", "move o cursor"), ("RT / LT (segurando)", "cursor rápido / cursor preciso"),
-                ("A", "clique (segure para arrastar)"), ("X", "botão direito"), ("Y", "Enter"), ("B", "Esc"),
-                ("Analógico direito", "rola a página"), ("Direcional", "setas do teclado"), ("Select + X", "teclado na tela (A digita, X apaga, B fecha)")
+                ("Analógico esquerdo", "move o cursor"), ("{RT} / {LT} (segurando)", "cursor rápido / cursor preciso"),
+                ("{A}", "clique (segure para arrastar)"), ("{X}", "botão direito"), ("{Y}", "Enter"), ("{B}", "Esc"),
+                ("Analógico direito", "rola a página"), ("Direcional", "setas do teclado"), ("{Select} + {X}", "teclado na tela ({A} digita, {X} apaga, {B} fecha)")
             })
             {
                 var d = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-                var a = new TextBlock { Text = botao, Width = 190, FontWeight = FontWeights.SemiBold };
+                var a = new TextBlock { Text = AtalhosControle.Rotular(botao), Width = 190, FontWeight = FontWeights.SemiBold };
                 DockPanel.SetDock(a, Dock.Left);
                 d.Children.Add(a);
-                var b = new TextBlock { Text = faz, TextWrapping = TextWrapping.Wrap };
+                var b = new TextBlock { Text = AtalhosControle.Rotular(faz), TextWrapping = TextWrapping.Wrap };
                 b.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
                 d.Children.Add(b);
                 grade.Children.Add(d);
@@ -191,7 +234,7 @@ namespace GameModeHub.Views
             };
             padrao.Children.Add(_modoPadrao);
             p.Children.Add(padrao);
-            p.Children.Add(Sub("Nas telas do GameModeHub e no Modo TV: direcional move, A confirma, B volta.", new Thickness(0, 12, 0, 0)));
+            p.Children.Add(Sub("Nas telas do GameModeHub e no Modo TV: direcional move, {A} confirma, {B} volta.".Replace("{A}", AtalhosControle.Nome(Services.Botao.A)).Replace("{B}", AtalhosControle.Nome(Services.Botao.B)), new Thickness(0, 12, 0, 0)));
             Children.Add(Cartao(p));
         }
 
@@ -222,15 +265,11 @@ namespace GameModeHub.Views
 
                 var texto = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 var chips = new WrapPanel();
-                var nomes = AtalhosControle.Botoes(a.Botoes);
-                for (int i = 0; i < nomes.Count; i++)
+                var apertar = AtalhosControle.NomesDosBotoes.Where(n => (a.Botoes & (ushort)n.botao) != 0).Select(n => n.botao).ToList();
+                for (int i = 0; i < apertar.Count; i++)
                 {
                     if (i > 0) chips.Children.Add(new TextBlock { Text = "+", Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
-                    var chip = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 3, 9, 3), BorderThickness = new Thickness(1) };
-                    chip.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
-                    chip.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
-                    chip.Child = new TextBlock { Text = nomes[i], FontWeight = FontWeights.Bold, FontSize = 12 };
-                    chips.Children.Add(chip);
+                    chips.Children.Add(ChipBotao(apertar[i]));
                 }
                 var tempo = Sub("  " + AtalhosControle.TempoTexto(a.SegurarMs), new Thickness(6, 0, 0, 0));
                 tempo.VerticalAlignment = VerticalAlignment.Center;
