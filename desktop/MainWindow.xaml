@@ -372,34 +372,12 @@
                         <StackPanel>
                             <TextBlock x:Name="TxtControleDet" FontWeight="SemiBold" Text="Nenhum controle conectado"/>
                             <TextBlock Style="{StaticResource Sub}" Margin="0,3,0,12" Text="Funciona com qualquer controle compatível com Xbox, em qualquer porta (1 a 4)."/>
-                            <CheckBox x:Name="ChkGuia" Style="{StaticResource Interruptor}" Click="ChkControle_Click" Content="Segurar o botão Xbox (Guia) por 3,5 s abre o Modo TV"/>
-                            <CheckBox x:Name="ChkVibrar" Style="{StaticResource Interruptor}" Click="ChkControle_Click" Margin="0,12,0,0" Content="Vibrar o controle para confirmar as ações"/>
-                            <CheckBox x:Name="ChkCombos" Style="{StaticResource Interruptor}" Click="ChkControle_Click" Margin="0,12,0,0" Content="Atalhos segurando LB + RB (funcionam dentro do jogo)"/>
-                            <Border x:Name="TabelaCombos" Background="{DynamicResource Surface2Brush}" CornerRadius="12" Padding="14,10" Margin="52,12,0,0">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Text="LB + RB + Start (2 s)" FontWeight="SemiBold" Margin="0,3"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Ativa o modo escolhido abaixo" Margin="0,3" Foreground="{DynamicResource MutedBrush}"/>
-                                    <TextBlock Grid.Row="1" Text="LB + RB + Back (1,5 s)" FontWeight="SemiBold" Margin="0,3"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Restaura o desktop" Margin="0,3" Foreground="{DynamicResource MutedBrush}"/>
-                                    <TextBlock Grid.Row="2" Text="LB + RB + ◀ (1,5 s)" FontWeight="SemiBold" Margin="0,3"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Fecha o jogo travado em foco e solta o mouse" Margin="0,3" Foreground="{DynamicResource MutedBrush}"/>
-                                    <TextBlock Grid.Row="3" Text="LB + RB + ▶" FontWeight="SemiBold" Margin="0,3"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Troca a saída de áudio A ⇄ B" Margin="0,3" Foreground="{DynamicResource MutedBrush}"/>
-                                    <TextBlock Grid.Row="4" Text="LB + RB + ▲ / ▼" FontWeight="SemiBold" Margin="0,3"/>
-                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="Volume +5% / −5% (segure para repetir)" Margin="0,3" Foreground="{DynamicResource MutedBrush}"/>
-                                </Grid>
-                            </Border>
-                            <DockPanel Margin="52,14,0,0">
-                                <TextBlock Text="Modo do LB + RB + Start" VerticalAlignment="Center" Width="190"/>
-                                <ComboBox x:Name="CmbModoPadrao" Width="280" Height="36" HorizontalAlignment="Left" SelectionChanged="CmbModoPadrao_SelectionChanged"/>
-                            </DockPanel>
-                            <TextBlock Style="{StaticResource Sub}" Margin="0,14,0,0" Text="Na janela do GameModeHub e no Modo TV: direcional move, A confirma, B volta."/>
+                            <CheckBox x:Name="ChkVibrar" Style="{StaticResource Interruptor}" Click="ChkControle_Click" Content="Vibrar o controle para confirmar as ações"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- NOVO 3.4.19: modo mouse e central de atalhos do controle (Views/ControleView.cs) -->
+                    <ContentControl x:Name="ConteudoControle" Focusable="False"/>
 
                     <TextBlock Text="ATALHOS DE TECLADO (FUNCIONAM DENTRO DO JOGO)" Style="{StaticResource Rotulo}"/>
                     <Border Style="{StaticResource Card}">

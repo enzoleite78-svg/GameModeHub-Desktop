@@ -81,9 +81,9 @@ namespace GameModeHub
             IniciarServidor();
             Farol = new Beacon(); Farol.Iniciar();
             Controle = new GamepadService { VibracaoAtiva = c.VibrarControle };
-            // CORREÇÃO 4.1: a opção "abrir Modo TV ao segurar o Guia" existia no config mas era ignorada
-            Controle.GuiaSegurado += () => { if (ConfigService.Atual.AbrirModoTvAoGuia) Dispatcher.BeginInvoke(new Action(AbrirTv)); };
-            Controle.Combo += cb => { if (ConfigService.Atual.CombosControle) Task.Run(() => ExecutarCombo(cb)); };
+            _ = AtalhosControle.Lista;                 // cria os atalhos de fábrica na primeira vez
+            ModoMouseService.CarregarJogos();
+            Controle.Atalho += a => Task.Run(() => AtalhosControle.Executar(a));   // NOVO 3.4.19: atalhos configuráveis
             Controle.Iniciar();
             Atalhos = new HotkeyService(); Atalhos.Iniciar();
 
@@ -197,43 +197,6 @@ namespace GameModeHub
         {
             var n = ProcessService.FecharJanelaAtiva();
             ToastWindow.Mostrar(n != null ? "Fechado: " + n : "Nada para fechar", n != null ? "O mouse foi destravado." : "A janela em foco é do sistema ou do próprio GameModeHub.", n != null ? "🛑" : "ℹ");
-        }
-
-        private static void ExecutarCombo(ComboControle cb)
-        {
-            try
-            {
-                switch (cb)
-                {
-                    case ComboControle.ModoPadrao:
-                        {
-                            var p = ConfigService.Perfil;
-                            var id = p.Modos.Any(m => m.Id == p.ModoIdAtalhoPadrao) ? p.ModoIdAtalhoPadrao : p.Modos.FirstOrDefault()?.Id;
-                            if (id != null) ModeService.Ativar(id);
-                            break;
-                        }
-                    case ComboControle.Restaurar: ModeService.Restaurar(); break;
-                    case ComboControle.FecharJogo: Controle?.Vibrar(300); FecharJogoTravado(); break;
-                    case ComboControle.TrocarAudio:
-                        {
-                            var n = AudioService.Alternar();
-                            Controle?.Vibrar(120);
-                            ToastWindow.Mostrar("Áudio", n ?? "Saída não encontrada — configure em Geral → Saídas de áudio", n != null ? "🔊" : "⚠");
-                            break;
-                        }
-                    case ComboControle.VolumeMais:
-                    case ComboControle.VolumeMenos:
-                        {
-                            var v = AudioService.LerVolume();
-                            if (v < 0) break;
-                            v = Math.Clamp(v + (cb == ComboControle.VolumeMais ? 5 : -5), 0, 100);
-                            AudioService.DefinirVolume(v);
-                            ToastWindow.Mostrar("Volume " + v + "%", null, v == 0 ? "🔈" : "🔊");
-                            break;
-                        }
-                }
-            }
-            catch (Exception ex) { Log.Error("Combo do controle", ex); }
         }
 
         // ================= JANELAS =================

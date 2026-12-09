@@ -33,6 +33,13 @@ namespace GameModeHub.Core
         public bool IniciarMinimizado { get; set; } = true;
         public bool AbrirModoTvAoGuia { get; set; } = true;
         public bool CombosControle { get; set; } = true;          // NOVO 4.1: LB+RB+... funcionam dentro do jogo
+        /// <summary>NOVO 3.4.19: atalhos do controle (null = ainda não criados: usa os de fábrica).</summary>
+        public List<AtalhoControle> AtalhosControle { get; set; }
+        /// <summary>NOVO 3.4.19: controle como mouse (fora dos jogos).</summary>
+        public bool ModoMouse { get; set; } = true;
+        public bool MouseAutomatico { get; set; } = true;
+        public int MouseVelocidade { get; set; } = 5;             // 1 a 10
+        public List<string> MouseNunca { get; set; } = new();     // programas em que o controle nunca vira mouse
         public bool VibrarControle { get; set; } = true;          // NOVO 4.1
         public bool MostrarAvisos { get; set; } = true;           // NOVO 4.1: avisos na tela ao trocar de modo
         public bool VerificarAtualizacoes { get; set; } = true;   // NOVO 4.1
@@ -84,6 +91,17 @@ namespace GameModeHub.Core
     {
         public int Cartoes { get; set; } = 100;
         public int Janela { get; set; } = -1;
+    }
+
+    /// <summary>Um atalho do controle: conjunto de botões (bits do XInput), tempo segurando e a ação.</summary>
+    public class AtalhoControle
+    {
+        public ushort Botoes { get; set; }
+        public int SegurarMs { get; set; }
+        public string Acao { get; set; } = "";
+        /// <summary>Id do modo, tecla ("ctrl+shift+esc") ou caminho do programa, conforme a ação.</summary>
+        public string Parametro { get; set; } = "";
+        public bool Ligado { get; set; } = true;
     }
 
     public class HdrJogosConfig
@@ -245,6 +263,7 @@ namespace GameModeHub.Core
             c.Pareados.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Token));
             c.TelasConhecidas ??= new();
             c.Perfis ??= new();
+            c.AtalhosControle?.RemoveAll(a => a == null || a.Acao == null);
             foreach (var k in c.Perfis.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList()) c.Perfis.Remove(k);
             if (c.Perfis.Count == 0) c.Perfis["1"] = new PerfilModel { Nome = "Padrão" };
             if (string.IsNullOrEmpty(c.PerfilAtivo) || !c.Perfis.ContainsKey(c.PerfilAtivo)) c.PerfilAtivo = c.Perfis.Keys.First();
@@ -264,6 +283,7 @@ namespace GameModeHub.Core
                 p.Nome = string.IsNullOrWhiteSpace(p.Nome) ? "Perfil" : p.Nome;
                 p.ModoIdAtalhoPadrao ??= "";
                 p.AppsFixados ??= new();
+                c.MouseNunca ??= new();
                 p.AppsAbrirAoRestaurar ??= new();
                 // CORREÇÃO 4.1: a lista de programas diferenciava "Discord" de "discord"
                 var apps = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);

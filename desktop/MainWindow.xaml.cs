@@ -316,7 +316,10 @@ namespace GameModeHub
             if (!string.IsNullOrWhiteSpace(m.TeclaAtalho)) rodape.Children.Add(Chip("⌨ " + m.TeclaAtalho));
             var c = ConfigService.Atual;
             var padrao = string.IsNullOrEmpty(ConfigService.Perfil.ModoIdAtalhoPadrao) ? ConfigService.Perfil.Modos.FirstOrDefault()?.Id : ConfigService.Perfil.ModoIdAtalhoPadrao;
-            if (c.CombosControle && padrao == m.Id) rodape.Children.Add(Chip("🎮 LB+RB+Start"));
+            var atalhoPadrao = c.CombosControle ? AtalhosControle.Lista.FirstOrDefault(a => a.Ligado && a.Acao == "modo.padrao") : null;
+            if (atalhoPadrao != null && padrao == m.Id) rodape.Children.Add(Chip("🎮 " + AtalhosControle.Texto(atalhoPadrao.Botoes).Replace(" ", "")));
+            var atalhoDoModo = c.CombosControle ? AtalhosControle.Lista.FirstOrDefault(a => a.Ligado && a.Acao == "modo" && a.Parametro == m.Id) : null;
+            if (atalhoDoModo != null) rodape.Children.Add(Chip("🎮 " + AtalhosControle.Texto(atalhoDoModo.Botoes).Replace(" ", "")));
             if (rodape.Children.Count > 0) pilha.Children.Add(rodape);
 
             var botao = new Button
@@ -357,7 +360,7 @@ namespace GameModeHub
             Item("✎   Editar", () => { var m = Achar(); if (m != null) AbrirEditor(m, false); });
             Item("⧉   Duplicar", () => { var m = Achar(); if (m != null) DuplicarModo(m, false); });
             Item("🖱   Criar atalho na área de trabalho", () => { var m = Achar(); if (m != null) CriarAtalhoModo(m); });
-            Item("🎮   Usar no LB + RB + Start", () => { ConfigService.Perfil.ModoIdAtalhoPadrao = id; ConfigService.Salvar(true); AtualizarInicio(); ToastWindow.Mostrar("Combo do controle", "LB + RB + Start agora ativa este modo.", "🎮"); });
+            Item("🎮   Usar como modo padrão do controle", () => { ConfigService.Perfil.ModoIdAtalhoPadrao = id; ConfigService.Salvar(true); AtualizarInicio(); ToastWindow.Mostrar("Modo padrão do controle", "O atalho “Ativar o modo padrão” agora ativa este modo.", "🎮"); });
             menu.Items.Add(new Separator());
             Item("🗑   Excluir", () => { var m = Achar(); if (m != null) ExcluirModo(m); });
             return menu;
@@ -1098,16 +1101,9 @@ namespace GameModeHub
             _carregando = true;
             var c = ConfigService.Atual;
             AtualizarTextoControle();
-            ChkGuia.IsChecked = c.AbrirModoTvAoGuia;
             ChkVibrar.IsChecked = c.VibrarControle;
-            ChkCombos.IsChecked = c.CombosControle;
-            TabelaCombos.Opacity = c.CombosControle ? 1 : 0.45;
-            CmbModoPadrao.IsEnabled = c.CombosControle;
-            var perfil = ConfigService.Perfil;
-            var itens = new List<Opcao> { new Opcao("", "Primeiro modo da lista") };
-            itens.AddRange(perfil.Modos.Select(m => new Opcao(m.Id, m.Nome)));
-            CmbModoPadrao.ItemsSource = itens;
-            CmbModoPadrao.SelectedItem = itens.FirstOrDefault(i => i.Valor == perfil.ModoIdAtalhoPadrao) ?? itens[0];
+            if (ConteudoControle.Content is not ControleView controle) ConteudoControle.Content = controle = new ControleView(this);
+            controle.Atualizar();
             EdRestaurar.Text = c.TeclaRestaurar; EdFecharJogo.Text = c.TeclaFecharJogo; EdAtalhoTv.Text = c.TeclaModoTv;
             MontarListaAtalhos();
             _carregando = false;
@@ -1142,21 +1138,10 @@ namespace GameModeHub
         {
             if (_carregando) return;
             var c = ConfigService.Atual;
-            c.AbrirModoTvAoGuia = ChkGuia.IsChecked == true;
             c.VibrarControle = ChkVibrar.IsChecked == true;
-            c.CombosControle = ChkCombos.IsChecked == true;
             if (App.Controle != null) App.Controle.VibracaoAtiva = c.VibrarControle;
             ConfigService.Salvar(true);
-            TabelaCombos.Opacity = c.CombosControle ? 1 : 0.45;
-            CmbModoPadrao.IsEnabled = c.CombosControle;
-            if (sender == ChkVibrar && c.VibrarControle) App.Controle?.Vibrar(160);
-        }
-
-        private void CmbModoPadrao_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (_carregando || CmbModoPadrao.SelectedItem is not Opcao o) return;
-            ConfigService.Perfil.ModoIdAtalhoPadrao = o.Valor;
-            ConfigService.Salvar(true);
+            if (c.VibrarControle) App.Controle?.Vibrar(160);
         }
 
         private void BtnSalvarAtalhos_Click(object sender, RoutedEventArgs e)

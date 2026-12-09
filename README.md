@@ -35,6 +35,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 ## O que tem
 
 - **Modos**: telas, áudio, energia, HDR, programas a fechar/abrir, launcher (Steam Big Picture, Playnite tela cheia, Xbox, Epic, GOG, EA, Ubisoft, Battle.net, Big Box, ES-DE, RetroArch, Heroic, Moonlight, Kodi ou qualquer programa), atalho de teclado, atalho na área de trabalho.
+- **Controle do Xbox**: modo mouse fora dos jogos, teclado na tela (Select + X) e atalhos totalmente configuráveis.
 - **Otimizador** por modo: Silencioso / Desempenho / Turbo.
 - **Programas**: varredura que só oferece o que é seguro fechar (sem Windows, drivers, antivírus e anti-cheat).
 - **HDR nos jogos** (Padrão): liga o HDR quando um jogo abre e desliga quando fecha.
