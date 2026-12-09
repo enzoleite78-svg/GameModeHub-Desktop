@@ -18,7 +18,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSAO "0.1"
+#define VERSAO "0.2"
 #define DIR_APP "sdmc:/3ds/GameModeHub3DS"
 #define ARQ_CFG DIR_APP "/config.txt"
 #define DIR_CHECKPOINT "sdmc:/3ds/Checkpoint/saves"
@@ -64,7 +64,22 @@ static void le_cfg(void) {
 }
 
 // ---------- teclado numerico ----------
+// O teclado do sistema (swkbd) deixa a tela de cima com o formato errado (texto "torto"). Recriar as telas depois dele resolve.
+static void reinicia_telas(void) {
+    gfxExit();
+    gfxInitDefault();
+    consoleInit(GFX_TOP, &topo);
+    consoleInit(GFX_BOTTOM, &base);
+}
+
+static int pergunta_num_raw(const char *dica, char *buf, size_t tam, int com_ponto);
 static int pergunta_num(const char *dica, char *buf, size_t tam, int com_ponto) {
+    int r = pergunta_num_raw(dica, buf, tam, com_ponto);
+    reinicia_telas();
+    return r;
+}
+
+static int pergunta_num_raw(const char *dica, char *buf, size_t tam, int com_ponto) {
     SwkbdState kb;
     swkbdInit(&kb, SWKBD_TYPE_NUMPAD, 2, (int)tam - 1);
     swkbdSetHintText(&kb, dica);
