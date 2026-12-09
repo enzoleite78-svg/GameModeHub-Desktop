@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/AjustarVidroWindow.cs
+//  Janela (nao modal) do botao engrenagem dos temas de vidro: sliders de transparencia dos cartoes e da janela, ao vivo. Guarda em AppConfig.AjustesVidro[idDoTema].
+// ======================================================================================================
 using System;
 using System.Windows;
 using System.Windows.Controls;

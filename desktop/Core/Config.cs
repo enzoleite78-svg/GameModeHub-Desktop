@@ -1,4 +1,11 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Core/Config.cs
+//  Todas as configuracoes do usuario (config.json) e as classes que elas usam.
+//  AppConfig (a configuracao inteira), PerfilModel (perfil com modos), ModoModel (um modo: o que fazer ao ativar), DispositivoPareado (celular/3DS pareado, com token),
+//  AtalhoControle (combo de botoes -> acao), HdrJogosConfig, AjusteVidro, AntesDoPacote... e ConfigService (Carregar/Salvar/Atual, exportar e importar backup).
+//  Dica: ao adicionar uma opcao nova, crie a propriedade em AppConfig com valor padrao; o JSON antigo continua abrindo normalmente. Listas percorridas por outras threads: copie antes de alterar.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

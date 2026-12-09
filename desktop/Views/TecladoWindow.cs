@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Views/TecladoWindow.cs
+//  Teclado na tela proprio (janela sem foco: WS_EX_NOACTIVATE). Para testar digitacao use clique real do mouse em outro programa; Invoke por UIA muda o foco e da falso negativo.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;

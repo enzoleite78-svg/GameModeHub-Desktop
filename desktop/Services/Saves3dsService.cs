@@ -1,3 +1,15 @@
+// ======================================================================================================
+//  ARQUIVO: Services/Saves3dsService.cs
+//  SAVES DO NINTENDO 3DS (3.4.21 em diante). O 3DS nao conversa com o EmuSync, entao o PC e a PONTE: o programa do 3DS (pasta GameModeHub-3DS)
+//  manda/recebe os arquivos de um backup do Checkpoint e este servico os transforma na pasta de save do emulador (Azahar, Lime3DS ou Citra).
+//  Formato (igual nos dois lados): ...\sdmc\Nintendo 3DS\<id0>\<id1>\title\00040000\<lowid>\data\00000001\  == backup do Checkpoint <0xNNNNN Jogo>\<backup>\ (save00.bin, system.dat, subpastas...).
+//  Codigo do jogo: o Checkpoint usa (lowid >> 8); AcharTitulo aceita o codigo curto ou o lowid de 8 digitos.
+//  Fluxo 3DS->PC: Receber() guarda cada arquivo numa area temporaria (saves-3ds\recebendo\<titulo>); Confirmar() troca o save do emulador SO com o emulador FECHADO,
+//    depois de copiar o save antigo para saves-3ds\backup\<titulo>-<data>. Fluxo PC->3DS: Listar()/Baixar() entregam os arquivos do emulador.
+//  Seguranca: PartesDoCaminho valida cada caminho (ate 4 niveis, sem .., sem absoluto) e CaminhoSeguro garante que fica dentro da pasta. Limite 64 MB por arquivo e 512 arquivos.
+//  Tela do app: Views/Saves3dsView.cs (backups, restaurar, escolher pasta, copia das configuracoes). Rotas HTTP: Server/ControlServer.cs (/3ds/*).
+//  Teste sem tocar nos saves reais: GMH_SAVES3DS_TESTE=<pasta que faz o papel de title\00040000>.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

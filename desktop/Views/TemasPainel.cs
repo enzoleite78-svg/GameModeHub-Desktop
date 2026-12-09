@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/TemasPainel.cs
+//  Painel de temas em pacote (Usar/Desativar/Remover, ajuste de vidro) e LojaTemasWindow (loja de temas do GitHub).
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.IO;

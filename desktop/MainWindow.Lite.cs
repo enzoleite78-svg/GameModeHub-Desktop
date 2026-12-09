@@ -1,4 +1,8 @@
-﻿using System.Linq;
+﻿// ======================================================================================================
+//  ARQUIVO: MainWindow.Lite.cs
+//  SO NA EDICAO LITE: esconde Aparencia/Addons/HDR/COR e poe Claro/Escuro em Geral; stubs dos handlers do XAML que a Lite nao tem. Entra no build apenas com -p:Lite=true.
+// ======================================================================================================
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;

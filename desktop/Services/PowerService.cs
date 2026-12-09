@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/PowerService.cs
+//  Energia: plano de energia (powercfg), suspender, desligar e reiniciar.
+// ======================================================================================================
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;

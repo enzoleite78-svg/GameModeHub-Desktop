@@ -1,3 +1,9 @@
+// ======================================================================================================
+//  ARQUIVO: Views/Saves3dsView.cs
+//  Tela "Saves do 3DS" da lateral (pagina montada em codigo, hospedada em PgSaves3ds/ConteudoSaves3ds do MainWindow.xaml).
+//  Cartoes: SEU 3DS (aparelho pareado, endereco/porta/codigo para parear), PASTA DOS SAVES NO PC (achada sozinha ou escolhida), JOGOS ENCONTRADOS,
+//  BACKUPS GUARDADOS (Restaurar devolve o save ao emulador, guardando o atual), SE VOCE FORMATAR O PC (zip com as configuracoes). Tudo em Services/Saves3dsService.cs.
+// ======================================================================================================
 using System;
 using System.Diagnostics;
 using System.IO;

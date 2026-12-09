@@ -1,3 +1,7 @@
+<!-- ======================================================================================================
+  ARQUIVO: Views/ToastWindow.xaml
+  Aviso temporario no canto da tela (toast). Codigo em ToastWindow.xaml.cs; uso: ToastWindow.Mostrar(titulo, detalhe, icone).
+====================================================================================================== -->
 <Window x:Class="GameModeHub.Views.ToastWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

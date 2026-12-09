@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/GamepadService.cs
+//  Controle (XInput direto, slots 0-3): botoes, botao Guia, repeticao ao segurar, combos de botoes (atalhos), vibracao e sticks.
+//  Dispara eventos de botao para quem assinar (GamepadNav, Modo TV, ModoMouseService, AtalhosControle). Propriedade Gravando desliga as acoes enquanto o editor de atalhos esta aberto.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;

@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/MediaService.cs
+//  Controle de midia do Windows (tocando agora, capa, play/pausa/proxima) pela API WinRT. Na edicao Lite existe MediaService.Lite.cs no lugar (so teclas de midia).
+// ======================================================================================================
 using System;
 using System.IO;
 using System.Threading.Tasks;

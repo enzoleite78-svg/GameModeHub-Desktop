@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Ui/Pareamento.cs
+//  Dialogo de pareamento: pede o codigo de 6 digitos do PC (POST /pair) e guarda o token.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android.Gms.Tasks;
 using Android.OS;

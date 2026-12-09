@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/OtimizadorService.cs
+//  Otimizador por modo (silencioso/desempenho/turbo): prioridade alta de CPU para programas das pastas de jogos enquanto o modo esta ativo; Parar() devolve a prioridade Normal.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

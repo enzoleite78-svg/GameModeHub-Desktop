@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/ToastWindow.xaml.cs
+//  Aviso temporario no canto da tela. ToastWindow.Mostrar(titulo, detalhe, icone) pode ser chamado de qualquer thread.
+// ======================================================================================================
 using System;
 using System.Windows;
 using System.Windows.Interop;

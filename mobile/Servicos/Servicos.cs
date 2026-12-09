@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Servicos/Servicos.cs
+//  Servicos Android: Notificacao (fixa com volume e midia, mais avisos do PC), AcaoReceiver (recebe os botoes da notificacao), WidgetGmh (widget da tela inicial) e TileLigar (botao nas configuracoes rapidas para ligar o PC).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android;
 using Android.App;

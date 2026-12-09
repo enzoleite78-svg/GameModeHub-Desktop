@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Views/TvWindow.xaml.cs
+//  Modo TV: tela cheia para usar so com o controle (escolher modo, perfil, abrir jogos, energia). Fecha com B.
+// ======================================================================================================
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;

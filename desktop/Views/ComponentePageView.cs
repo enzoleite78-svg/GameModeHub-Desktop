@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/ComponentePageView.cs
+//  Aba do componente (EmuSync): instalar -> ligar -> WebView2 com a interface dele. Ponte window.electron para escolher pasta/abrir link. Logica em ComponenteService.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.IO;

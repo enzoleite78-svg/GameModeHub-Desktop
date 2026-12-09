@@ -1,4 +1,8 @@
-﻿using System.Threading.Tasks;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/MediaService.Lite.cs
+//  Versao da Lite do MediaService: sem WinRT, so envia as teclas de midia. Compilada apenas com -p:Lite=true.
+// ======================================================================================================
+using System.Threading.Tasks;
 
 namespace GameModeHub.Services
 {

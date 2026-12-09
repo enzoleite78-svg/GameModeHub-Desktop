@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/LauncherService.cs
+//  Tabela de launchers de jogos (Steam Big Picture, Playnite tela cheia, etc.): como achar, URL/argumentos para abrir e se fecha ao restaurar o desktop. Normalizar converte nomes antigos salvos no config.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

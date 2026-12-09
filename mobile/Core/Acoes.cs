@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Core/Acoes.cs
+//  Acoes do app que nao dependem de uma aba: LigarPc (Wake-on-LAN e espera o PC responder) e a versao sem tela (LigarPcSemTela) para widget, bloco rapido e notificacao.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android.Content;
 using Android.Widget;

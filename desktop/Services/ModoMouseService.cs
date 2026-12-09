@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/ModoMouseService.cs
+//  Controle como mouse fora dos jogos: liga sozinho quando a janela da frente e um dialogo (#32770), a area de trabalho ou janela comum; desliga em tela cheia/jogo.
+//  Select+Start forca ligado ate trocar de programa. Config: ModoMouse, MouseAutomatico, MouseVelocidade, MouseNunca.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

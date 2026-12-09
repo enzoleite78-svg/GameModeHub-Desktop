@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/TemaPacoteService.cs
+//  TEMAS em pacote (.gmhtema = zip com tema.json + wallpaper): carregar instalados, ler/validar, instalar da loja de temas (SHA-256), montar pacote no "Criar tema", salvar "meus temas", exportar, usar/desativar.
+//  Ajustado(p) devolve o tema com os ajustes de vidro do usuario. Aplicacao visual: ThemeService.AplicarPacote.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;

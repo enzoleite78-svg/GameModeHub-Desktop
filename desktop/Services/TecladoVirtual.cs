@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/TecladoVirtual.cs
+//  Abre/fecha o teclado na tela proprio do app (Views/TecladoWindow.cs). NAO use osk.exe (o app nao consegue fecha-lo por causa do UIPI).
+// ======================================================================================================
 using System;
 using System.Windows;
 using GameModeHub.Core;

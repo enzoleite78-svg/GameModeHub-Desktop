@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/ModeService.cs
+//  MODOS: Ativar(id) aplica um modo (plano de energia, liberar RAM, fechar programas, trocar tela/audio, silenciar avisos, abrir launcher, Otimizador) guardando o estado anterior; Restaurar() desfaz tudo.
+//  GarantirModoJogo cria o modo do atalho "Voltar ao Modo Jogo". FecharTudoSeguroAgora poupa Manter aberto, Ignorados e os "abrem ao restaurar". Cuidado: ativar de verdade mexe no PC do usuario; em testes nao ative.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

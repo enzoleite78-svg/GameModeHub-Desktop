@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) MainActivity.cs
+//  Tela principal do app: barra de abas (Inicio, Mouse, Teclado, Jogos, Ajustes), conexao com o PC (PcClient), atualizacao periodica do estado e troca de abas.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android.App;
 using Android.Content;

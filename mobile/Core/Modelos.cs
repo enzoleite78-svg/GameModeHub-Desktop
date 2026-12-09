@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Core/Modelos.cs
+//  Modelos de dados: PcInfo (PC pareado), AppRapido, Passo e Cena.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android.Content;
 

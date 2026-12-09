@@ -1,3 +1,9 @@
+// ======================================================================================================
+//  ARQUIVO: Services/ComponenteService.cs
+//  COMPONENTE integrado (EmuSync): baixa um .zip do GitHub com conferencia de SHA-256, liga o motor escondido preso a um Job Object (morre junto com o app), desliga ao sair.
+//  Se a porta 5353 ja responde, usa o motor que ja roda ("externo"). Pasta de dados do motor (C:\ProgramData\.emusync-data) precisa de UAC (LiberarDados). So addons oficiais podem declarar componente.
+//  Tela: Views/ComponentePageView.cs. Testes: GMH_COMPONENTE_TESTE=<zip local>, GMH_INSTANCIA_TESTE para abrir uma 2a copia.
+// ======================================================================================================
 using System;
 using System.Diagnostics;
 using System.IO;

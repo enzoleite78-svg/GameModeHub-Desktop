@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Views/ControleView.cs
+//  Tela "Controle e atalhos": controle conectado, controle como mouse, estilo dos botoes, lista de atalhos (editar/restaurar de fabrica). Pagina montada por codigo (nao XAML).
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

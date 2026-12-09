@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: Core/Paths.cs
+//  Onde ficam os dados. Normal: %APPDATA%\GameModeHub. Modo portatil: se existir a pasta "data" (ou portable.flag) ao lado do .exe, tudo fica la.
+//  Pastas: wallpaper, addons, web (dados dos addons com pagina), temas, saves-3ds (ver Saves3dsService), componentes (EmuSync).
+// ======================================================================================================
 using System;
 using System.IO;
 

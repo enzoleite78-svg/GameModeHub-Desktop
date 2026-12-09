@@ -1,3 +1,7 @@
+<!-- ======================================================================================================
+  ARQUIVO: Theme.xaml
+  Estilos e cores da interface (Card, Rotulo, Sub, Titulo, botoes BtnPrimario/BtnSecundario/BtnTexto, Interruptor, NavItem...). As cores sao pinceis dinamicos trocados pelo ThemeService; use DynamicResource/SetResourceReference.
+====================================================================================================== -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 

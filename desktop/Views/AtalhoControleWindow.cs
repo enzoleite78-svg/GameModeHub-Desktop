@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Views/AtalhoControleWindow.cs
+//  Editor de um atalho do controle: grava a combinacao de botoes, escolhe a acao e o parametro (modo, tecla ou programa).
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;

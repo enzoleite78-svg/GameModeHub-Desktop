@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Server/NetInfo.cs
+//  Informacoes de rede: lista os adaptadores, escolhe o melhor (Principal: o que tem gateway e nota maior; evita VPN/Hyper-V), e confere se um IP e da rede local (EhRedeLocal).
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Linq;

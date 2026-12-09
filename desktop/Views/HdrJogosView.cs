@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/HdrJogosView.cs
+//  Tela "HDR nos jogos": lista dos jogos achados com interruptor de HDR por jogo e pastas extras.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Linq;

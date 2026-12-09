@@ -1,4 +1,8 @@
-﻿<Window x:Class="GameModeHub.MainWindow"
+﻿<!-- ======================================================================================================
+  ARQUIVO: MainWindow.xaml
+  Layout da janela principal: lateral de navegacao (RadioButtons "Nav*") e as paginas ("Pg*" ScrollViewer, uma visivel por vez). Para criar uma tela nova: RadioButton + Pg + case em MostrarPagina/IrPara (MainWindow.xaml.cs).
+====================================================================================================== -->
+<Window x:Class="GameModeHub.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:GameModeHub.Views"

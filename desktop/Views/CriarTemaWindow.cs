@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/CriarTemaWindow.cs
+//  "Criar tema": editor de cores/imagem/estilo com previa ao vivo, salvar, exportar .gmhtema e abrir o upload no GitHub para postar na loja (nada e enviado sozinho).
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

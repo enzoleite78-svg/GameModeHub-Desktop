@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/ThemeService.cs
+//  Aplica temas e cores na interface (recursos dinamicos "DynamicResource"): temas internos, personalizado, de addon e de pacote; cor de destaque; barra de titulo; vidro real (acrilico/mica no Windows 11) via AplicarVidroReal.
+//  Tambem contem WallpaperService (carregar papel de parede com desfoque).
+// ======================================================================================================
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;

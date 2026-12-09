@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Core/Cenas.cs
+//  Cenas = sequencias de passos (modo, programa, tecla, espera...) que o celular executa no PC; tambem Voz (comandos de voz).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Globalization;
 using System.Text;
 using System.Text.Json;

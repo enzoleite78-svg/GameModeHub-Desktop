@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Abas/Aba.cs
+//  Classe base das abas (antes tudo ficava num MainActivity gigante): guarda a MainActivity (A), o cliente do PC (Pc) e a View raiz; AoMostrar/AoEsconder sao chamados na troca de aba.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android.Content;
 using Android.Views;

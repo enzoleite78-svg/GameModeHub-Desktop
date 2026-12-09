@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/GameLibraryService.cs
+//  Lista jogos instalados (Steam, Epic, GOG) lendo registro/arquivos das lojas, com capa e pasta; Abrir(id) inicia o jogo pela loja. Usado pelo celular e pelo HDR automatico.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

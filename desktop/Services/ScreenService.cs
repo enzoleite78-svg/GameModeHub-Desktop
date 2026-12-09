@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/ScreenService.cs
+//  Captura da tela em JPEG (para o celular ver o PC), janela ativa (exe e titulo) e uso da GPU.
+// ======================================================================================================
 using System;
 using System.Diagnostics;
 using System.Drawing;

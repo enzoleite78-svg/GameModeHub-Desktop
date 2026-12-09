@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Core/Rede.cs
+//  Descoberta do PC na rede (escuta o Beacon UDP) e Wake-on-LAN (pacote magico).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;

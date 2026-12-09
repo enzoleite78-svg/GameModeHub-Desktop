@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Core/Crash.cs
+//  Guarda qualquer erro grave em ultimo-erro.txt; se o app fechar, na proxima abertura mostra o erro com botao Copiar (em vez de fechar sem explicacao).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using Android.Content;
 using Android.OS;
 

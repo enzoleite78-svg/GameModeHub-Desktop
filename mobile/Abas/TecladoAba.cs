@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Abas/TecladoAba.cs
+//  Aba Teclado: digitar no PC, teclas especiais, atalhos e area de transferencia (/teclado, /clipboard).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using Android.Content;
 using Android.Text;
 using Android.Views;

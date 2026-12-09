@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Abas/JogosAba.cs
+//  Aba Jogos: lista os jogos instalados no PC (Steam/Epic/GOG, rota /jogos) e abre pelo celular (/jogo/abrir).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;

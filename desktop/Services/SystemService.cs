@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/SystemService.cs
+//  Coisas do sistema: administrador, iniciar com o Windows (chave HKCU\...\Run), regra de firewall e Wake-on-LAN, notificacoes, reiniciar como admin, ler/criar atalhos (.lnk).
+//  Regra do projeto: configuracoes de sistema/seguranca so por botoes do app (com UAC), nunca escondido.
+// ======================================================================================================
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;

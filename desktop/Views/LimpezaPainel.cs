@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Views/LimpezaPainel.cs
+//  Painel do addon Limpeza: marcar opcoes, Analisar (so mede) e Limpar, com progresso.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;

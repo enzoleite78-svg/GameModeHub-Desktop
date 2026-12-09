@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/HotkeyBox.cs
+//  Propriedade anexada para TextBox (v:HotkeyBox.Ativo="True"): a caixa passa a capturar a combinacao de teclas digitada (usada nos atalhos de modo).
+// ======================================================================================================
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;

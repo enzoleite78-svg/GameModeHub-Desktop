@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/HdrJogosService.cs
+//  HDR automatico por jogo: a cada 1,5 s olha os processos; se algum esta dentro de uma pasta de jogo conhecida, liga o HDR da tela e desliga quando o jogo fecha.
+//  Fontes das pastas: GameLibraryService + pastas escolhidas pelo usuario. ProgramasNaoSaoJogos exclui Wallpaper Engine e similares. Tela: Views/HdrJogosView.cs.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;

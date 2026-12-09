@@ -1,4 +1,9 @@
-﻿using System.Text.Json;
+﻿// ======================================================================================================
+//  ARQUIVO: (app Android) Abas/AjustesAba.cs
+//  Aba Ajustes: pareamento com o PC, testar conexao (mostra versao e edicao do PC), PCs encontrados na rede, notificacoes, tema do app.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
+using System.Text.Json;
 using Android;
 using Android.Content;
 using Android.OS;

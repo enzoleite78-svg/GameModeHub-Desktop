@@ -50,6 +50,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - `mobile/` — app do celular (Android, .NET 10).
 - `3ds/` — programa homebrew do Nintendo 3DS (C, devkitPro). A release traz o `GameModeHub-3DS.3dsx`.
 - `installer/` — script do instalador (Inno Setup 6).
+- `ARQUITETURA.md` — **guia para quem for mexer no código**: o que cada parte faz, como se falam, como compilar e publicar.
 - `tools/AssinarAddon/` — ferramenta do criador para empacotar e **assinar** addons oficiais (a chave privada nunca vai para o GitHub).
 - Loja de addons e temas: repositório [GameModeHub-Addons](https://github.com/enzoleite78-svg/GameModeHub-Addons).
 

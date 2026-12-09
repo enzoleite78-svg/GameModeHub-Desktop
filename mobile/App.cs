@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) App.cs
+//  Aplicativo Android (Application): inicializacao e a classe Temas (cores claro/escuro e destaque do app).
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using Android.App;
 using Android.Content;
 using Android.Content.Res;

@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/HotkeyService.cs
+//  Atalhos de teclado globais (RegisterHotKey): registrar, limpar, analisar texto como "ctrl+alt+g". Cada modo pode ter uma tecla.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Windows.Interop;

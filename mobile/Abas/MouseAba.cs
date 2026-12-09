@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Abas/MouseAba.cs
+//  Aba Mouse: trackpad (TrackpadView), giro do celular como mouse (GiroMouse), cliques, rolagem e zoom, enviados as rotas /mouse/*.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using Android.Content;
 using Android.Graphics;
 using Android.Hardware;

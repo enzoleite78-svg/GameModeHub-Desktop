@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/GamepadNav.cs
+//  Navegacao da interface pelo controle: direcionais movem o foco, A confirma, B volta (inclui listas abertas de ComboBox). So age se a janela esta em primeiro plano.
+// ======================================================================================================
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;

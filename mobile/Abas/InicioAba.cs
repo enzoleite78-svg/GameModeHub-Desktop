@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Abas/InicioAba.cs
+//  Aba Inicio: estado do PC (CPU/RAM/audio), modos, perfis, cenas/atalhos rapidos, energia (desligar, suspender, Wake-on-LAN), midia e volume.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Text.Json;
 using Android.Graphics;
 using Android.OS;

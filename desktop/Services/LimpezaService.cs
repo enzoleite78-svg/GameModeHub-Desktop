@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/LimpezaService.cs
+//  Addon Limpeza: baixa o BleachBit portatil (hash SHA-256 fixo no codigo), executa so uma lista FECHADA de opcoes e mede o que seria liberado. Antes de cada execucao protege %TEMP%\.net (arquivos do proprio app) com whitelist.
+//  Teste sem mexer no PC: GMH_LIMPEZA_TESTE=<zip>; nos testes use so "Analisar". Tela: Views/LimpezaPainel.cs.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;

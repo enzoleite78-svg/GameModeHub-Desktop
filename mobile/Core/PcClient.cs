@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Core/PcClient.cs
+//  Cliente HTTP do PC: monta as chamadas ao ControlServer com o token, trata estados da conexao (SemPc, Conectando, Online, Reconectando, Offline, NaoAutorizado) e reconecta sozinho.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.WebSockets;

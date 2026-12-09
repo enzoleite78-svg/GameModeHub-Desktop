@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: MainWindow.Addons.cs
+//  Parte da janela principal (partial): creditos e easter egg, tela de Addons (instalados, importar .gmhaddon, loja) e criacao das abas dos addons na lateral.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;

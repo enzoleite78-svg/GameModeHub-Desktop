@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Core/Log.cs
+//  Registro de eventos (gamemodehub.log na pasta de dados). Log.Info / Log.Warn / Log.Error(msg, excecao). Quando passa de um tamanho maximo o arquivo vira gamemodehub.log.old (rodizio) e recomeca.
+// ======================================================================================================
 using System;
 using System.IO;
 

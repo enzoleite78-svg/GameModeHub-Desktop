@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/StatsService.cs
+//  CPU e RAM sem PerformanceCounter (leve). Chame so com o painel visivel. Tem trava para duas threads nao roubarem a amostra uma da outra.
+// ======================================================================================================
 using GameModeHub.Core;
 
 namespace GameModeHub.Services

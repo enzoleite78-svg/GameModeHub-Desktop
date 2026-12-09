@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/AtalhosControle.cs
+//  Atalhos do controle: catalogo de acoes (abrir modo, tecla, programa, Modo TV, mouse...), atalhos de fabrica (DeFabrica), execucao, e nomes/cores dos botoes conforme o estilo (xbox/playstation/nintendo: Rotular troca tokens {A}{B}{X}{Y}{LB}...).
+//  GamepadService casa a mascara EXATA de botoes e chama aqui. Texto novo que cite botoes deve passar por Rotular.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;

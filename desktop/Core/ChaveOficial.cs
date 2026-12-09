@@ -1,4 +1,10 @@
-﻿namespace GameModeHub.Core
+﻿// ======================================================================================================
+//  ARQUIVO: Core/ChaveOficial.cs
+//  Chave PUBLICA que confere a assinatura dos addons oficiais e do catalogo da loja (ECDSA P-256 + SHA-256).
+//  A chave PRIVADA nunca esta no codigo nem no GitHub (fica so no PC do criador). Se ela se perder, e preciso lancar um app novo com outra chave publica aqui.
+//  Usado por: AddonService.VerificarAssinatura / LerLoja / BaixarDaLoja.
+// ======================================================================================================
+namespace GameModeHub.Core
 {
     /// <summary>
     /// NOVO 3.4.15: chave PÚBLICA que confere a assinatura dos addons oficiais e do catálogo da loja

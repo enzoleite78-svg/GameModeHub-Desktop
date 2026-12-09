@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/IconeService.cs
+//  Desenha o icone .ico do atalho "Voltar ao Modo Jogo" (salvo em DataDir\modo-jogo.ico) com System.Drawing.
+// ======================================================================================================
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;

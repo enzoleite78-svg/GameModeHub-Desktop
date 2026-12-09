@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: MainWindow.Programas.cs
+//  Parte da janela principal (partial): tela Programas (abertos e instalados fechados, busca, Ignorar/Manter aberto/Abrir ao restaurar, "Fechar tudo seguro").
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;

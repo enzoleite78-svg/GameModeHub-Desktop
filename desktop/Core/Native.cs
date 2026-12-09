@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Core/Native.cs
+//  Chamadas ao Windows (P/Invoke) usadas por varios servicos: processos, memoria, mensagens, janela/DWM (vidro), cursor.
+// ======================================================================================================
 using System;
 using System.Runtime.InteropServices;
 using System.Text;

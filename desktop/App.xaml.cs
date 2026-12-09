@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: App.xaml.cs
+//  INICIO DO APP: instancia unica (mutex; GMH_INSTANCIA_TESTE cria 2a copia de teste), argumentos de linha de comando (--minimizado, --modo <id>, --aplicar-atualizacao, --reaberto),
+//  inicia servidor do celular (ControlServer), Beacon, controle (GamepadService), atalhos globais, bandeja (icone ao lado do relogio) e verificacao automatica de atualizacao. Sair() encerra tudo.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;

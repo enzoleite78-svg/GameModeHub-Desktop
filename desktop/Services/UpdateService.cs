@@ -1,3 +1,9 @@
+// ======================================================================================================
+//  ARQUIVO: Services/UpdateService.cs
+//  ATUALIZADOR: Verificar (consulta a ultima release no GitHub; compara tag e versao com Comparavel: 3.4.N e 4.N.0 sao iguais), BaixarAsync (confere SHA-256), IniciarTroca/AplicarTroca.
+//  A troca abre o .exe novo com --aplicar-atualizacao <pid> <destino> <versao>: espera o app fechar, guarda backup em backup-atualizacao\, copia e reabre com --reaberto.
+//  Teste sem versao nova: variavel GMH_VERSAO_TESTE. O Smart App Control pode bloquear o .exe novo (sem assinatura digital): o app avisa; nunca contornar.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/DisplayService.cs
+//  Telas/monitores: listar (TelaInfo), capturar e aplicar layouts, modo de tela (so uma, duplicar...), acender todas, e HDR por tela (DefinirHdr). Usa a API de configuracao de display do Windows (SetDisplayConfig).
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

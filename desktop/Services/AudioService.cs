@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/AudioService.cs
+//  Audio do Windows via Core Audio (COM): listar saidas, trocar a saida padrao (dois "slots" A/B), volume, mudo e volume por aplicativo (usado pelo celular e pelos modos).
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Linq;

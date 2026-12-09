@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Server/Beacon.cs
+//  Faz o PC "gritar" na rede local (UDP) formato GMH_SERVER|ip|porta|nome|mac, para o app do celular achar o PC sozinho.
+// ======================================================================================================
 using System;
 using System.Net;
 using System.Net.Sockets;

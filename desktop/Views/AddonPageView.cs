@@ -1,4 +1,8 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Views/AddonPageView.cs
+//  Aba de um addon: monta os itens declarativos do manifesto (texto, botoes, links, WebView2 isolado por addon, editor de cores, creditos). Contem tambem EditorCores.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;

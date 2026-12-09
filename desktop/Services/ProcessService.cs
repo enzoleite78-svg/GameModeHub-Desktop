@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/ProcessService.cs
+//  Programas e processos: ListarAbertos, Varrer (abertos que e seguro oferecer para fechar), Instalados (atalhos do Menu Iniciar/area de trabalho, para mostrar tambem os fechados), Fechar (gentil ou forcado), focar/abrir janelas.
+//  EhProtegido/PodeOferecerParaFechar: listas de processos do sistema e empresas que NUNCA sao oferecidos. Nunca ofereca programas dentro de pastas de jogos.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;

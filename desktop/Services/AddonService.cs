@@ -1,4 +1,12 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Services/AddonService.cs
+//  ADDONS: pacotes que acrescentam abas, temas e acoes ao app sem recompilar (.gmhaddon = zip com manifest.json).
+//  Manifesto (AddonManifest): id, nome, versao, paginas (itens declarativos), temas, acoes, componente (programa externo baixado, so para oficiais).
+//  Instalar/Remover (InstalarArquivo, Remover), Loja (LerLoja baixa catalogo.json do GitHub, BaixarDaLoja confere SHA-256 e, para oficiais, a assinatura), VerificarAssinatura (ChaveOficial),
+//  Executar (executor de acoes: sempre pede confirmacao ao usuario; lista AddonsPermitidos guarda o que ele liberou), temas de addon (TemasExtras/AcharTema/UsarTema).
+//  SO addons assinados (selo Oficial) podem ter "componente". Importar .gmhaddon de terceiros com componente e recusado. Telas: MainWindow.Addons.cs e Views/AddonPageView.cs.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -23,6 +31,36 @@ namespace GameModeHub.Services
     // Um addon é um arquivo .gmhaddon (um .zip renomeado) com um manifest.json na raiz e,
     // se quiser, arquivos de uma página web (index.html, imagens…). Addons são DECLARATIVOS:
     // não trazem código do PC. Só podem mostrar páginas, botões, links e temas.
+    //
+    // ---- EXEMPLO COMPLETO DE manifest.json ----
+    //   {
+    //     "formato": 1,
+    //     "id": "meu.addon",                    // minúsculas, números, ponto, traço (3 a 64 caracteres) — vira a pasta do addon
+    //     "nome": "Meu addon", "versao": "1.0", "autor": "Fulano", "descricao": "…", "icone": "🧩",
+    //     "destino": "",                        // "" = aba própria na lateral; "aparencia" = dentro da tela Aparência
+    //     "pagina": {                           // sem "pagina" o addon não tem aba (pode ser só de temas)
+    //       "titulo": "…", "subtitulo": "…",
+    //       "web": "index.html",                // OU "https://…": página web mostrada num WebView2 isolado só deste addon
+    //       "secoes": [ { "titulo": "Atalhos", "itens": [
+    //           { "tipo": "botao", "texto": "Abrir bloco de notas", "acao": { "tipo": "abrir", "alvo": "notepad.exe" } },
+    //           { "tipo": "link",  "texto": "Site", "url": "https://exemplo.com" },
+    //           { "tipo": "texto", "texto": "Um parágrafo." } ] } ]
+    //     },
+    //     "temas": [ { "id": "escuro2", "nome": "Escuro 2", "fundo": "#101010", "superficie": "#181818", "texto": "#EEEEEE", "destaque": "#3DDC84" } ]
+    //   }
+    //
+    // ---- ITENS (ItemAddon.Tipo) ----
+    //   texto | botao | link | temas (lista de temas do addon) | editorCores (editor do tema personalizado)
+    //   temasPacotes (gerenciador + loja de temas .gmhtema) | limpeza (addon Limpeza — SÓ oficiais)
+    // ---- AÇÕES (AcaoAddon.Tipo): o usuário SEMPRE confirma antes de rodar ----
+    //   abrir (programa/arquivo/link) | modo (ativa um modo do GameModeHub) | restaurar (volta ao desktop) | tecla (envia atalho)
+    //   texto (digita) | midia (play/pausa/…) | volume | http (chamada à própria máquina/rede local, ver HttpLocal)
+    // ---- SEGURANÇA ----
+    //   * Validar(m) recusa manifestos malformados (id, destino, páginas web só https:// ou arquivo do próprio addon, sem sair da pasta).
+    //   * Selo ✔ Oficial = o catálogo da loja e o .gmhaddon têm assinatura digital válida (ChaveOficial). Só oficiais podem ter "componente"
+    //     (programa externo) e o item "limpeza".
+    //   * A loja confere o SHA-256 de cada arquivo baixado contra o catalogo.json antes de instalar.
+    // Para publicar um addon na loja: veja GameModeHub-Addons/README.md e a ferramenta tools/AssinarAddon (empacotar, assinar, sha256).
 
     public sealed class AddonManifest
     {

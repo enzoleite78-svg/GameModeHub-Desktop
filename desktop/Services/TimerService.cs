@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/TimerService.cs
+//  Temporizador de energia (desligar/suspender/reiniciar em N minutos), com cancelamento e aviso.
+// ======================================================================================================
 using System;
 using System.Threading;
 using GameModeHub.Core;

@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Services/InputService.cs
+//  Simula teclado e mouse (SendInput): digitar texto, teclas especiais e combos (Alt+Tab), mover/clicar/rolar o mouse, zoom. Usado pelo celular, pelo controle-como-mouse e pelo teclado na tela.
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;

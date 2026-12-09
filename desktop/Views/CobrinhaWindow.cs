@@ -1,3 +1,7 @@
+// ======================================================================================================
+//  ARQUIVO: Views/CobrinhaWindow.cs
+//  Easter egg: jogo da cobrinha (10 cliques em "e_Almeida25" nos creditos).
+// ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Linq;

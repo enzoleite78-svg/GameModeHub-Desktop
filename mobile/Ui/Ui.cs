@@ -1,3 +1,8 @@
+// ======================================================================================================
+//  ARQUIVO: (app Android) Ui/Ui.cs
+//  Ajudantes de interface construida em codigo (classe U): botoes de varios estilos, cartoes, textos, tamanhos em dp.
+//  Visao geral do app: este celular controla o PC pela rede local (servidor Server/ControlServer.cs do GameModeHub-Desktop).
+// ======================================================================================================
 using Android.Content;
 using Android.Graphics;
 using Android.Graphics.Drawables;

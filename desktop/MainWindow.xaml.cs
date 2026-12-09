@@ -1,4 +1,9 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: MainWindow.xaml.cs
+//  Janela principal: navegacao entre paginas (MostrarPagina/IrPara), tela Inicio, modos e perfis (editor), celular (pareamento, QR), Geral (iniciar com Windows, backup, atualizacao), Aparencia.
+//  Outras partes da mesma classe: MainWindow.Addons.cs, MainWindow.Programas.cs, MainWindow.Lite.cs (so Lite). Paginas montadas em codigo ficam em Views/*.cs e entram por um ContentControl "Conteudo*".
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;

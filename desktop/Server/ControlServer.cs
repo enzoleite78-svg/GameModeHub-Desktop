@@ -1,4 +1,12 @@
-﻿using System;
+﻿// ======================================================================================================
+//  ARQUIVO: Server/ControlServer.cs
+//  Servidor HTTP proprio (TcpListener, so rede local) que o celular e o programa do 3DS usam para controlar o PC.
+//  Pareamento: POST /pair com codigo de 6 digitos (valido 10 min, mostrado na aba Celular / Saves do 3DS) devolve um token. Depois toda chamada leva o token (cabecalho X-GMH-Token, Bearer ou t=).
+//  Rotas (switch grande em Rotear): /status, /apps, /audio/*, /midia/*, /restaurar, /kill, /jogos, /mouse/*, /teclado, /tela, /arquivo (upload), /3ds/* (saves do 3DS), /timer, /tv, /perfis, energia...
+//  Rotas de upload (/arquivo e /3ds/enviar) leem o corpo em streaming para um arquivo temporario (limites 300 MB e 64 MB). Qualquer rota nova que mude algo deve chamar Marcar(...) (avisa o usuario) e nao pode ser acionada sem token.
+//  Regras do 3DS ficam em Services/Saves3dsService.cs; este arquivo so recebe, valida o token e repassa.
+// ======================================================================================================
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
