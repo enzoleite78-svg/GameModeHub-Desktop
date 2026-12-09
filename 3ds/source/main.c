@@ -18,7 +18,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSAO "0.2"
+#define VERSAO "0.3"
 #define DIR_APP "sdmc:/3ds/GameModeHub3DS"
 #define ARQ_CFG DIR_APP "/config.txt"
 #define DIR_CHECKPOINT "sdmc:/3ds/Checkpoint/saves"
@@ -26,7 +26,16 @@
 #define MAX_NOME 96
 #define MAX_ARQ (16 * 1024 * 1024)
 
-static PrintConsole topo, base;
+// Toda a interface fica na tela de BAIXO (a de cima mostrou o texto torto no aparelho de teste); a de cima fica preta.
+static PrintConsole base;
+static void pinta_topo_preto(void) {
+    for (int i = 0; i < 2; i++) {
+        u16 w, h;
+        u8 *fb = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &w, &h);
+        if (fb) memset(fb, 0, (size_t)w * h * 3);
+        gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
+    }
+}
 static char g_ip[32] = "", g_porta[8] = "", g_token[128] = "";
 
 // ---------- tela ----------
@@ -68,7 +77,7 @@ static void le_cfg(void) {
 static void reinicia_telas(void) {
     gfxExit();
     gfxInitDefault();
-    consoleInit(GFX_TOP, &topo);
+    pinta_topo_preto();
     consoleInit(GFX_BOTTOM, &base);
 }
 
@@ -238,12 +247,12 @@ static int escolhe(const char *titulo, const char *dica, int n) {
     int sel = 0, topo_i = 0;
     const int linhas = 24;
     for (;;) {
-        consoleSelect(&topo); consoleClear();
-        printf("\x1b[1;1H\x1b[32m%s\x1b[0m\n%s\n\n", titulo, dica);
+        consoleSelect(&base); consoleClear();
+        printf("\x1b[1;1H\x1b[32m%.39s\x1b[0m\n%s\n\n", titulo, dica);
         if (n == 0) printf("  (nada aqui)\n");
         if (sel < topo_i) topo_i = sel;
         if (sel >= topo_i + linhas) topo_i = sel - linhas + 1;
-        for (int i = topo_i; i < n && i < topo_i + linhas; i++) printf("%s %.46s\n", i == sel ? ">" : " ", itens[i]);
+        for (int i = topo_i; i < n && i < topo_i + linhas; i++) printf("%s %.36s\n", i == sel ? ">" : " ", itens[i]);
         gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
         hidScanInput();
         u32 k = hidKeysDown();
@@ -391,8 +400,8 @@ static void menu_jogo(const char *pasta_jogo) {
     char tok[32];
     if (!token_da_pasta(pasta_jogo, tok, sizeof tok)) { limpa_base(); msg("Nao entendi o codigo desta pasta:\n%s", pasta_jogo); espera_tecla(KEY_A | KEY_B); return; }
     for (;;) {
-        consoleSelect(&topo); consoleClear();
-        printf("\x1b[1;1H\x1b[32m%.48s\x1b[0m\n\n", pasta_jogo);
+        consoleSelect(&base); consoleClear();
+        printf("\x1b[1;1H\x1b[32m%.39s\x1b[0m\n\n", pasta_jogo);
         printf("  A  Enviar um backup ao PC\n");
         printf("  Y  Receber o save do PC\n");
         printf("  B  Voltar\n");
@@ -411,11 +420,11 @@ static void menu_jogo(const char *pasta_jogo) {
 
 int main(void) {
     gfxInitDefault();
-    consoleInit(GFX_TOP, &topo);
+    pinta_topo_preto();
     consoleInit(GFX_BOTTOM, &base);
     u32 *buf_soc = memalign(0x1000, 0x100000);
     if (!buf_soc || socInit(buf_soc, 0x100000) != 0) {
-        consoleSelect(&topo); printf("Nao consegui iniciar a rede.\nAperte START.");
+        consoleSelect(&base); printf("Nao consegui iniciar a rede.\nAperte START.");
         while (aptMainLoop()) { hidScanInput(); if (hidKeysDown() & KEY_START) break; gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank(); }
         gfxExit(); return 0;
     }
@@ -426,7 +435,7 @@ int main(void) {
 
     for (;;) {
         int n = lista_dir(DIR_CHECKPOINT, 1);
-        int s = escolhe("GameModeHub 3DS - escolha o jogo", n ? "A = abrir   SELECT = parear   START = sair" : "Nenhuma pasta em 3ds/Checkpoint/saves.\nFaca um backup no Checkpoint primeiro.", n);
+        int s = escolhe("GameModeHub 3DS - escolha o jogo", n ? "A abrir  SELECT parear  START sair" : "Nenhuma pasta em 3ds/Checkpoint/saves.\nFaca um backup no Checkpoint primeiro.", n);
         hidScanInput();
         if (!aptMainLoop()) break;
         if (s == -2) { parear(); espera_tecla(KEY_A | KEY_B); continue; }
