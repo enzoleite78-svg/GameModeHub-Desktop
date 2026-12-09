@@ -40,7 +40,7 @@ namespace GameModeHub.Server
 
         // ações que mudam muito o PC: só por POST (um link aberto sem querer não desliga nada)
         private static readonly HashSet<string> SoPost = new(StringComparer.OrdinalIgnoreCase)
-            { "/desligar", "/reiniciar", "/suspender", "/kill", "/kill/ativo", "/timer", "/arquivo" };
+            { "/desligar", "/reiniciar", "/suspender", "/kill", "/kill/ativo", "/timer", "/arquivo", "/3ds/enviar", "/3ds/confirmar" };
 
         public string CodigoPareamento
         {
@@ -108,8 +108,8 @@ namespace GameModeHub.Server
         /// <summary>Resposta: corpo string = JSON; byte[] = imagem JPEG.</summary>
         private readonly struct Resp
         {
-            public readonly int Status; public readonly object Corpo;
-            public Resp(int s, object c) { Status = s; Corpo = c; }
+            public readonly int Status; public readonly object Corpo; public readonly string Tipo;
+            public Resp(int s, object c, string tipo = null) { Status = s; Corpo = c; Tipo = tipo; }
         }
 
         private async Task Atender(TcpClient c, CancellationToken ct)
@@ -158,7 +158,7 @@ namespace GameModeHub.Server
         private static async Task Escrever(NetworkStream ns, Resp resp, bool semCorpo, CancellationToken ct)
         {
             byte[] corpo; string tipo;
-            if (resp.Corpo is byte[] b) { corpo = b; tipo = "image/jpeg"; }
+            if (resp.Corpo is byte[] b) { corpo = b; tipo = resp.Tipo ?? "image/jpeg"; }
             else { corpo = Encoding.UTF8.GetBytes(resp.Corpo as string ?? "{}"); tipo = "application/json; charset=utf-8"; }
             var cab = $"HTTP/1.1 {resp.Status} {Texto(resp.Status)}\r\nContent-Type: {tipo}\r\nContent-Length: {corpo.Length}\r\nConnection: keep-alive\r\nCache-Control: no-store\r\n\r\n";
             var cb = Encoding.ASCII.GetBytes(cab);
@@ -196,9 +196,11 @@ namespace GameModeHub.Server
             if (r.Headers.TryGetValue("Content-Length", out var cl) && long.TryParse(cl, out long len) && len > 0)
             {
                 // NOVO 4.2: arquivo enviado pelo celular vai direto para o disco (até 300 MB), e só depois do token conferido
-                if (r.Caminho.TrimEnd('/').Equals("/arquivo", StringComparison.OrdinalIgnoreCase))
+                var caminhoUp = r.Caminho.TrimEnd('/');
+                bool sobe3ds = caminhoUp.Equals("/3ds/enviar", StringComparison.OrdinalIgnoreCase);   // 3.4.21: arquivo de save vindo do 3DS
+                if (sobe3ds || caminhoUp.Equals("/arquivo", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (len > 300L * 1024 * 1024 || !TokenValido(r)) return null;
+                    if (len > (sobe3ds ? 64L : 300L) * 1024 * 1024 || !TokenValido(r)) return null;
                     r.ArquivoTemp = Path.Combine(Path.GetTempPath(), "gmh-" + Guid.NewGuid().ToString("N"));
                     using var fs = File.Create(r.ArquivoTemp);
                     long falta = len;
@@ -433,6 +435,27 @@ namespace GameModeHub.Server
                         Log.Info("Arquivo recebido do celular: " + destino);
                         Views.ToastWindow.Mostrar("Arquivo recebido do celular", Path.GetFileName(destino) + " · em Downloads\\GameModeHub", "📥");
                         return Ok(new { ok = true, caminho = destino });
+                    }
+
+                // ---- 3.4.21: saves do Nintendo 3DS (app GameModeHub-3DS) ----
+                case "/3ds/jogos": return Ok(Saves3dsService.Listar());
+                case "/3ds/baixar":
+                    {
+                        var res = Saves3dsService.Baixar(Str(r, "id"), Str(r, "nome"));
+                        return res.ok ? new Resp(200, res.dados, "application/octet-stream") : new Resp(404, Json(new { ok = false, erro = res.erro }));
+                    }
+                case "/3ds/enviar":
+                    {
+                        if (r.ArquivoTemp == null) return new Resp(400, Json(new { ok = false, erro = "arquivo vazio" }));
+                        var res = Saves3dsService.Receber(Str(r, "id"), Str(r, "nome"), r.ArquivoTemp, Str(r, "limpar") == "1");
+                        if (res.ok) r.ArquivoTemp = null;
+                        return res.ok ? Ok(new { ok = true }) : new Resp(400, Json(new { ok = false, erro = res.erro }));
+                    }
+                case "/3ds/confirmar":
+                    {
+                        var res = await Task.Run(() => Saves3dsService.Confirmar(Str(r, "id")));
+                        if (res.ok) { Marcar("Save do 3DS recebido"); Views.ToastWindow.Mostrar("Save do 3DS recebido", res.resumo, "🎮"); }
+                        return res.ok ? Ok(new { ok = true, resumo = res.resumo }) : new Resp(400, Json(new { ok = false, erro = res.resumo }));
                     }
 
                 // ---- energia / timer ----

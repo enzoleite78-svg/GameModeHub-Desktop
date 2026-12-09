@@ -42,11 +42,13 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - **Celular**: controle remoto completo pela rede local, com pareamento por QR code.
 - **Addons** (Padrão): loja de addons e de temas, EmuSync (sincronização de saves) e Limpeza (BleachBit) dentro do app. Os addons **não vêm no programa**: são baixados do GitHub e conferidos por hash e **assinatura digital** do criador.
 - **Temas**: Escuro, OLED, Azul, Claro e pacotes de vidro transparente.
+- **Saves do Nintendo 3DS** (experimental): o programa `3ds/` leva os backups do Checkpoint para o PC (Azahar/Lime3DS/Citra) e traz de volta pela rede local.
 
 ## Pastas
 
 - `desktop/` — app do PC (WPF, .NET 10). Notas de cada versão em `desktop/MUDANCAS-*.md`.
 - `mobile/` — app do celular (Android, .NET 10).
+- `3ds/` — programa homebrew do Nintendo 3DS (C, devkitPro). A release traz o `GameModeHub-3DS.3dsx`.
 - `installer/` — script do instalador (Inno Setup 6).
 - `tools/AssinarAddon/` — ferramenta do criador para empacotar e **assinar** addons oficiais (a chave privada nunca vai para o GitHub).
 - Loja de addons e temas: repositório [GameModeHub-Addons](https://github.com/enzoleite78-svg/GameModeHub-Addons).
