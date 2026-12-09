@@ -19,7 +19,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define VERSAO "0.4"
+#define VERSAO "0.5"
 #define DIR_APP "sdmc:/3ds/GameModeHub3DS"
 #define ARQ_CFG DIR_APP "/config.txt"
 #define DIR_CHECKPOINT "sdmc:/3ds/Checkpoint/saves"
@@ -361,8 +361,11 @@ static void envia_backup(const char *pasta_jogo, const char *backup, const char 
         char arq[640]; snprintf(arq, sizeof arq, "%s/%s", dir, nomes[i]);
         unsigned char *dados; size_t nd;
         if (!le_arquivo(arq, &dados, &nd)) { msg("Nao li %s", nomes[i]); return; }
-        char enc[256], cam[512]; codifica(nomes[i], enc, sizeof enc);
-        snprintf(cam, sizeof cam, "/3ds/enviar?id=%s&nome=%s%s", tok, enc, i == 0 ? "&limpar=1" : "");
+        char enc[256], cam[768], nome_jogo[MAX_NOME], enc_jogo[256];
+        codifica(nomes[i], enc, sizeof enc);
+        so_ascii(pasta_jogo, nome_jogo, sizeof nome_jogo, 1);   // o PC mostra este nome na tela "Saves do 3DS"
+        codifica(nome_jogo, enc_jogo, sizeof enc_jogo);
+        snprintf(cam, sizeof cam, "/3ds/enviar?id=%s&nome=%s&jogo=%s%s", tok, enc, enc_jogo, i == 0 ? "&limpar=1" : "");
         unsigned char *r; size_t nr;
         int st = http("POST", cam, dados, nd, &r, &nr);
         free(dados);

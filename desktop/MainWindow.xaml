@@ -50,6 +50,8 @@
                     <RadioButton x:Name="NavProgramas" Style="{StaticResource NavItem}" GroupName="nav" Tag="programas" Content="🧩   Programas" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavHdr" Style="{StaticResource NavItem}" GroupName="nav" Tag="hdr" Content="✨   HDR nos jogos" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavControles" Style="{StaticResource NavItem}" GroupName="nav" Tag="controles" Content="🕹   Controle e atalhos" Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavSaves3ds" Style="{StaticResource NavItem}" GroupName="nav" Tag="saves3ds" Content="🎮   Saves do 3DS" Checked="Nav_Checked"
+                                 ToolTip="Leva os backups do Checkpoint do Nintendo 3DS para o emulador do PC e de volta"/>
                     <RadioButton x:Name="NavAparencia" Style="{StaticResource NavItem}" GroupName="nav" Tag="aparencia" Content="🎨   Aparência" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavGeral" Style="{StaticResource NavItem}" GroupName="nav" Tag="geral" Content="⚙   Geral" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavAddons" Style="{StaticResource NavItem}" GroupName="nav" Tag="addons" Content="🛒   Addons" Checked="Nav_Checked"
@@ -359,6 +361,15 @@
             <!-- ===== HDR NOS JOGOS (4.8) ===== -->
             <ScrollViewer x:Name="PgHdr" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
                 <ContentControl x:Name="ConteudoHdr" Focusable="False"/>
+            </ScrollViewer>
+
+            <!-- ===== SAVES DO 3DS (NOVO 3.4.22: Views/Saves3dsView.cs) ===== -->
+            <ScrollViewer x:Name="PgSaves3ds" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
+                <StackPanel MaxWidth="780" HorizontalAlignment="Left">
+                    <TextBlock Text="Saves do 3DS" Style="{StaticResource Titulo}"/>
+                    <TextBlock Text="Leve os backups do Checkpoint do seu Nintendo 3DS para o emulador do PC (Azahar) e de volta, pela rede local." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <ContentControl x:Name="ConteudoSaves3ds" Focusable="False"/>
+                </StackPanel>
             </ScrollViewer>
 
             <!-- ===== CONTROLE E ATALHOS ===== -->

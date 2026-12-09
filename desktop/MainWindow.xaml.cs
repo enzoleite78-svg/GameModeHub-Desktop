@@ -180,6 +180,7 @@ namespace GameModeHub
             PgCelular.Visibility = nome == "celular" ? Visibility.Visible : Visibility.Collapsed;
             PgProgramas.Visibility = nome == "programas" ? Visibility.Visible : Visibility.Collapsed;
             PgControles.Visibility = nome == "controles" ? Visibility.Visible : Visibility.Collapsed;
+            PgSaves3ds.Visibility = nome == "saves3ds" ? Visibility.Visible : Visibility.Collapsed;
             PgHdr.Visibility = nome == "hdr" ? Visibility.Visible : Visibility.Collapsed;
             PgAparencia.Visibility = nome == "aparencia" ? Visibility.Visible : Visibility.Collapsed;
             PgGeral.Visibility = nome == "geral" ? Visibility.Visible : Visibility.Collapsed;
@@ -194,6 +195,10 @@ namespace GameModeHub
                 case "celular": AtualizarCelular(); _qrTimer.Start(); break;
                 case "programas": AtualizarProgramas(); BtnVarrer_Click(null, null); break;
                 case "controles": CarregarControles(); break;
+                case "saves3ds":
+                    if (ConteudoSaves3ds.Content is not Saves3dsView s3ds) ConteudoSaves3ds.Content = s3ds = new Saves3dsView(this, IrPara);
+                    s3ds.Atualizar();
+                    break;
 #if !LITE
                 case "hdr":
                     if (ConteudoHdr.Content is not HdrJogosView hdr) ConteudoHdr.Content = hdr = new HdrJogosView(this);
@@ -208,7 +213,7 @@ namespace GameModeHub
 
         private void IrPara(string nome)
         {
-            var rb = nome switch { "celular" => NavCelular, "programas" => NavProgramas, "controles" => NavControles, "hdr" => NavHdr, "aparencia" => NavAparencia, "geral" => NavGeral, "addons" => NavAddons, _ => NavInicio };
+            var rb = nome switch { "celular" => NavCelular, "programas" => NavProgramas, "controles" => NavControles, "saves3ds" => NavSaves3ds, "hdr" => NavHdr, "aparencia" => NavAparencia, "geral" => NavGeral, "addons" => NavAddons, _ => NavInicio };
             if (rb.IsChecked == true) MostrarPagina(nome); else rb.IsChecked = true;
         }
 
@@ -527,7 +532,7 @@ namespace GameModeHub
             ValidarAtalhoEditor();
             MontarCores();
 
-            NavInicio.IsChecked = NavCelular.IsChecked = NavProgramas.IsChecked = NavControles.IsChecked = NavAparencia.IsChecked = NavGeral.IsChecked = false;
+            NavInicio.IsChecked = NavCelular.IsChecked = NavProgramas.IsChecked = NavControles.IsChecked = NavSaves3ds.IsChecked = NavAparencia.IsChecked = NavGeral.IsChecked = false;
             MostrarPagina("modo");
             PgModo.ScrollToTop();
             _carregando = false;

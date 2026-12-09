@@ -447,7 +447,7 @@ namespace GameModeHub.Server
                 case "/3ds/enviar":
                     {
                         if (r.ArquivoTemp == null) return new Resp(400, Json(new { ok = false, erro = "arquivo vazio" }));
-                        var res = Saves3dsService.Receber(Str(r, "id"), Str(r, "nome"), r.ArquivoTemp, Str(r, "limpar") == "1");
+                        var res = Saves3dsService.Receber(Str(r, "id"), Str(r, "nome"), r.ArquivoTemp, Str(r, "limpar") == "1", Str(r, "jogo"));
                         if (res.ok) r.ArquivoTemp = null;
                         return res.ok ? Ok(new { ok = true }) : new Resp(400, Json(new { ok = false, erro = res.erro }));
                     }
