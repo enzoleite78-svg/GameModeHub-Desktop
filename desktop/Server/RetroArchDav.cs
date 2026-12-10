@@ -33,7 +33,7 @@ namespace GameModeHub.Server
         private const string Realm = "GameModeHub RetroArch";
         private const long LimiteArquivo = 512L * 1024 * 1024;
         private static readonly byte[] SegredoNonce = RandomNumberGenerator.GetBytes(32);
-        private static readonly SemaphoreSlim Escrita = new(1, 1);
+        private static SemaphoreSlim Escrita => RetroArchNuvemService.Trava;
         private static readonly char[] Proibidos = Path.GetInvalidFileNameChars().Concat(new[] { ':', '*', '?', '"', '<', '>', '|' }).Distinct().ToArray();
 
         private static int _falhas; private static DateTime _janelaFalhas = DateTime.UtcNow; private static DateTime _bloqueadoAte = DateTime.MinValue;
@@ -80,6 +80,9 @@ namespace GameModeHub.Server
                 var raiz = Path.GetFullPath(RetroArchNuvemService.Pasta);
                 Directory.CreateDirectory(raiz);
                 if (!Mapear(raiz, caminho, out var rel, out var local)) return await Fim(400, "caminho inválido");
+                // arquivos da Steam e afins: o RetroArch não troca nem apaga
+                if ((metodo is "PUT" or "DELETE" or "MOVE" or "COPY") && RetroArchNuvemService.Ignorado(Path.GetFileName(local)))
+                    return await Fim(403, "arquivo protegido");
 
                 switch (metodo)
                 {
@@ -93,6 +96,17 @@ namespace GameModeHub.Server
 
                     case "GET":
                     case "HEAD":
+                        if (rel.Equals("manifest.server", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // 3.4.31: montado na hora pelos arquivos de verdade (ver RetroArchNuvemService.ManifestoAtual)
+                            byte[] m;
+                            await Escrita.WaitAsync(ct);
+                            try { m = RetroArchNuvemService.ManifestoAtual(); } finally { Escrita.Release(); }
+                            if (m == null) return await Fim(500, "pasta de saves indisponível");
+                            bool manterM = !fecharPedido && !temCorpo;
+                            await Responder(ns, 200, null, m, "application/json", manterM, metodo == "HEAD", ct);
+                            return manterM;
+                        }
                         if (!File.Exists(local)) return await Fim(Directory.Exists(local) ? 405 : 404, "não existe");
                         {
                             bool manter = !fecharPedido && !temCorpo;
@@ -212,6 +226,7 @@ namespace GameModeHub.Server
             if (Uri.TryCreate(dest, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https")) caminhoDest = u.AbsolutePath;
             if (!caminhoDest.StartsWith(RetroArchNuvemService.Prefixo + "/", StringComparison.OrdinalIgnoreCase) || !Mapear(raiz, caminhoDest, out var relDest, out var localDest) || relDest.Length == 0)
                 return await fim(400, "destino inválido", null);
+            if (RetroArchNuvemService.Ignorado(Path.GetFileName(localDest))) return await fim(403, "arquivo protegido", null);
             if (Directory.Exists(local)) return await fim(403, "pastas não são copiadas por aqui", null);
             if (!File.Exists(local)) return await fim(404, "não existe", null);
             if (!Directory.Exists(Path.GetDirectoryName(localDest))) return await fim(409, "a pasta de destino não existe", null);
@@ -289,9 +304,14 @@ namespace GameModeHub.Server
             }
             if (partes.Count > 16) return false;
             rel = string.Join("/", partes);
-            local = partes.Count == 0 ? raiz : Path.GetFullPath(Path.Combine(raiz, Path.Combine(partes.ToArray())));
-            var comBarra = raiz.TrimEnd('\\') + "\\";
-            return partes.Count == 0 || local.StartsWith(comBarra, StringComparison.OrdinalIgnoreCase);
+            if (partes.Count == 0) return true;
+            // 3.4.31: "saves/..." e "states/..." podem morar nas pastas do RetroArch deste PC
+            var topo = RetroArchNuvemService.Topos.FirstOrDefault(t => t.Equals(partes[0], StringComparison.OrdinalIgnoreCase));
+            var baseReal = topo != null ? RetroArchNuvemService.PastaDe(topo) : raiz;
+            var sub = topo != null ? partes.Skip(1).ToArray() : partes.ToArray();
+            local = sub.Length == 0 ? baseReal : Path.GetFullPath(Path.Combine(baseReal, Path.Combine(sub)));
+            if (sub.Length == 0) return true;
+            return local.StartsWith(baseReal.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
         // ================= LOGIN =================

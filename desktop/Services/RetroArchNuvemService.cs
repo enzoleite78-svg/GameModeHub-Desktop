@@ -4,6 +4,8 @@
 //  outro PC usa a "Sincronização na nuvem" (Cloud Sync, tipo WebDAV) apontando para http://<ip do PC>:<porta>/retroarch/.
 //  O protocolo fica em Server/RetroArchDav.cs; aqui ficam: onde os arquivos moram, a senha, a cópia de segurança antes de
 //  trocar ou apagar um arquivo, a recusa de save em branco por cima de save com conteúdo e a lista de atividade da tela.
+//  3.4.31: "saves/" e "states/" podem apontar para as pastas do RetroArch deste PC (as que o EmuSync já sincroniza), e o
+//  manifesto é montado na hora pelos arquivos de verdade (ManifestoAtual): assim o Switch entra no caminho dos outros aparelhos.
 //  A pasta pode ser ligada ao EmuSync (aba RetroArch da tela "Sincronizar na nuvem") para ir também ao Google Drive.
 // ======================================================================================================
 using System;
@@ -11,6 +13,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using GameModeHub.Core;
 using GameModeHub.Server;
 
@@ -157,21 +160,230 @@ namespace GameModeHub.Services
         public static (int saves, int states, long bytes) Resumo()
         {
             int sv = 0, st = 0; long b = 0;
-            try
+            foreach (var topo in Topos)
             {
-                var raiz = Pasta;
-                if (!Directory.Exists(raiz)) return (0, 0, 0);
-                var op = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 12 };
-                foreach (var f in new DirectoryInfo(raiz).EnumerateFiles("*", op))
+                var raiz = PastaDe(topo);
+                foreach (var (_, f) in Arquivos(raiz))
                 {
-                    var rel = Path.GetRelativePath(raiz, f.FullName).Replace('\\', '/');
-                    if (rel.StartsWith("saves/", StringComparison.OrdinalIgnoreCase)) sv++;
-                    else if (rel.StartsWith("states/", StringComparison.OrdinalIgnoreCase)) st++;
+                    if (topo == "saves") sv++; else st++;
                     b += f.Length;
                 }
             }
-            catch { }
             return (sv, st, b);
+        }
+
+        // ================= 3.4.31: PASTAS DO RETROARCH DESTE PC =================
+        // "saves/" e "states/" do servidor podem apontar para as pastas do RetroArch deste PC (as que o EmuSync já leva para o
+        // Deck, o celular e os outros PCs). Assim o Switch entra no mesmo caminho dos outros aparelhos.
+
+        public static readonly string[] Topos = { "saves", "states" };
+
+        /// <summary>Trava usada por quem grava (servidor e "ligar às pastas"): um de cada vez.</summary>
+        public static readonly SemaphoreSlim Trava = new(1, 1);
+
+        public static bool PastasDoPc => !string.IsNullOrWhiteSpace(ConfigService.Atual.RetroArchPastaSaves) || !string.IsNullOrWhiteSpace(ConfigService.Atual.RetroArchPastaStates);
+
+        /// <summary>Pasta real de "saves" ou "states" (a do RetroArch do PC, se ligada; senão dentro da pasta do servidor).</summary>
+        public static string PastaDe(string topo)
+        {
+            var c = ConfigService.Atual;
+            var escolhida = topo.Equals("saves", StringComparison.OrdinalIgnoreCase) ? c.RetroArchPastaSaves
+                          : topo.Equals("states", StringComparison.OrdinalIgnoreCase) ? c.RetroArchPastaStates : null;
+            return Path.GetFullPath(string.IsNullOrWhiteSpace(escolhida) ? Path.Combine(Pasta, topo) : escolhida);
+        }
+
+        /// <summary>Arquivos que não são saves e nunca vão para o RetroArch (nem são trocados por ele).</summary>
+        public static bool Ignorado(string nome) =>
+            nome.Equals("steam_autocloud.vdf", StringComparison.OrdinalIgnoreCase) || nome.Equals(".DS_Store", StringComparison.OrdinalIgnoreCase) ||
+            nome.EndsWith(".rafetching", StringComparison.OrdinalIgnoreCase) || nome.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+            nome.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Todos os arquivos de uma pasta (caminho relativo com "/"), sem os ignorados.</summary>
+        public static IEnumerable<(string rel, FileInfo f)> Arquivos(string raiz)
+        {
+            if (!Directory.Exists(raiz)) yield break;
+            var op = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 16, AttributesToSkip = FileAttributes.System };
+            foreach (var f in new DirectoryInfo(raiz).EnumerateFiles("*", op))
+            {
+                if (Ignorado(f.Name)) continue;
+                yield return (Path.GetRelativePath(raiz, f.FullName).Replace('\\', '/'), f);
+            }
+        }
+
+        // ---- MD5 (o que o RetroArch usa no manifesto), com memória para não reler arquivo que não mudou ----
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long tam, DateTime data, string md5)> _md5 = new(StringComparer.OrdinalIgnoreCase);
+
+        public static string Md5(FileInfo f)
+        {
+            if (_md5.TryGetValue(f.FullName, out var c) && c.tam == f.Length && c.data == f.LastWriteTimeUtc) return c.md5;
+            using var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var h = Convert.ToHexString(MD5.HashData(fs)).ToLowerInvariant();
+            _md5[f.FullName] = (f.Length, f.LastWriteTimeUtc, h);
+            return h;
+        }
+
+        /// <summary>
+        /// O manifesto que o RetroArch baixa ("manifest.server"), montado na hora a partir dos arquivos de verdade.
+        /// Assim, quando o EmuSync traz um save novo do Deck, o Switch percebe e baixa. Regras:
+        ///  - arquivo que existe nas pastas: entra com o MD5 de agora;
+        ///  - item do manifesto guardado cujo arquivo sumiu: continua como estava (um arquivo sumido NUNCA vira "apague no Switch");
+        ///  - o resto do manifesto guardado (config/, system/…) passa igual.
+        /// Se uma pasta ligada não existir (disco desligado, pasta apagada), devolve null e a sincronização para com erro.
+        /// </summary>
+        public static byte[] ManifestoAtual()
+        {
+            var itens = new List<(string path, System.Text.Json.Nodes.JsonNode resto)>();
+            var porCaminho = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var guardado = Path.Combine(Pasta, "manifest.server");
+            if (File.Exists(guardado))
+            {
+                try
+                {
+                    if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(guardado)) is System.Text.Json.Nodes.JsonArray arr)
+                        foreach (var n in arr)
+                        {
+                            var p = n?["path"]?.GetValue<string>();
+                            if (string.IsNullOrEmpty(p) || porCaminho.ContainsKey(p)) continue;
+                            porCaminho[p] = itens.Count; itens.Add((p, n.DeepClone()));
+                        }
+                }
+                catch (Exception ex) { Log.Warn("RetroArch: manifesto guardado ilegível, montando só pelos arquivos (" + ex.Message + ")"); }
+            }
+            foreach (var topo in Topos)
+            {
+                var raiz = PastaDe(topo);
+                if (!Directory.Exists(raiz))
+                {
+                    if (string.IsNullOrWhiteSpace(topo == "saves" ? ConfigService.Atual.RetroArchPastaSaves : ConfigService.Atual.RetroArchPastaStates)) continue;
+                    Registrar("A pasta de " + topo + " não existe mais (" + raiz + "): sincronização recusada para não confundir o RetroArch", true);
+                    return null;
+                }
+                foreach (var (rel, f) in Arquivos(raiz))
+                {
+                    string md5;
+                    try { md5 = Md5(f); } catch { continue; }   // arquivo em uso agora: fica para a próxima
+                    var chave = topo + "/" + rel;
+                    var novo = new System.Text.Json.Nodes.JsonObject { ["path"] = chave, ["hash"] = md5 };
+                    if (porCaminho.TryGetValue(chave, out var i)) itens[i] = (chave, novo);
+                    else { porCaminho[chave] = itens.Count; itens.Add((chave, novo)); }
+                }
+            }
+            var saida = new System.Text.Json.Nodes.JsonArray();
+            foreach (var (_, n) in itens.OrderBy(x => x.path, StringComparer.Ordinal)) saida.Add(n);
+            return System.Text.Encoding.UTF8.GetBytes(saida.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+
+        /// <summary>
+        /// Acha as pastas de saves e states do RetroArch deste PC: primeiro as que o EmuSync já sincroniza (jogo com "retroarch"
+        /// no nome), depois a do RetroArch da Steam e a do instalador normal.
+        /// </summary>
+        public static (string saves, string states, string deOnde) AcharPastasDoPc(EmuladoresService.EstadoEmuSync emu)
+        {
+            string sv = null, st = null, origem = "";
+            // teste: GMH_RETROARCH_PC_TESTE=<pasta com saves\ e states\> faz o papel do RetroArch deste PC (não olha as pastas reais)
+            var teste = Environment.GetEnvironmentVariable("GMH_RETROARCH_PC_TESTE");
+            if (!string.IsNullOrWhiteSpace(teste))
+                return (Directory.Exists(Path.Combine(teste, "saves")) ? Path.Combine(teste, "saves") : null,
+                        Directory.Exists(Path.Combine(teste, "states")) ? Path.Combine(teste, "states") : null, "de teste");
+            if (emu != null)
+                foreach (var j in emu.Jogos.Where(j => j.Nome.Contains("retroarch", StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (!j.Locais.TryGetValue(emu.EsteAparelho, out var p) || string.IsNullOrWhiteSpace(p) || !Directory.Exists(p)) continue;
+                    if (Igual(p, Pasta) || p.StartsWith(Pasta, StringComparison.OrdinalIgnoreCase)) continue;   // a pasta do próprio servidor não serve
+                    var nome = Path.GetFileName(p.TrimEnd('\\', '/'));
+                    if (sv == null && nome.Equals("saves", StringComparison.OrdinalIgnoreCase)) { sv = p; origem = "do EmuSync"; }
+                    else if (st == null && nome.Equals("states", StringComparison.OrdinalIgnoreCase)) { st = p; origem = "do EmuSync"; }
+                }
+            foreach (var baseRa in new[]
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common", "RetroArch"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroArch"),
+                @"C:\RetroArch-Win64",
+            })
+            {
+                if (sv == null && Directory.Exists(Path.Combine(baseRa, "saves"))) { sv = Path.Combine(baseRa, "saves"); if (origem == "") origem = "do RetroArch deste PC"; }
+                if (st == null && Directory.Exists(Path.Combine(baseRa, "states"))) { st = Path.Combine(baseRa, "states"); if (origem == "") origem = "do RetroArch deste PC"; }
+            }
+            return (sv, st, origem);
+        }
+
+        private static bool Igual(string a, string b) =>
+            string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+
+        public sealed record Conflito(string Rel, FileInfo DoServidor, FileInfo DoPc);
+        public sealed record PlanoLigar(string Saves, string States, List<(string origem, string destino)> Copiar, List<Conflito> Conflitos, int Iguais, int BrancosIgnorados);
+
+        /// <summary>Compara o que o servidor já recebeu com as pastas do PC. Não muda nada.</summary>
+        public static PlanoLigar Planejar(string saves, string states)
+        {
+            var copiar = new List<(string, string)>(); var conf = new List<Conflito>(); int iguais = 0, brancos = 0;
+            foreach (var (topo, destinoRaiz) in new[] { ("saves", saves), ("states", states) })
+            {
+                if (string.IsNullOrWhiteSpace(destinoRaiz)) continue;
+                var origemRaiz = Path.Combine(Pasta, topo);
+                foreach (var (rel, f) in Arquivos(origemRaiz))
+                {
+                    var destino = new FileInfo(Path.Combine(destinoRaiz, rel.Replace('/', '\\')));
+                    if (!destino.Exists) { if (EmBranco(f.FullName)) brancos++; else copiar.Add((f.FullName, destino.FullName)); continue; }
+                    if (Iguais(f.FullName, destino.FullName)) { iguais++; continue; }
+                    bool origemBranca = EmBranco(f.FullName), destinoBranco = EmBranco(destino.FullName);
+                    if (origemBranca && !destinoBranco) { brancos++; continue; }                     // nunca branco por cima de cheio
+                    if (destinoBranco && !origemBranca) { copiar.Add((f.FullName, destino.FullName)); continue; }
+                    conf.Add(new Conflito(topo + "/" + rel, f, destino));
+                }
+            }
+            return new PlanoLigar(saves, states, copiar, conf, iguais, brancos);
+        }
+
+        /// <summary>
+        /// Liga o servidor às pastas do PC: cópia de segurança das duas pontas, copia o que só o servidor tinha, resolve os conflitos
+        /// como a pessoa escolheu (usarDoServidor = a versão que veio do Switch fica), confere cada cópia e só então troca a configuração.
+        /// Não apaga nada. Devolve um resumo para mostrar.
+        /// </summary>
+        public static string Ligar(PlanoLigar plano, bool usarDoServidor)
+        {
+            Trava.Wait();
+            try
+            {
+                foreach (var (topo, destino) in new[] { ("saves", plano.Saves), ("states", plano.States) })
+                {
+                    if (string.IsNullOrWhiteSpace(destino)) continue;
+                    var doServidor = Path.Combine(Pasta, topo);
+                    if (Directory.Exists(doServidor)) EmuladoresService.Backup(doServidor, "RetroArch servidor " + topo);
+                    if (Directory.Exists(destino)) EmuladoresService.Backup(destino, "RetroArch PC " + topo);
+                }
+                var lista = new List<(string origem, string destino)>(plano.Copiar);
+                if (usarDoServidor) lista.AddRange(plano.Conflitos.Select(c => (c.DoServidor.FullName, c.DoPc.FullName)));
+                int ok = 0;
+                foreach (var (origem, destino) in lista)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(destino));
+                    var temp = destino + ".gmh-tmp";
+                    File.Copy(origem, temp, true);
+                    if (!Iguais(origem, temp)) { File.Delete(temp); throw new IOException("a cópia de " + origem + " saiu diferente"); }
+                    File.Move(temp, destino, true);
+                    File.SetLastWriteTime(destino, File.GetLastWriteTime(origem));
+                    ok++;
+                }
+                var c = ConfigService.Atual;
+                c.RetroArchPastaSaves = plano.Saves ?? "";
+                c.RetroArchPastaStates = plano.States ?? "";
+                ConfigService.Salvar(true);
+                var txt = $"Ligado às pastas do RetroArch deste PC: {ok} arquivo(s) copiado(s), {plano.Iguais} já iguais";
+                if (plano.Conflitos.Count > 0) txt += $", {plano.Conflitos.Count} conflito(s) resolvido(s) com a versão " + (usarDoServidor ? "do Switch" : "do PC");
+                Registrar(txt, false);
+                return txt;
+            }
+            finally { Trava.Release(); }
+        }
+
+        /// <summary>Volta a usar as pastas dentro da pasta do servidor (não move nem apaga arquivos).</summary>
+        public static void Desligar()
+        {
+            var c = ConfigService.Atual;
+            c.RetroArchPastaSaves = ""; c.RetroArchPastaStates = "";
+            ConfigService.Salvar(true);
+            Registrar("Voltou a usar a pasta própria do servidor", false);
         }
     }
 }

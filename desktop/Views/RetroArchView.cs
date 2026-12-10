@@ -40,6 +40,7 @@ namespace GameModeHub.Views
                 Children.Clear();
                 Montar();
                 // EmuSync por último (pode demorar se estiver desligado)
+                if (!R.Ligado) return;
                 var cartaoEmu = new StackPanel();
                 cartaoEmu.Children.Add(Sub("Conferindo o EmuSync…", new Thickness(0)));
                 Children.Insert(Math.Min(3, Children.Count), Cartao(cartaoEmu, new Thickness(0, 12, 0, 0)));
@@ -114,7 +115,7 @@ namespace GameModeHub.Views
             });
             guard.Children.Add(Sub("Antes de trocar ou apagar qualquer save eu guardo uma cópia (as " + R.CopiasPorArquivo + " mais novas de cada arquivo). E se algum aparelho tentar mandar um save em branco por cima de um save com conteúdo, eu recuso.", new Thickness(0, 4, 0, 8)));
             var bg = new WrapPanel();
-            bg.Children.Add(Botao("📂  Abrir a pasta dos saves", "BtnSecundario", () => Abrir(R.Pasta)));
+            bg.Children.Add(Botao("📂  Abrir a pasta dos saves", "BtnSecundario", () => Abrir(R.PastaDe("saves"))));
             bg.Children.Add(Botao("🗄  Abrir as cópias de segurança", "BtnSecundario", () => Abrir(R.PastaBackups)));
             guard.Children.Add(bg);
             Children.Add(Cartao(guard, new Thickness(0, 12, 0, 0)));
@@ -148,7 +149,45 @@ namespace GameModeHub.Views
         private void MontarEmuSync(StackPanel p, EmuladoresService.EstadoEmuSync emu)
         {
             p.Children.Clear();
-            p.Children.Add(new TextBlock { Text = "Também no Google Drive (EmuSync)", FontWeight = FontWeights.SemiBold, FontSize = 15 });
+            p.Children.Add(new TextBlock { Text = "Junto com o PC, o Deck e o celular", FontWeight = FontWeights.SemiBold, FontSize = 15 });
+
+            // ---- 3.4.31: já usa as pastas do RetroArch deste PC ----
+            if (R.PastasDoPc)
+            {
+                string sv = R.PastaDe("saves"), st = R.PastaDe("states");
+                p.Children.Add(Sub("✅ O Switch usa as mesmas pastas do RetroArch deste PC. Um save que chega do Switch vai direto para elas, e um save que o EmuSync traz do Deck ou do celular o Switch baixa na próxima sincronização.", new Thickness(0, 4, 0, 6)));
+                p.Children.Add(Sub("Saves: " + sv + "\nStates: " + st, new Thickness(0, 0, 0, 6)));
+                if (emu != null)
+                {
+                    var jogos = emu.Jogos.Where(j => j.Locais.TryGetValue(emu.EsteAparelho, out var l) && (EmuladoresService.Igual(l, sv) || EmuladoresService.Igual(l, st))).Select(j => "\"" + j.Nome + "\"").ToList();
+                    p.Children.Add(Sub(jogos.Count > 0 ? "No EmuSync: " + string.Join(" e ", jogos) + " levam essas pastas para os outros aparelhos."
+                                                        : "⚠ Nenhum jogo do EmuSync usa essas pastas neste PC: os outros aparelhos não recebem. Ligue pela aba Emuladores.", new Thickness(0, 0, 0, 8)));
+                }
+                var b = new WrapPanel();
+                b.Children.Add(Botao("📂  Abrir a pasta dos saves", "BtnSecundario", () => Abrir(sv)));
+                b.Children.Add(Botao("↩  Voltar a usar a pasta própria", "BtnSecundario", () =>
+                {
+                    if (MessageBox.Show(_dono, "Voltar a guardar os saves do Switch numa pasta só dele?\n\nNada é apagado nem movido, mas o Switch deixa de receber os saves dos outros aparelhos.", AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    R.Desligar(); Atualizar();
+                }));
+                p.Children.Add(b);
+                return;
+            }
+
+            // ---- ainda numa pasta só do servidor: oferecer ligar às do PC ----
+            var (saves, states, deOnde) = R.AcharPastasDoPc(emu);
+            if (saves != null || states != null)
+            {
+                p.Children.Add(Sub("Hoje os saves do Switch ficam numa pasta só dele. Ligando às pastas do RetroArch deste PC (" + deOnde + "), o Switch entra no mesmo caminho dos outros aparelhos: o que você jogar no Switch aparece no PC, no Deck e no celular, e o contrário também.", new Thickness(0, 4, 0, 6)));
+                p.Children.Add(Sub("Saves: " + (saves ?? "(não achei)") + "\nStates: " + (states ?? "(não achei)"), new Thickness(0, 0, 0, 8)));
+                var b = new WrapPanel();
+                b.Children.Add(Botao("🔗  Ligar às pastas do RetroArch deste PC", "BtnPrimario", () => LigarPastas(saves, states)));
+                p.Children.Add(b);
+                p.Children.Add(Sub("Antes eu guardo uma cópia das duas pastas, comparo arquivo por arquivo e pergunto se o mesmo jogo tiver saves diferentes. Nada é apagado.", new Thickness(0, 4, 0, 0)));
+                return;
+            }
+
+            // ---- sem RetroArch no PC: só mandar a pasta do servidor ao EmuSync ----
             if (emu == null)
             {
                 p.Children.Add(Sub("O EmuSync não está ligado. Com ele, a pasta dos saves do RetroArch também vai para a sua nuvem, e você fica com uma cópia fora de casa.", new Thickness(0, 4, 0, 8)));
@@ -162,26 +201,60 @@ namespace GameModeHub.Views
             var jogo = emu.Jogos.FirstOrDefault(j => j.Locais.TryGetValue(emu.EsteAparelho, out var l) && EmuladoresService.Igual(l, pasta));
             if (jogo != null)
             {
-                p.Children.Add(Sub($"✅ Ligado ao EmuSync como \"{jogo.Nome}\"" + (jogo.Automatico ? " (automático)." : " (sem automático: sincronize pela aba Jogos)."), new Thickness(0, 4, 0, 8)));
-                var b = new WrapPanel();
-                b.Children.Add(Botao("☁  Ver na aba Jogos", "BtnSecundario", () => _irPara?.Invoke("nuvem:jogos")));
-                p.Children.Add(b);
+                p.Children.Add(Sub($"✅ A pasta do servidor está no EmuSync como \"{jogo.Nome}\".", new Thickness(0, 4, 0, 8)));
                 return;
             }
-            p.Children.Add(Sub("A pasta dos saves do RetroArch ainda não vai para a nuvem do EmuSync. Ligando, ela vira um jogo novo chamado \"RetroArch\" no EmuSync, só deste PC (não mexe nos outros jogos nem nos outros aparelhos).", new Thickness(0, 4, 0, 8)));
+            p.Children.Add(Sub("Não achei o RetroArch neste PC. Dá para mandar a pasta do servidor para o EmuSync, como um jogo novo chamado \"RetroArch\".", new Thickness(0, 4, 0, 8)));
             var bl = new WrapPanel();
-            bl.Children.Add(Botao("☁  Mandar também para o EmuSync", "BtnPrimario", async () =>
+            bl.Children.Add(Botao("☁  Mandar para o EmuSync", "BtnPrimario", async () =>
             {
-                if (MessageBox.Show(_dono, "Criar o jogo \"RetroArch\" no EmuSync com a pasta:\n\n" + pasta + "\n\nO EmuSync passa a enviar essa pasta para a sua nuvem (automático ligado).", AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(_dono, "Criar o jogo \"RetroArch\" no EmuSync com a pasta:\n\n" + pasta, AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 Directory.CreateDirectory(pasta);
                 var erro = await EmuladoresService.CriarAsync("RetroArch", pasta, true, emu.EsteAparelho);
                 if (erro != null) MessageBox.Show(_dono, erro, AppInfo.Nome, MessageBoxButton.OK, MessageBoxImage.Warning);
-                else R.Registrar("Pasta ligada ao EmuSync como \"RetroArch\"", false);
                 Atualizar();
             }));
             p.Children.Add(bl);
         }
 
+        /// <summary>Compara, pergunta (e, se houver, mostra os conflitos), faz cópia de segurança e liga às pastas do PC.</summary>
+        private async void LigarPastas(string saves, string states)
+        {
+            try
+            {
+                var plano = await System.Threading.Tasks.Task.Run(() => R.Planejar(saves, states));
+                var msg = "Ligar o servidor às pastas do RetroArch deste PC?\n\n" +
+                          "Saves: " + (saves ?? "(fica como está)") + "\nStates: " + (states ?? "(fica como está)") + "\n\n" +
+                          $"• {plano.Copiar.Count} arquivo(s) que só o Switch tinha vão ser copiados para lá\n" +
+                          $"• {plano.Iguais} já são iguais nos dois\n" +
+                          (plano.BrancosIgnorados > 0 ? $"• {plano.BrancosIgnorados} em branco não vão (não passam por cima de nada)\n" : "") +
+                          "• Antes de tudo, cópia de segurança das duas pastas. Nada é apagado.";
+                bool usarDoSwitch = false;
+                if (plano.Conflitos.Count == 0)
+                {
+                    if (MessageBox.Show(_dono, msg, AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                }
+                else
+                {
+                    var lista = string.Join("\n", plano.Conflitos.Take(12).Select(c =>
+                        $"• {c.Rel}\n    Switch: {EmuladoresService.Tamanho(c.DoServidor.Length)}, chegou {c.DoServidor.LastWriteTime:dd/MM HH:mm}   |   PC: {EmuladoresService.Tamanho(c.DoPc.Length)}, de {c.DoPc.LastWriteTime:dd/MM HH:mm}"));
+                    if (plano.Conflitos.Count > 12) lista += $"\n… e mais {plano.Conflitos.Count - 12}";
+                    var r = MessageBox.Show(_dono, msg + $"\n\n⚠ {plano.Conflitos.Count} jogo(s) têm saves DIFERENTES no Switch e no PC:\n\n{lista}\n\n" +
+                        "Qual versão fica?\n\nSim = a do SWITCH (a do PC vai para a cópia de segurança)\nNão = a do PC (o Switch baixa ela na próxima sincronização; a dele fica na cópia de segurança)\nCancelar = não ligar agora",
+                        AppInfo.Nome, MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                    if (r == MessageBoxResult.Cancel || r == MessageBoxResult.None) return;
+                    usarDoSwitch = r == MessageBoxResult.Yes;
+                }
+                var resumo = await System.Threading.Tasks.Task.Run(() => R.Ligar(plano, usarDoSwitch));
+                MessageBox.Show(_dono, resumo + ".\n\nNa próxima vez que o Switch sincronizar, ele recebe os saves do PC que ainda não tem.", AppInfo.Nome, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("RetroArch: ligar às pastas do PC", ex);
+                MessageBox.Show(_dono, "Não consegui ligar às pastas (nada foi trocado na configuração): " + ex.Message, AppInfo.Nome, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            Atualizar();
+        }
         private static StackPanel Passos()
         {
             var p = new StackPanel();

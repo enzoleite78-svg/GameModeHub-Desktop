@@ -55,6 +55,10 @@ namespace GameModeHub.Core
         public string RetroArchSenha { get; set; } = "";
         /// <summary>3.4.30: pasta onde ficam os saves do RetroArch ("" = &lt;dados&gt;\retroarch-nuvem).</summary>
         public string RetroArchPasta { get; set; } = "";
+        /// <summary>3.4.31: "saves/" do servidor aponta para esta pasta (a do RetroArch deste PC, ligada ao EmuSync). "" = dentro de RetroArchPasta.</summary>
+        public string RetroArchPastaSaves { get; set; } = "";
+        /// <summary>3.4.31: "states/" do servidor aponta para esta pasta. "" = dentro de RetroArchPasta.</summary>
+        public string RetroArchPastaStates { get; set; } = "";
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10
