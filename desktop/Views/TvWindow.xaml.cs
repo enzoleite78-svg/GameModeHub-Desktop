@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: Views/TvWindow.xaml.cs
 //  Modo TV: tela cheia para usar so com o controle (escolher modo, perfil, abrir jogos, energia). Fecha com B.
 // ======================================================================================================
@@ -26,7 +26,7 @@ namespace GameModeHub.Views
         public TvWindow()
         {
             InitializeComponent();
-            TxtTvNome.Text = AppInfo.Nome;   // 3.4.28: "GameModeOn Lite" na Lite
+            TxtTvNome.Text = AppInfo.Nome;   // 3.4.28: "GameModeOn" na Lite
             Title = AppInfo.Nome + " · Modo TV";
             TxtDicaControle.Text = GameModeHub.Services.AtalhosControle.Rotular("Direcionais: mover   ·   {A}: escolher   ·   {B}: fechar   ·   {LB}+{RB}+▲/▼: volume   ·   {LB}+{RB}+▶: trocar áudio");
 

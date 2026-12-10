@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: MainWindow.Lite.cs
 //  SO NA EDICAO LITE: esconde Aparencia/Addons/HDR/COR e poe Claro/Escuro em Geral; stubs dos handlers do XAML que a Lite nao tem. Entra no build apenas com -p:Lite=true.
 // ======================================================================================================
@@ -19,10 +19,11 @@ namespace GameModeHub
     {
         private void PrepararLite()
         {
-            // 3.4.28: a Lite não tem nada de saves/nuvem (nem EmuSync, nem Saves do 3DS): é para ser simples
-            foreach (var el in new UIElement[] { NavHdr, NavNuvem, NavSaves3ds, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
+            // 3.4.28: a Lite não tem nada de saves/nuvem (nem EmuSync, nem Saves do 3DS): é para ser simples.
+            // 3.4.29: "HDR nos jogos" voltou (coisa de videogame, combina com o GameModeOn)
+            foreach (var el in new UIElement[] { NavNuvem, NavSaves3ds, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
                 el.Visibility = Visibility.Collapsed;
-            // 3.4.28: na tela a Lite se chama "GameModeOn Lite" (AppInfo.Nome)
+            // 3.4.28: na tela a Lite se chama "GameModeOn" (AppInfo.Nome)
             Title = AppInfo.Nome;
             TxtNomeLateral.Text = AppInfo.Nome;
             TxtSubInicio.Text = "Escolha como quer jogar. O " + AppInfo.Nome + " cuida de telas, áudio e programas.";

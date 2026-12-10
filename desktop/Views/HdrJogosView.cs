@@ -30,7 +30,7 @@ namespace GameModeHub.Views
             _dono = dono;
             MaxWidth = 780; HorizontalAlignment = HorizontalAlignment.Left;
             Children.Add(Com(new TextBlock { Text = "HDR nos jogos" }, "Titulo"));
-            Children.Add(Sub("O HDR do Windows liga sozinho quando um jogo marcado abre e desliga quando ele fecha. Funciona enquanto o GameModeHub estiver aberto (ou na bandeja).", new Thickness(0, 4, 0, 14)));
+            Children.Add(Sub("O HDR do Windows liga sozinho quando um jogo marcado abre e desliga quando ele fecha. Funciona enquanto o " + AppInfo.Nome + " estiver aberto (ou na bandeja).", new Thickness(0, 4, 0, 14)));
 
             // ligar a função
             var cartao = new StackPanel();

@@ -71,7 +71,7 @@ namespace GameModeHub
         public MainWindow()
         {
             InitializeComponent();
-            TxtVersaoLateral.Text = $"v{AppInfo.Versao} · {AppInfo.Edicao}";
+            TxtVersaoLateral.Text = AppInfo.Lite ? $"v{AppInfo.Versao}" : $"v{AppInfo.Versao} · {AppInfo.Edicao}";   // 3.4.29: o GameModeOn não mostra "Lite"
 
             Closing += AoFechar;
             SourceInitialized += (s, e) => ThemeService.AplicarBarraTitulo(this);
@@ -210,11 +210,11 @@ namespace GameModeHub
                     if (PgNuvem.Content is not NuvemView nuvem) PgNuvem.Content = nuvem = new NuvemView(this, IrPara, PaginaMotorNuvem);
                     nuvem.Atualizar();
                     break;
-                case "hdr":
+#endif
+                case "hdr":   // 3.4.29: também na Lite (GameModeOn)
                     if (ConteudoHdr.Content is not HdrJogosView hdr) ConteudoHdr.Content = hdr = new HdrJogosView(this);
                     hdr.Atualizar();
                     break;
-#endif
                 case "aparencia": CarregarAparencia(); break;
                 case "geral": CarregarGeral(); _perfTimer.Start(); AtualizarPerf(); break;
                 case "addons": CarregarAddons(); break;
@@ -1379,7 +1379,7 @@ namespace GameModeHub
         private void CarregarGeral()
         {
             _carregando = true;
-            TxtCreditosVersao.Text = $"v{AppInfo.Versao} · {AppInfo.Edicao}  ·  Obrigado por usar!";
+            TxtCreditosVersao.Text = (AppInfo.Lite ? $"v{AppInfo.Versao}" : $"v{AppInfo.Versao} · {AppInfo.Edicao}") + "  ·  Obrigado por usar!";
             var c = ConfigService.Atual;
             var perfil = ConfigService.Perfil;
             EdNomePerfil.Text = perfil.Nome;

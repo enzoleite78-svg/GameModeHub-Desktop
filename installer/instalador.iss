@@ -1,4 +1,4 @@
-﻿; Instalador do GameModeHub (Inno Setup 6).
+; Instalador do GameModeHub (Inno Setup 6).
 ; Uso (o ISCC fica em %LOCALAPPDATA%\gmhb\inno):
 ;   ISCC /DEdicao=Padrao /DVersao=3.4.14 /DOrigem=<pasta com os .exe> /DIcone=<caminho do icone.ico> /O<pasta de saida> instalador.iss
 ;   ISCC /DEdicao=Lite   ...mesmos parametros...
@@ -22,8 +22,8 @@
 #endif
 
 #if Edicao == "Lite"
-  ; 3.4.28: o nome mostrado é "GameModeOn Lite"; .exe, pasta e AppId continuam os mesmos para instalar por cima
-  #define NomeApp "GameModeOn Lite"
+  ; 3.4.28: o nome mostrado é "GameModeOn"; .exe, pasta e AppId continuam os mesmos para instalar por cima
+  #define NomeApp "GameModeOn"
   #define ExeApp "GameModeHub-Lite.exe"
   #define IdApp "{{6F1D3A52-8B7C-4E0A-9C21-5D7E4B8A1F30}"
   #define PastaApp "GameModeHub Lite"
@@ -82,9 +82,11 @@ Source: "{#Origem}\LEIAME.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 #if Edicao == "Lite"
 [InstallDelete]
-; atalhos com o nome antigo (antes da 3.4.28 a Lite se chamava "GameModeHub Lite")
+; atalhos com os nomes antigos ("GameModeHub Lite" até a 3.4.27, "GameModeOn Lite" na 3.4.28)
 Type: files; Name: "{autoprograms}\GameModeHub Lite.lnk"
 Type: files; Name: "{autodesktop}\GameModeHub Lite.lnk"
+Type: files; Name: "{autoprograms}\GameModeOn Lite.lnk"
+Type: files; Name: "{autodesktop}\GameModeOn Lite.lnk"
 #endif
 
 [Icons]

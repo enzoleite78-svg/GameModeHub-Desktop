@@ -80,7 +80,7 @@ namespace GameModeHub
             ThemeService.AplicarAccent(AppInfo.Lite ? "#3DDC84" : c.Accent);
             ModeService.Inicializar();
             SystemService.SincronizarIniciarComWindows();
-            if (!AppInfo.Lite) HdrJogosService.Iniciar();   // NOVO 4.8: HDR automático quando um jogo abre
+            HdrJogosService.Iniciar();   // NOVO 4.8: HDR automático quando um jogo abre (3.4.29: também na Lite)
 
             // serviços
             IniciarServidor();
