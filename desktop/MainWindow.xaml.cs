@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: MainWindow.xaml.cs
 //  Janela principal: navegacao entre paginas (MostrarPagina/IrPara), tela Inicio, modos e perfis (editor), celular (pareamento, QR), Geral (iniciar com Windows, backup, atualizacao), Aparencia.
 //  Outras partes da mesma classe: MainWindow.Addons.cs, MainWindow.Programas.cs, MainWindow.Lite.cs (so Lite). Paginas montadas em codigo ficam em Views/*.cs e entram por um ContentControl "Conteudo*".
@@ -134,7 +134,7 @@ namespace GameModeHub
             {
                 ConfigService.Atual.AvisoBandejaMostrado = true;
                 ConfigService.Salvar();
-                ToastWindow.Mostrar("O GameModeHub continua ligado", "Ele fica perto do relógio (bandeja). Para fechar de vez: Geral → Fechar o GameModeHub.", "ℹ");
+                ToastWindow.Mostrar("O " + AppInfo.Nome + " continua ligado", "Ele fica perto do relógio (bandeja). Para fechar de vez: Geral → Fechar o " + AppInfo.Nome + ".", "ℹ");
             }
         }
 
@@ -201,11 +201,11 @@ namespace GameModeHub
                 case "celular": AtualizarCelular(); _qrTimer.Start(); break;
                 case "programas": AtualizarProgramas(); BtnVarrer_Click(null, null); break;
                 case "controles": CarregarControles(); break;
+#if !LITE
                 case "saves3ds":
                     if (ConteudoSaves3ds.Content is not Saves3dsView s3ds) ConteudoSaves3ds.Content = s3ds = new Saves3dsView(this, IrPara);
                     s3ds.Atualizar();
                     break;
-#if !LITE
                 case "nuvem":
                     if (PgNuvem.Content is not NuvemView nuvem) PgNuvem.Content = nuvem = new NuvemView(this, IrPara, PaginaMotorNuvem);
                     nuvem.Atualizar();
@@ -860,7 +860,7 @@ namespace GameModeHub
             var icone = ConfigService.Atual.IconeAtalho;
             if (string.IsNullOrEmpty(icone) || !File.Exists(icone)) icone = IconeService.GarantirIconeModoJogo();
             var r = SystemService.CriarAtalhoAreaDeTrabalho("Voltar ao Modo Jogo", "--modo " + m.Id,
-                "Ativa o modo " + m.Nome + " no GameModeHub", icone);
+                "Ativa o modo " + m.Nome + " no " + AppInfo.Nome + "", icone);
             if (r != null)
             {
                 var apps = ConfigService.Perfil.AppsMonitorados.Count(kv => kv.Value);
@@ -873,9 +873,9 @@ namespace GameModeHub
 
         private void CriarAtalhoModo(ModoModel m)
         {
-            var r = SystemService.CriarAtalhoAreaDeTrabalho("GameModeHub - " + m.Nome, "--modo " + m.Id, "Ativa o modo " + m.Nome + " no GameModeHub");
+            var r = SystemService.CriarAtalhoAreaDeTrabalho("" + AppInfo.Nome + " - " + m.Nome, "--modo " + m.Id, "Ativa o modo " + m.Nome + " no " + AppInfo.Nome + "");
             if (r != null)
-                ToastWindow.Mostrar("Atalho criado na área de trabalho", Paths.Portable ? "Se mover a pasta do GameModeHub, crie o atalho de novo." : "Dois cliques nele ativam o modo “" + m.Nome + "”.", "🖱");
+                ToastWindow.Mostrar("Atalho criado na área de trabalho", Paths.Portable ? "Se mover a pasta do " + AppInfo.Nome + ", crie o atalho de novo." : "Dois cliques nele ativam o modo “" + m.Nome + "”.", "🖱");
             else ToastWindow.Mostrar("Não consegui criar o atalho", "Veja o log em Geral → Ver log.", "⚠");
         }
 
@@ -884,7 +884,7 @@ namespace GameModeHub
         private void ExcluirModo(ModoModel m)
         {
             if (m == null) return;
-            if (MessageBox.Show(this, $"Excluir o modo “{m.Nome}”?\n\nIsso não pode ser desfeito.", "GameModeHub", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, $"Excluir o modo “{m.Nome}”?\n\nIsso não pode ser desfeito.", "" + AppInfo.Nome + "", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             var perfil = ConfigService.Perfil;
             perfil.Modos.Remove(m);
             // só apaga o layout se nenhum outro modo (de qualquer perfil) usa
@@ -920,7 +920,7 @@ namespace GameModeHub
                 var token = p.Token; var nome = p.Nome;
                 rem.Click += (s, e) =>
                 {
-                    if (MessageBox.Show(this, $"Remover “{nome}”? Ele não vai mais conseguir controlar o PC (dá para parear de novo depois).", "GameModeHub", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    if (MessageBox.Show(this, $"Remover “{nome}”? Ele não vai mais conseguir controlar o PC (dá para parear de novo depois).", "" + AppInfo.Nome + "", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                     ConfigService.Atual.Pareados.RemoveAll(x => x.Token == token); ConfigService.Salvar(true); AtualizarCelular();
                 };
                 dock.Children.Add(rem);
@@ -938,7 +938,7 @@ namespace GameModeHub
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (geracao != _geracaoFirewall) return;
-                    TxtFirewall.Text = t.Result ? "✔ Firewall liberado para o GameModeHub (porta " + porta + ")" : "⚠ Firewall ainda não liberado — o celular pode não achar o PC";
+                    TxtFirewall.Text = t.Result ? "✔ Firewall liberado para o " + AppInfo.Nome + " (porta " + porta + ")" : "⚠ Firewall ainda não liberado — o celular pode não achar o PC";
                     BtnFirewall.Visibility = t.Result ? Visibility.Collapsed : Visibility.Visible;
                 })));
         }
@@ -1113,7 +1113,7 @@ namespace GameModeHub
         private void AdicionarApp(string nome, bool fecha)
         {
             if (string.IsNullOrWhiteSpace(nome)) return;
-            if (ProcessService.EhProtegido(nome)) { ToastWindow.Mostrar("Esse é do sistema", "O GameModeHub nunca fecha programas do Windows.", "ℹ"); return; }
+            if (ProcessService.EhProtegido(nome)) { ToastWindow.Mostrar("Esse é do sistema", "O " + AppInfo.Nome + " nunca fecha programas do Windows.", "ℹ"); return; }
             ConfigService.Perfil.AppsMonitorados[nome] = fecha;
             ConfigService.Salvar(true);
             ToastWindow.Mostrar("Adicionado", nome + (fecha ? " vai fechar ao ativar um modo." : " nunca vai fechar."), "✔");
@@ -1399,7 +1399,7 @@ namespace GameModeHub
             CmbRestAudio.ItemsSource = aud;
             CmbRestAudio.SelectedItem = aud.FirstOrDefault(o => o.Valor == c.RestaurarAudio) ?? aud[0];
 
-            TxtVersao.Text = $"GameModeHub {AppInfo.Versao} · {AppInfo.Edicao}";
+            TxtVersao.Text = AppInfo.Lite ? $"{AppInfo.Nome} {AppInfo.Versao}" : $"{AppInfo.Nome} {AppInfo.Versao} · {AppInfo.Edicao}";
             if (string.IsNullOrEmpty(_urlUpdate)) TxtUpdate.Text = c.UltimaVerificacaoUpdate > DateTime.MinValue ? "Última verificação: " + c.UltimaVerificacaoUpdate.ToString("dd/MM 'às' HH:mm") : "Ainda não verificado.";
             ChkUpdates.IsChecked = c.VerificarAtualizacoes;
 
@@ -1573,7 +1573,7 @@ namespace GameModeHub
         private void BtnExcluirPerfil_Click(object sender, RoutedEventArgs e)
         {
             var nome = ConfigService.Perfil.Nome;
-            if (MessageBox.Show(this, $"Excluir o perfil “{nome}” com todos os modos dele?\n\nIsso não pode ser desfeito.", "GameModeHub", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, $"Excluir o perfil “{nome}” com todos os modos dele?\n\nIsso não pode ser desfeito.", "" + AppInfo.Nome + "", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             if (ConfigService.ExcluirPerfil(ConfigService.Atual.PerfilAtivo)) ToastWindow.Mostrar("Perfil excluído", nome, "🗑");
         }
 
@@ -1590,7 +1590,7 @@ namespace GameModeHub
 
         private void BtnExportar_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Backup do GameModeHub (*.json)|*.json", FileName = $"GameModeHub-backup-{DateTime.Now:yyyy-MM-dd}.json", Title = "Salvar backup" };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Backup do " + AppInfo.Nome + " (*.json)|*.json", FileName = $"{AppInfo.Nome}-backup-{DateTime.Now:yyyy-MM-dd}.json", Title = "Salvar backup" };
             if (dlg.ShowDialog(this) != true) return;
             try { ConfigService.ExportarBackup(dlg.FileName); ToastWindow.Mostrar("Backup salvo", Path.GetFileName(dlg.FileName), "⬇"); }
             catch (Exception ex) { Log.Error("Exportar", ex); ToastWindow.Mostrar("Não consegui salvar", ex.Message, "⚠"); }
@@ -1598,9 +1598,9 @@ namespace GameModeHub
 
         private void BtnImportar_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Backup do GameModeHub (*.json)|*.json|Todos os arquivos|*.*", Title = "Escolha o backup" };
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Backup do " + AppInfo.Nome + " (*.json)|*.json|Todos os arquivos|*.*", Title = "Escolha o backup" };
             if (dlg.ShowDialog(this) != true) return;
-            if (MessageBox.Show(this, "Importar vai substituir perfis, modos, telas, atalhos e aparência por os do arquivo.\nOs celulares pareados deste PC são mantidos.\n\nContinuar?", "GameModeHub", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Importar vai substituir perfis, modos, telas, atalhos e aparência por os do arquivo.\nOs celulares pareados deste PC são mantidos.\n\nContinuar?", "" + AppInfo.Nome + "", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             var erro = ConfigService.ImportarBackup(dlg.FileName);
             if (erro != null) { ToastWindow.Mostrar("Não consegui importar", erro, "⚠"); return; }
             var c = ConfigService.Atual;
@@ -1648,8 +1648,8 @@ namespace GameModeHub
         {
             var r = _updateAchado;
             if (r == null || !r.PodeInstalar || _atualizando) return;
-            var pergunta = $"Atualizar o GameModeHub para a versão {r.Versao}?\n\nO app vai baixar o arquivo, conferir se ele está íntegro, guardar uma cópia da versão atual em “backup-atualizacao” (ao lado do programa), trocar e abrir de novo.\n\nSuas configurações e modos não mudam.";
-            if (MessageBox.Show(this, pergunta, "GameModeHub — Atualizar", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            var pergunta = $"Atualizar o {AppInfo.Nome} para a versão {r.Versao}?\n\nO app vai baixar o arquivo, conferir se ele está íntegro, guardar uma cópia da versão atual em “backup-atualizacao” (ao lado do programa), trocar e abrir de novo.\n\nSuas configurações e modos não mudam.";
+            if (MessageBox.Show(this, pergunta, "" + AppInfo.Nome + " — Atualizar", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _atualizando = true; BtnBaixarUpdate.IsEnabled = false; BtnVerificarUpdate.IsEnabled = false;
             try
             {
@@ -1693,13 +1693,13 @@ namespace GameModeHub
             else if (_pagina == "geral")
             {
                 using var p = Process.GetCurrentProcess();
-                TxtPerf.Text = $"GameModeHub usa {p.WorkingSet64 / 1048576} MB de RAM  ·  PC: CPU {s.cpu}%  ·  RAM {s.ramUsadaGb:0.0}/{s.ramTotalGb:0.0} GB";
+                TxtPerf.Text = $"{AppInfo.Nome} usa {p.WorkingSet64 / 1048576} MB de RAM  ·  PC: CPU {s.cpu}%  ·  RAM {s.ramUsadaGb:0.0}/{s.ramTotalGb:0.0} GB";
             }
         }
 
         private void BtnAdmin_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(this, "O GameModeHub vai fechar e abrir de novo como administrador (o Windows vai pedir permissão).\n\nSó é necessário se algum jogo/programa aberto como administrador não estiver fechando.", "GameModeHub", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+            if (MessageBox.Show(this, "O " + AppInfo.Nome + " vai fechar e abrir de novo como administrador (o Windows vai pedir permissão).\n\nSó é necessário se algum jogo/programa aberto como administrador não estiver fechando.", "" + AppInfo.Nome + "", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
             SystemService.ReiniciarComoAdmin();
         }
 

@@ -1,4 +1,4 @@
-﻿<!-- ======================================================================================================
+<!-- ======================================================================================================
   ARQUIVO: MainWindow.xaml
   Layout da janela principal: lateral de navegacao (RadioButtons "Nav*") e as paginas ("Pg*" ScrollViewer, uma visivel por vez). Para criar uma tela nova: RadioButton + Pg + case em MostrarPagina/IrPara (MainWindow.xaml.cs).
 ====================================================================================================== -->
@@ -28,7 +28,7 @@
                         <TextBlock Text="🎮" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="GameModeHub" FontSize="15.5" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TxtNomeLateral" Text="GameModeHub" FontSize="15.5" FontWeight="SemiBold"/>
                         <TextBlock x:Name="TxtVersaoLateral" Text="v4.1" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
                     </StackPanel>
                 </StackPanel>
@@ -88,7 +88,7 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock x:Name="TxtSaudacao" Text="Início" Style="{StaticResource Titulo}"/>
-                            <TextBlock Text="Escolha como quer jogar. O GameModeHub cuida de telas, áudio e programas." Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="TxtSubInicio" Text="Escolha como quer jogar. O GameModeHub cuida de telas, áudio e programas." Style="{StaticResource Sub}" Margin="0,4,0,0"/>
                         </StackPanel>
                     </DockPanel>
 
@@ -642,7 +642,7 @@
                     <Border Style="{StaticResource Card}" Margin="0,0,0,24">
                         <StackPanel HorizontalAlignment="Center" Margin="0,6">
                             <TextBlock Text="🎮" FontSize="30" HorizontalAlignment="Center"/>
-                            <TextBlock Text="GameModeHub foi criado por" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,6,0,2"/>
+                            <TextBlock x:Name="TxtCriadoPor" Text="GameModeHub foi criado por" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,6,0,2"/>
                             <TextBlock x:Name="TxtCriador" Text="e_Almeida25" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                                        HorizontalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="TxtCriador_Click" RenderTransformOrigin="0.5,0.5">
                                 <TextBlock.RenderTransform><ScaleTransform/></TextBlock.RenderTransform>

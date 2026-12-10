@@ -22,7 +22,8 @@
 #endif
 
 #if Edicao == "Lite"
-  #define NomeApp "GameModeHub Lite"
+  ; 3.4.28: o nome mostrado é "GameModeOn Lite"; .exe, pasta e AppId continuam os mesmos para instalar por cima
+  #define NomeApp "GameModeOn Lite"
   #define ExeApp "GameModeHub-Lite.exe"
   #define IdApp "{{6F1D3A52-8B7C-4E0A-9C21-5D7E4B8A1F30}"
   #define PastaApp "GameModeHub Lite"
@@ -78,6 +79,13 @@ Name: "startup"; Description: "Abrir o {#NomeApp} junto com o Windows (minimizad
 [Files]
 Source: "{#Origem}\{#ExeApp}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Origem}\LEIAME.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
+
+#if Edicao == "Lite"
+[InstallDelete]
+; atalhos com o nome antigo (antes da 3.4.28 a Lite se chamava "GameModeHub Lite")
+Type: files; Name: "{autoprograms}\GameModeHub Lite.lnk"
+Type: files; Name: "{autodesktop}\GameModeHub Lite.lnk"
+#endif
 
 [Icons]
 Name: "{autoprograms}\{#NomeApp}"; Filename: "{app}\{#ExeApp}"

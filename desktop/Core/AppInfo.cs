@@ -9,16 +9,18 @@ namespace GameModeHub.Core
     /// <summary>VersÃ£o e dados do app num lugar sÃ³ (antes estava espalhado como "4.0.0" em vÃ¡rios arquivos).</summary>
     public static class AppInfo
     {
-        public const string Versao = "3.4.27";
+        public const string Versao = "3.4.28";
 #if LITE
         /// <summary>NOVO 3.4.12: ediÃ§Ã£o Lite = sem addons, loja de temas, HDR por jogo e EmuSync (build com -p:Lite=true).</summary>
         public const bool Lite = true;
         public const string Edicao = "Lite";
+        /// <summary>3.4.28: a Lite se chama "GameModeOn Lite" na tela. Por dentro (pasta de dados, .exe, registro, mutex) continua "GameModeHub", para atualizar por cima sem perder nada.</summary>
+        public const string Nome = "GameModeOn Lite";
 #else
         public const bool Lite = false;
         public const string Edicao = "Modo Jogo";
-#endif
         public const string Nome = "GameModeHub";
+#endif
         /// <summary>RepositÃ³rio onde saem as releases (usado em "Verificar atualizaÃ§Ãµes").</summary>
         public const string RepoGitHub = "enzoleite78-svg/GameModeHub-Desktop";
         /// <summary>NOVO 4.3: repositÃ³rio da loja de addons (catalogo.json + arquivos .gmhaddon).</summary>

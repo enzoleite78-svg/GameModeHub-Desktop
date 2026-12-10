@@ -19,10 +19,15 @@ namespace GameModeHub
     {
         private void PrepararLite()
         {
-            // 3.4.27: a tela "Sincronizar na nuvem" (EmuSync) não existe na Lite; lá o "Saves do 3DS" continua solto na lateral
-            foreach (var el in new UIElement[] { NavHdr, NavNuvem, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
+            // 3.4.28: a Lite não tem nada de saves/nuvem (nem EmuSync, nem Saves do 3DS): é para ser simples
+            foreach (var el in new UIElement[] { NavHdr, NavNuvem, NavSaves3ds, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
                 el.Visibility = Visibility.Collapsed;
-            NavSaves3ds.Visibility = Visibility.Visible;
+            // 3.4.28: na tela a Lite se chama "GameModeOn Lite" (AppInfo.Nome)
+            Title = AppInfo.Nome;
+            TxtNomeLateral.Text = AppInfo.Nome;
+            TxtSubInicio.Text = "Escolha como quer jogar. O " + AppInfo.Nome + " cuida de telas, áudio e programas.";
+            TxtCriadoPor.Text = AppInfo.Nome + " foi criado por";
+            BtnSair.Content = "⏻  Fechar o " + AppInfo.Nome;
             // o rótulo "COR" do editor de modo some junto com as bolinhas
             if (PainelCores.Parent is Panel editor)
             {

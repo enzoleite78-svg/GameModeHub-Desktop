@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: MainWindow.Programas.cs
 //  Parte da janela principal (partial): tela Programas (abertos e instalados fechados, busca, Ignorar/Manter aberto/Abrir ao restaurar, "Fechar tudo seguro").
 // ======================================================================================================
@@ -136,8 +136,8 @@ namespace GameModeHub
             var lista = await Task.Run(() => ModeService.ProgramasSeguros());
             if (lista.Count == 0) { ToastWindow.Mostrar("Nada para fechar", "Não há programas seguros abertos agora.", "ℹ"); return; }
             var nomes = string.Join("\n", lista.Take(15).Select(a => "• " + a.Nome)) + (lista.Count > 15 ? $"\n… e mais {lista.Count - 15}" : "");
-            var r = MessageBox.Show(this, $"Fechar {lista.Count} programa(s)?\n\n{nomes}\n\nO GameModeHub pede para fechar com educação (você pode ser avisado para salvar). Ao restaurar o desktop eles reabrem. Os que você marcou para manter aberto não são tocados.",
-                "GameModeHub — Fechar tudo seguro", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var r = MessageBox.Show(this, $"Fechar {lista.Count} programa(s)?\n\n{nomes}\n\nO {AppInfo.Nome} pede para fechar com educação (você pode ser avisado para salvar). Ao restaurar o desktop eles reabrem. Os que você marcou para manter aberto não são tocados.",
+                "" + AppInfo.Nome + " — Fechar tudo seguro", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
             BtnVarrer.IsEnabled = false;
             int n = await Task.Run(() => ModeService.FecharTudoSeguroAgora(lista.Select(a => a.Exe), true));

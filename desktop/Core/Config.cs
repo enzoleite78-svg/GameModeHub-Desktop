@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: Core/Config.cs
 //  Todas as configuracoes do usuario (config.json) e as classes que elas usam.
 //  AppConfig (a configuracao inteira), PerfilModel (perfil com modos), ModoModel (um modo: o que fazer ao ativar), DispositivoPareado (celular/3DS pareado, com token),
@@ -426,7 +426,7 @@ namespace GameModeHub.Core
                 using (var doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
                 {
                     var raiz = doc.RootElement;
-                    if (raiz.ValueKind != JsonValueKind.Object) return "Esse arquivo não é um backup do GameModeHub.";
+                    if (raiz.ValueKind != JsonValueKind.Object) return "Esse arquivo não é um backup do " + AppInfo.Nome + ".";
                     JsonElement? cfgEl = null, layEl = null; bool temPerfis = false;
                     foreach (var p in raiz.EnumerateObject())
                     {
@@ -438,7 +438,7 @@ namespace GameModeHub.Core
                     else if (temPerfis) cfg = raiz.Deserialize<AppConfig>(Opt);       // config.json "cru" (v3/v4)
                     if (layEl.HasValue && layEl.Value.ValueKind == JsonValueKind.Array) lays = layEl.Value.Deserialize<List<LayoutTelas>>(Opt);
                 }
-                if (cfg == null) return "Esse arquivo não parece ser um backup do GameModeHub.";
+                if (cfg == null) return "Esse arquivo não parece ser um backup do " + AppInfo.Nome + ".";
 
                 lock (_lock)
                 {

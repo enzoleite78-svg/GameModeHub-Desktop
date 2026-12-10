@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: Views/TecladoWindow.cs
 //  Teclado na tela proprio (janela sem foco: WS_EX_NOACTIVATE). Para testar digitacao use clique real do mouse em outro programa; Invoke por UIA muda o foco e da falso negativo.
 // ======================================================================================================
@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using GameModeHub.Services;
+using GameModeHub.Core;
 
 namespace GameModeHub.Views
 {
@@ -36,7 +37,7 @@ namespace GameModeHub.Views
 
         public TecladoWindow()
         {
-            Title = "Teclado do GameModeHub";
+            Title = "Teclado do " + AppInfo.Nome + "";
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Topmost = true;
             ShowActivated = false; ShowInTaskbar = false; Focusable = false;
             SizeToContent = SizeToContent.WidthAndHeight;

@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: Views/ControleView.cs
 //  Tela "Controle e atalhos": controle conectado, controle como mouse, estilo dos botoes, lista de atalhos (editar/restaurar de fabrica). Pagina montada por codigo (nao XAML).
 // ======================================================================================================
@@ -182,7 +182,7 @@ namespace GameModeHub.Views
             });
             add.HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(add);
-            p.Children.Add(Sub("Se o cursor andar rápido demais ou pular, a Steam também está usando o controle como mouse: em Steam → Configurações → Controle, desligue a configuração de área de trabalho. Janelas abertas “como administrador” só aceitam o controle se o GameModeHub também estiver como administrador.", new Thickness(0, 12, 0, 0)));
+            p.Children.Add(Sub("Se o cursor andar rápido demais ou pular, a Steam também está usando o controle como mouse: em Steam → Configurações → Controle, desligue a configuração de área de trabalho. Janelas abertas “como administrador” só aceitam o controle se o " + AppInfo.Nome + " também estiver como administrador.", new Thickness(0, 12, 0, 0)));
             Children.Add(Cartao(p));
         }
 
@@ -218,7 +218,7 @@ namespace GameModeHub.Views
             botoes.Children.Add(Botao("➕  Novo atalho", "BtnPrimario", () => Editar(null)));
             botoes.Children.Add(Botao("↺  Voltar aos de fábrica", "BtnSecundario", () =>
             {
-                if (MessageBox.Show(_dono, "Voltar todos os atalhos do controle aos de fábrica?\n\nOs atalhos que você criou serão apagados.", "GameModeHub", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(_dono, "Voltar todos os atalhos do controle aos de fábrica?\n\nOs atalhos que você criou serão apagados.", "" + AppInfo.Nome + "", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 AtalhosControle.RestaurarDeFabrica();
                 MontarLista();
             }));
@@ -238,7 +238,7 @@ namespace GameModeHub.Views
             };
             padrao.Children.Add(_modoPadrao);
             p.Children.Add(padrao);
-            p.Children.Add(Sub("Nas telas do GameModeHub e no Modo TV: direcional move, {A} confirma, {B} volta.".Replace("{A}", AtalhosControle.Nome(Services.Botao.A)).Replace("{B}", AtalhosControle.Nome(Services.Botao.B)), new Thickness(0, 12, 0, 0)));
+            p.Children.Add(Sub("Nas telas do " + AppInfo.Nome + " e no Modo TV: direcional move, {A} confirma, {B} volta.".Replace("{A}", AtalhosControle.Nome(Services.Botao.A)).Replace("{B}", AtalhosControle.Nome(Services.Botao.B)), new Thickness(0, 12, 0, 0)));
             Children.Add(Cartao(p));
         }
 

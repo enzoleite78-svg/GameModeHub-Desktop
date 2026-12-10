@@ -205,7 +205,7 @@ namespace GameModeHub.Server
             {
                 // NOVO 4.2: arquivo enviado pelo celular vai direto para o disco (até 300 MB), e só depois do token conferido
                 var caminhoUp = r.Caminho.TrimEnd('/');
-                bool sobe3ds = caminhoUp.Equals("/3ds/enviar", StringComparison.OrdinalIgnoreCase);   // 3.4.21: arquivo de save vindo do 3DS
+                bool sobe3ds = !Core.AppInfo.Lite && caminhoUp.Equals("/3ds/enviar", StringComparison.OrdinalIgnoreCase);   // 3.4.21: arquivo de save vindo do 3DS
                 if (sobe3ds || caminhoUp.Equals("/arquivo", StringComparison.OrdinalIgnoreCase))
                 {
                     if (len > (sobe3ds ? 64L : 300L) * 1024 * 1024 || !TokenValido(r)) return null;
@@ -445,7 +445,8 @@ namespace GameModeHub.Server
                         return Ok(new { ok = true, caminho = destino });
                     }
 
-                // ---- 3.4.21: saves do Nintendo 3DS (app GameModeHub-3DS) ----
+#if !LITE
+                // ---- 3.4.21: saves do Nintendo 3DS (app GameModeHub-3DS). 3.4.28: não existe na Lite ----
                 case "/3ds/jogos": return Ok(Saves3dsService.Listar());
                 case "/3ds/baixar":
                     {
@@ -465,6 +466,7 @@ namespace GameModeHub.Server
                         if (res.ok) { Marcar("Save do 3DS recebido"); Views.ToastWindow.Mostrar("Save do 3DS recebido", res.resumo, "🎮"); }
                         return res.ok ? Ok(new { ok = true, resumo = res.resumo }) : new Resp(400, Json(new { ok = false, erro = res.resumo }));
                     }
+#endif
 
                 // ---- energia / timer ----
                 case "/timer":

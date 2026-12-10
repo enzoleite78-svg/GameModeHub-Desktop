@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: Services/ModoMouseService.cs
 //  Controle como mouse fora dos jogos: liga sozinho quando a janela da frente e um dialogo (#32770), a area de trabalho ou janela comum; desliga em tela cheia/jogo.
 //  Select+Start forca ligado ate trocar de programa. Config: ModoMouse, MouseAutomatico, MouseVelocidade, MouseNunca.
@@ -191,7 +191,7 @@ namespace GameModeHub.Services
 
                 // caixas de aviso/erro do Windows pedem mouse, mesmo por cima de um jogo ou do Big Picture
                 if (cl == "#32770") { Resultado(true, "caixa de aviso na tela"); return; }
-                if (pid == (uint)Environment.ProcessId) { Resultado(false, "o GameModeHub já funciona com o controle"); return; }
+                if (pid == (uint)Environment.ProcessId) { Resultado(false, "o " + AppInfo.Nome + " já funciona com o controle"); return; }
                 if (cl is "Progman" or "WorkerW" or "Shell_TrayWnd") { Resultado(true, "área de trabalho"); return; }
 
                 var menor = nome.ToLowerInvariant();

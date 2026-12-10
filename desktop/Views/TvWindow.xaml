@@ -1,4 +1,4 @@
-﻿<!-- ======================================================================================================
+<!-- ======================================================================================================
   ARQUIVO: Views/TvWindow.xaml
   Layout do Modo TV (tela cheia para usar so com o controle). Codigo em TvWindow.xaml.cs.
 ====================================================================================================== -->
@@ -29,7 +29,7 @@
                         <TextBlock Text="🎮" FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="GameModeHub" FontSize="38" FontWeight="Bold"/>
+                        <TextBlock x:Name="TxtTvNome" Text="GameModeHub" FontSize="38" FontWeight="Bold"/>
                         <TextBlock x:Name="TxtEstado" FontSize="18" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </StackPanel>

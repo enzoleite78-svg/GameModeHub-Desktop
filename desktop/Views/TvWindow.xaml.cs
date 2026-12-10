@@ -26,6 +26,8 @@ namespace GameModeHub.Views
         public TvWindow()
         {
             InitializeComponent();
+            TxtTvNome.Text = AppInfo.Nome;   // 3.4.28: "GameModeOn Lite" na Lite
+            Title = AppInfo.Nome + " · Modo TV";
             TxtDicaControle.Text = GameModeHub.Services.AtalhosControle.Rotular("Direcionais: mover   ·   {A}: escolher   ·   {B}: fechar   ·   {LB}+{RB}+▲/▼: volume   ·   {LB}+{RB}+▶: trocar áudio");
 
             var c = ConfigService.Atual;

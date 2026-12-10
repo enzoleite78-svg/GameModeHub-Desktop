@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: App.xaml.cs
 //  INICIO DO APP: instancia unica (mutex; GMH_INSTANCIA_TESTE cria 2a copia de teste), argumentos de linha de comando (--minimizado, --modo <id>, --aplicar-atualizacao, --reaberto),
 //  inicia servidor do celular (ControlServer), Beacon, controle (GamepadService), atalhos globais, bandeja (icone ao lado do relogio) e verificacao automatica de atualizacao. Sair() encerra tudo.
@@ -45,7 +45,7 @@ namespace GameModeHub
             if (e.Args.Contains("--aplicar-atualizacao"))
             {
                 var erro = UpdateService.AplicarTroca(e.Args);
-                if (erro != null) MessageBox.Show("A atualização não foi concluída: " + erro + "\n\nO GameModeHub antigo foi mantido. Baixe a versão nova pela página de releases.", "GameModeHub", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (erro != null) MessageBox.Show("A atualização não foi concluída: " + erro + "\n\nO " + AppInfo.Nome + " antigo foi mantido. Baixe a versão nova pela página de releases.", "" + AppInfo.Nome + "", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Shutdown();
                 return;
             }
@@ -201,7 +201,7 @@ namespace GameModeHub
         public static void FecharJogoTravado()
         {
             var n = ProcessService.FecharJanelaAtiva();
-            ToastWindow.Mostrar(n != null ? "Fechado: " + n : "Nada para fechar", n != null ? "O mouse foi destravado." : "A janela em foco é do sistema ou do próprio GameModeHub.", n != null ? "🛑" : "ℹ");
+            ToastWindow.Mostrar(n != null ? "Fechado: " + n : "Nada para fechar", n != null ? "O mouse foi destravado." : "A janela em foco é do sistema ou do próprio " + AppInfo.Nome + ".", n != null ? "🛑" : "ℹ");
         }
 
         // ================= JANELAS =================
@@ -231,7 +231,7 @@ namespace GameModeHub
                 _bandeja = new TaskbarIcon
                 {
                     Icon = new Icon(info.Stream),
-                    ToolTipText = "GameModeHub",
+                    ToolTipText = "" + AppInfo.Nome + "",
                     ContextMenu = new ContextMenu()
                 };
                 _bandeja.TrayMouseDoubleClick += (s, a) => MostrarPrincipal();
@@ -249,7 +249,7 @@ namespace GameModeHub
             menu.Items.Clear();
             var perfil = ConfigService.Perfil;
             var ativo = perfil.Modos.FirstOrDefault(m => m.Id == ModeService.ModoAtivoId);
-            _bandeja.ToolTipText = "GameModeHub · " + (ativo != null ? "Modo: " + ativo.Nome : "Desktop normal");
+            _bandeja.ToolTipText = "" + AppInfo.Nome + " · " + (ativo != null ? "Modo: " + ativo.Nome : "Desktop normal");
 
             menu.Items.Add(new MenuItem { Header = ativo != null ? "● " + ativo.Nome : "Desktop normal", IsEnabled = false });
             menu.Items.Add(new Separator());
@@ -288,7 +288,7 @@ namespace GameModeHub
             Item("📺   Modo TV (tela cheia)", AbrirTv);
             Item("💡   Acender todas as telas", () => Task.Run(() => { var r = DisplayService.AcenderTodas(); ToastWindow.Mostrar(r.ok ? "Todas as telas acesas" : "Não consegui", r.msg, r.ok ? "💡" : "⚠"); }));
             menu.Items.Add(new Separator());
-            Item("Abrir GameModeHub", MostrarPrincipal);
+            Item("Abrir " + AppInfo.Nome + "", MostrarPrincipal);
             Item("Sair", Sair);
         }
 

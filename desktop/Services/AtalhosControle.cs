@@ -1,4 +1,4 @@
-﻿// ======================================================================================================
+// ======================================================================================================
 //  ARQUIVO: Services/AtalhosControle.cs
 //  Atalhos do controle: catalogo de acoes (abrir modo, tecla, programa, Modo TV, mouse...), atalhos de fabrica (DeFabrica), execucao, e nomes/cores dos botoes conforme o estilo (xbox/playstation/nintendo: Rotular troca tokens {A}{B}{X}{Y}{LB}...).
 //  GamepadService casa a mascara EXATA de botoes e chama aqui. Texto novo que cite botoes deve passar por Rotular.
@@ -41,7 +41,7 @@ namespace GameModeHub.Services
             new("midia.proxima", "Música: próxima"),
             new("midia.anterior", "Música: anterior"),
             new("tv", "Abrir o Modo TV"),
-            new("app.abrir", "Abrir o GameModeHub"),
+            new("app.abrir", "Abrir o " + AppInfo.Nome + ""),
             new("alttab", "Trocar de janela (Alt+Tab)"),
             new("desktop", "Mostrar a área de trabalho (Win+D)"),
             new("tecla", "Apertar uma tecla ou combinação do teclado", ParametroAtalho.Tecla),
