@@ -13,9 +13,10 @@ Vá em **[Releases](../../releases/latest)** e baixe:
 | Arquivo | O que é |
 |---|---|
 | `GameModeHub-Setup.exe` | **Instalador** da edição Padrão (recomendado): instala só para o seu usuário, cria atalho no Menu Iniciar e permite atualizar pelo próprio app |
-| `GameModeHub-Lite-Setup.exe` | **Instalador** da edição Lite |
+| `GameModeOn-Setup.exe` | **Instalador** do **GameModeOn** |
 | `GameModeHub.exe` | Edição **Padrão** portátil (tudo: addons, loja de temas, HDR por jogo, EmuSync, limpeza) |
-| `GameModeHub-Lite.exe` | **GameModeOn** (a edição Lite), portátil e bem pequena (~1,4 MB): só o de videogame (modos, programas, celular, controle e atalhos, HDR nos jogos), sem nuvem nem addons. **Precisa do [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)** |
+| `GameModeOn.exe` | **GameModeOn** portátil, bem pequeno (~1,4 MB): só o de videogame (modos, programas, celular, controle e atalhos, HDR nos jogos), sem nuvem nem addons. **Precisa do [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)** |
+| `GameModeHub-Lite.exe`, `GameModeHub-Lite-Setup.exe` | Os mesmos arquivos do GameModeOn com o nome antigo (para as versões já instaladas acharem a atualização) |
 | `GameModeHub.apk` | App do **celular** (Android) |
 | `SHA256SUMS.txt` | Códigos para conferir se o arquivo baixado está íntegro |
 
