@@ -1,0 +1,277 @@
+{
+  "formato": 1,
+  "versao": 1,
+  "sobre": "Lista de emuladores da aba Emuladores do GameModeHub. Cada emulador tem 'bases' (onde o emulador guarda os dados dele) e 'itens' (subpastas de save dentro da base). Tokens: %APPDATA%, %LOCALAPPDATA%, %USERPROFILE%, %DOCUMENTOS%, %PROGRAMFILES%, %PROGRAMFILES86%, %STEAM% (cada biblioteca steamapps\\common). Um segmento '*' vale qualquer pasta. 'parecido' e uma expressao regular (minusculas, barras '/') para achar o mesmo jogo ja cadastrado nos outros aparelhos do EmuSync.",
+  "emuladores": [
+    {
+      "id": "retroarch", "nome": "RetroArch", "console": "Vários consoles (núcleos)", "icone": "🕹",
+      "site": "https://www.retroarch.com",
+      "config": "retroarch.cfg",
+      "bases": ["%APPDATA%\\RetroArch", "%STEAM%\\RetroArch", "C:\\RetroArch-Win64", "C:\\RetroArch", "%USERPROFILE%\\RetroArch-Win64"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["saves"], "chaveConfig": "savefile_directory", "parecido": "retroarch[^/]*/saves$" },
+        { "id": "states", "nome": "Save states", "sub": ["states"], "chaveConfig": "savestate_directory", "parecido": "retroarch[^/]*/states$" }
+      ],
+      "tutorial": [
+        "Abra o RetroArch e vá em Configurações > Diretório.",
+        "Veja as linhas \"Arquivos de jogo salvo\" (saves) e \"Estados de jogo salvo\" (save states). Se estiver \"Padrão\", a pasta é \"saves\" e \"states\" dentro da pasta do RetroArch.",
+        "Na Steam: clique com o botão direito no RetroArch > Gerenciar > Ver arquivos locais.",
+        "Dica: se \"Organizar saves por núcleo\" estiver ligado, cada núcleo tem uma subpasta. Isso não atrapalha: ligue a pasta \"saves\" inteira."
+      ]
+    },
+    {
+      "id": "dolphin", "nome": "Dolphin", "console": "GameCube e Wii", "icone": "🐬",
+      "site": "https://dolphin-emu.org",
+      "bases": ["%APPDATA%\\Dolphin Emulator", "%DOCUMENTOS%\\Dolphin Emulator"],
+      "itens": [
+        { "id": "gc", "nome": "Memory cards do GameCube", "sub": ["GC", "User\\GC"], "parecido": "dolphin[^/]*/(user/)?gc$" },
+        { "id": "wii", "nome": "Saves do Wii", "sub": ["Wii\\title\\00010000", "User\\Wii\\title\\00010000"], "parecido": "wii/title(/00010000)?$" },
+        { "id": "states", "nome": "Save states", "sub": ["StateSaves", "User\\StateSaves"], "parecido": "dolphin[^/]*/(user/)?statesaves$" }
+      ],
+      "tutorial": [
+        "Abra o Dolphin e vá em Arquivo > Abrir pasta do usuário.",
+        "Os memory cards do GameCube ficam na pasta \"GC\".",
+        "Os saves do Wii ficam em \"Wii\\title\\00010000\".",
+        "Se o Dolphin for portátil (tem o arquivo portable.txt), a pasta do usuário é \"User\", ao lado do Dolphin.exe."
+      ]
+    },
+    {
+      "id": "pcsx2", "nome": "PCSX2", "console": "PlayStation 2", "icone": "🎮",
+      "site": "https://pcsx2.net",
+      "bases": ["%DOCUMENTOS%\\PCSX2"],
+      "itens": [
+        { "id": "memcards", "nome": "Memory cards", "sub": ["memcards"], "parecido": "pcsx2/memcards$" },
+        { "id": "states", "nome": "Save states", "sub": ["sstates"], "parecido": "pcsx2/sstates$" }
+      ],
+      "tutorial": [
+        "Abra o PCSX2 e vá em Configurações > Memory Cards.",
+        "No alto da tela aparece a pasta dos memory cards. O padrão é Documentos\\PCSX2\\memcards.",
+        "Se o PCSX2 for portátil (tem o arquivo portable.ini), a pasta \"memcards\" fica ao lado do pcsx2-qt.exe.",
+        "Atenção: um memory card novo, nunca usado, fica \"em branco\". Não ligue um cartão em branco por cima de um save bom da nuvem."
+      ]
+    },
+    {
+      "id": "duckstation", "nome": "DuckStation", "console": "PlayStation 1", "icone": "🦆",
+      "site": "https://www.duckstation.org",
+      "bases": ["%DOCUMENTOS%\\DuckStation", "%LOCALAPPDATA%\\DuckStation"],
+      "itens": [
+        { "id": "memcards", "nome": "Memory cards", "sub": ["memcards"], "parecido": "duckstation/memcards$" },
+        { "id": "states", "nome": "Save states", "sub": ["savestates"], "parecido": "duckstation/savestates$" }
+      ],
+      "tutorial": [
+        "Abra o DuckStation e vá em Configurações > Memory Cards.",
+        "A pasta aparece em \"Diretório de memory cards\".",
+        "Se o DuckStation for portátil (tem o arquivo portable.txt), a pasta \"memcards\" fica ao lado do .exe."
+      ]
+    },
+    {
+      "id": "ppsspp", "nome": "PPSSPP", "console": "PSP", "icone": "🎮",
+      "site": "https://www.ppsspp.org",
+      "bases": ["%DOCUMENTOS%\\PPSSPP"],
+      "itens": [
+        { "id": "savedata", "nome": "Saves", "sub": ["PSP\\SAVEDATA", "memstick\\PSP\\SAVEDATA"], "parecido": "psp/savedata$" },
+        { "id": "states", "nome": "Save states", "sub": ["PSP\\PPSSPP_STATE", "memstick\\PSP\\PPSSPP_STATE"], "parecido": "psp/ppsspp_state$" }
+      ],
+      "tutorial": [
+        "Abra o PPSSPP e vá em Configurações > Sistema.",
+        "Procure \"Pasta do memory stick\" (ou \"Memory Stick folder\").",
+        "Os saves ficam dentro dela, em PSP\\SAVEDATA. Os save states, em PSP\\PPSSPP_STATE.",
+        "Na versão portátil, a pasta é \"memstick\", ao lado do PPSSPPWindows64.exe."
+      ]
+    },
+    {
+      "id": "azahar", "nome": "Azahar / Lime3DS / Citra", "console": "Nintendo 3DS", "icone": "🎮",
+      "site": "https://azahar-emu.org",
+      "bases": ["%APPDATA%\\Azahar", "%APPDATA%\\Lime3DS", "%APPDATA%\\Citra"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["sdmc\\Nintendo 3DS\\*\\*\\title\\00040000", "user\\sdmc\\Nintendo 3DS\\*\\*\\title\\00040000"], "parecido": "nintendo 3ds/[0-9a-f]+/[0-9a-f]+/title/00040000$" }
+      ],
+      "tutorial": [
+        "Abra o emulador e vá em Arquivo > Abrir pasta do usuário (\"Open Citra/Azahar Folder\").",
+        "Entre em sdmc\\Nintendo 3DS, depois nas duas pastas com nome de zeros, e então em title\\00040000.",
+        "Cada jogo tem uma pasta com o código dele. Ligue a pasta 00040000 inteira.",
+        "Dica: a tela \"Saves do 3DS\" do GameModeHub leva saves do seu 3DS de verdade para este mesmo emulador."
+      ]
+    },
+    {
+      "id": "melonds", "nome": "melonDS", "console": "Nintendo DS", "icone": "🎮",
+      "site": "https://melonds.kuribo64.net",
+      "bases": [],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": [], "parecido": "melonds" }
+      ],
+      "tutorial": [
+        "O melonDS grava o save (.sav) ao lado do arquivo do jogo, por padrão.",
+        "Para separar: vá em Config > Path settings e escolha uma pasta em \"Save files path\".",
+        "Depois clique em \"Escolher a pasta do save\" aqui e aponte para essa pasta."
+      ]
+    },
+    {
+      "id": "cemu", "nome": "Cemu", "console": "Wii U", "icone": "🎮",
+      "site": "https://cemu.info",
+      "bases": ["%APPDATA%\\Cemu"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["mlc01\\usr\\save\\00050000"], "parecido": "mlc01/usr/save/00050000$" }
+      ],
+      "tutorial": [
+        "Abra o Cemu e vá em Arquivo > Abrir pasta MLC.",
+        "Os saves ficam em usr\\save\\00050000.",
+        "Se o Cemu for portátil (tem a pasta \"portable\"), a pasta MLC fica dentro dela."
+      ]
+    },
+    {
+      "id": "rpcs3", "nome": "RPCS3", "console": "PlayStation 3", "icone": "🎮",
+      "site": "https://rpcs3.net",
+      "bases": ["C:\\RPCS3", "%USERPROFILE%\\RPCS3"],
+      "itens": [
+        { "id": "savedata", "nome": "Saves", "sub": ["dev_hdd0\\home\\00000001\\savedata"], "parecido": "dev_hdd0/home/00000001/savedata$" }
+      ],
+      "tutorial": [
+        "O RPCS3 guarda tudo ao lado do rpcs3.exe.",
+        "Os saves ficam em dev_hdd0\\home\\00000001\\savedata.",
+        "Clique em \"Escolher a pasta do emulador\" e aponte para a pasta onde está o rpcs3.exe."
+      ]
+    },
+    {
+      "id": "ryujinx", "nome": "Ryujinx", "console": "Nintendo Switch", "icone": "🎮",
+      "site": "https://ryujinx.app",
+      "bases": ["%APPDATA%\\Ryujinx"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["bis\\user\\save", "portable\\bis\\user\\save"], "parecido": "ryujinx/(portable/)?bis/user/save$" }
+      ],
+      "tutorial": [
+        "Abra o Ryujinx e vá em Arquivo > Abrir pasta do Ryujinx.",
+        "Os saves ficam em bis\\user\\save.",
+        "Na versão portátil, a pasta é \"portable\", ao lado do Ryujinx.exe."
+      ]
+    },
+    {
+      "id": "eden", "nome": "Eden / Citron", "console": "Nintendo Switch", "icone": "🎮",
+      "site": "",
+      "bases": ["%APPDATA%\\eden", "%APPDATA%\\citron"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["nand\\user\\save"], "parecido": "(eden|citron)/nand/user/save$" }
+      ],
+      "tutorial": [
+        "Abra o emulador e vá em Arquivo > Abrir pasta do usuário.",
+        "Os saves ficam em nand\\user\\save.",
+        "Na versão portátil, a pasta do usuário é \"user\", ao lado do .exe."
+      ]
+    },
+    {
+      "id": "vita3k", "nome": "Vita3K", "console": "PlayStation Vita", "icone": "🎮",
+      "site": "https://vita3k.org",
+      "bases": ["%APPDATA%\\Vita3K\\Vita3K"],
+      "itens": [
+        { "id": "savedata", "nome": "Saves", "sub": ["ux0\\user\\00\\savedata"], "parecido": "ux0/user/00/savedata$" }
+      ],
+      "tutorial": [
+        "Abra o Vita3K e vá em Configurações > Emulador.",
+        "Veja a \"Pasta do emulador\" (onde fica a pasta ux0).",
+        "Os saves ficam em ux0\\user\\00\\savedata."
+      ]
+    },
+    {
+      "id": "xenia", "nome": "Xenia", "console": "Xbox 360", "icone": "🎮",
+      "site": "https://xenia.jp",
+      "bases": ["%DOCUMENTOS%\\Xenia"],
+      "itens": [
+        { "id": "content", "nome": "Saves e conteúdo", "sub": ["content"], "parecido": "xenia[^/]*/content$" }
+      ],
+      "tutorial": [
+        "O Xenia guarda os saves na pasta \"content\".",
+        "Instalado: fica em Documentos\\Xenia\\content.",
+        "Portátil (tem o arquivo portable.txt): a pasta \"content\" fica ao lado do xenia.exe."
+      ]
+    },
+    {
+      "id": "shadps4", "nome": "shadPS4", "console": "PlayStation 4", "icone": "🎮",
+      "site": "https://shadps4.net",
+      "bases": ["%APPDATA%\\shadPS4"],
+      "itens": [
+        { "id": "savedata", "nome": "Saves", "sub": ["savedata", "user\\savedata"], "parecido": "shadps4/(user/)?savedata$" }
+      ],
+      "tutorial": [
+        "O shadPS4 guarda os saves na pasta \"savedata\" da pasta de usuário dele.",
+        "Versão portátil: a pasta \"user\" fica ao lado do shadPS4.exe.",
+        "Se não achar, procure uma pasta \"savedata\" perto do emulador e aponte para ela."
+      ]
+    },
+    {
+      "id": "mesen", "nome": "Mesen", "console": "NES, SNES, Game Boy, PC Engine", "icone": "🎮",
+      "site": "https://www.mesen.ca",
+      "bases": ["%DOCUMENTOS%\\Mesen2"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["Saves"], "parecido": "mesen2?/saves$" },
+        { "id": "states", "nome": "Save states", "sub": ["SaveStates"], "parecido": "mesen2?/savestates$" }
+      ],
+      "tutorial": [
+        "Abra o Mesen e vá em Ferramentas/Opções > Preferências > Pastas.",
+        "Lá aparecem as pastas de saves e de save states.",
+        "Na versão portátil, elas ficam ao lado do Mesen.exe."
+      ]
+    },
+    {
+      "id": "project64", "nome": "Project64", "console": "Nintendo 64", "icone": "🎮",
+      "site": "https://www.pj64-emu.com",
+      "bases": ["%PROGRAMFILES86%\\Project64 3.0", "%PROGRAMFILES%\\Project64 3.0"],
+      "itens": [
+        { "id": "save", "nome": "Saves", "sub": ["Save"], "parecido": "project64[^/]*/save$" }
+      ],
+      "tutorial": [
+        "Abra o Project64 e vá em Opções > Configurações > Diretórios.",
+        "Veja a pasta em \"Saves\". O padrão é a pasta \"Save\", ao lado do Project64.exe."
+      ]
+    },
+    {
+      "id": "snes9x", "nome": "Snes9x", "console": "Super Nintendo", "icone": "🎮",
+      "site": "https://www.snes9x.com",
+      "bases": [],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["Saves"], "parecido": "snes9x[^/]*/saves$" }
+      ],
+      "tutorial": [
+        "O Snes9x guarda os saves na pasta \"Saves\", ao lado do snes9x-x64.exe.",
+        "Clique em \"Escolher a pasta do emulador\" e aponte para a pasta do snes9x-x64.exe."
+      ]
+    },
+    {
+      "id": "desmume", "nome": "DeSmuME", "console": "Nintendo DS", "icone": "🎮",
+      "site": "https://desmume.org",
+      "bases": [],
+      "itens": [
+        { "id": "battery", "nome": "Saves", "sub": ["Battery"], "parecido": "desmume[^/]*/battery$" }
+      ],
+      "tutorial": [
+        "O DeSmuME guarda os saves na pasta \"Battery\", ao lado do .exe.",
+        "Para conferir: Config > Path Settings > \"Battery Saves\".",
+        "Clique em \"Escolher a pasta do emulador\" e aponte para a pasta do DeSmuME."
+      ]
+    },
+    {
+      "id": "mgba", "nome": "mGBA", "console": "Game Boy / GBA", "icone": "🎮",
+      "site": "https://mgba.io",
+      "bases": [],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": [], "parecido": "mgba" }
+      ],
+      "tutorial": [
+        "O mGBA grava o save (.sav) ao lado do arquivo do jogo, por padrão.",
+        "Para separar: Ferramentas > Configurações > Caminhos > \"Save games\" e escolha uma pasta.",
+        "Depois clique em \"Escolher a pasta do save\" aqui e aponte para essa pasta."
+      ]
+    },
+    {
+      "id": "scummvm", "nome": "ScummVM", "console": "Jogos de aventura clássicos", "icone": "🎮",
+      "site": "https://www.scummvm.org",
+      "bases": ["%APPDATA%\\ScummVM"],
+      "itens": [
+        { "id": "saves", "nome": "Saves", "sub": ["Saved games"], "parecido": "scummvm/saved games$" }
+      ],
+      "tutorial": [
+        "Abra o ScummVM e vá em Opções > Caminhos.",
+        "A pasta aparece em \"Pasta de salvamento\". O padrão é %APPDATA%\\ScummVM\\Saved games."
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ namespace GameModeHub
     {
         private void PrepararLite()
         {
-            foreach (var el in new UIElement[] { NavHdr, NavSaude, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
+            foreach (var el in new UIElement[] { NavHdr, NavSaude, NavEmuladores,NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
                 el.Visibility = Visibility.Collapsed;
             // o rótulo "COR" do editor de modo some junto com as bolinhas
             if (PainelCores.Parent is Panel editor)

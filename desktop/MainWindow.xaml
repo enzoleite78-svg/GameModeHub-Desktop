@@ -58,6 +58,8 @@
                                  ToolTip="Leva os backups do Checkpoint do Nintendo 3DS para o emulador do PC e de volta"/>
                     <RadioButton x:Name="NavSaude" Style="{StaticResource NavItem}" GroupName="nav" Tag="saude" Content="🚦   Saúde dos saves" Checked="Nav_Checked"
                                  ToolTip="Mostra quais saves do EmuSync estão com problema"/>
+                    <RadioButton x:Name="NavEmuladores" Style="{StaticResource NavItem}" GroupName="nav" Tag="emuladores" Content="🕹   Emuladores" Checked="Nav_Checked"
+                                 ToolTip="Acha as pastas de save dos emuladores e liga cada uma ao EmuSync"/>
                     <RadioButton x:Name="NavAparencia" Style="{StaticResource NavItem}" GroupName="nav" Tag="aparencia" Content="🎨   Aparência" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavGeral" Style="{StaticResource NavItem}" GroupName="nav" Tag="geral" Content="⚙   Geral" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavAddons" Style="{StaticResource NavItem}" GroupName="nav" Tag="addons" Content="🛒   Addons" Checked="Nav_Checked"
@@ -384,6 +386,15 @@
                     <TextBlock Text="Saúde dos saves" Style="{StaticResource Titulo}"/>
                     <TextBlock Text="Veja quais jogos do EmuSync estão em dia e quais têm pasta sumida, vazia ou em branco neste PC." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     <ContentControl x:Name="ConteudoSaude" Focusable="False"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===== EMULADORES (3.4.26: Views/EmuladoresView.cs) ===== -->
+            <ScrollViewer x:Name="PgEmuladores" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
+                <StackPanel MaxWidth="780" HorizontalAlignment="Left">
+                    <TextBlock Text="Emuladores" Style="{StaticResource Titulo}"/>
+                    <TextBlock Text="Ache as pastas de save dos seus emuladores e ligue cada uma ao EmuSync, para o save ir junto para os seus outros aparelhos." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    <ContentControl x:Name="ConteudoEmuladores" Focusable="False"/>
                 </StackPanel>
             </ScrollViewer>
 

@@ -51,6 +51,7 @@ Views/                   telas e janelas montadas em código ou XAML
 | `UpdateService` | botão Atualizar: consulta a release, baixa, confere SHA-256, troca o `.exe` |
 | `Saves3dsService` | ponte de saves do **3DS** (ver seção 5) |
 | `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
+| `EmuladoresService` | aba "Emuladores": acha as pastas de save (lista em `Recursos/emuladores.json` + `emuladores-extra.json` do usuário) e liga cada uma ao **EmuSync** pela API local (`POST /Game` cria; `PUT /Game/{id}` junta, sempre lendo o jogo inteiro antes) |
 | `TimerService`, `IconeService` | temporizador de energia; ícone do atalho "Voltar ao Modo Jogo" |
 
 ### Como acrescentar…
@@ -63,7 +64,8 @@ Views/                   telas e janelas montadas em código ou XAML
 
 ## 3. Dados do usuário
 `%APPDATA%\GameModeHub` (ou a pasta `data` ao lado do `.exe` = modo portátil): `config.json`, `layouts.json`, `gamemodehub.log`,
-`addons\`, `temas\`, `web\` (dados dos addons), `componentes\` (EmuSync), `saves-3ds\` (backups e nomes), `wallpaper\`.
+`addons\`, `temas\`, `web\` (dados dos addons), `componentes\` (EmuSync), `saves-3ds\` (backups e nomes), `wallpaper\`,
+`backups-emuladores\` (cópias feitas antes de ligar uma pasta), `emuladores-extra.json` e `emuladores-pastas.json` (aba Emuladores).
 
 ## 4. Addons e temas (loja)
 * **Addon** = `.gmhaddon` (zip) com `manifest.json` (declarativo: páginas, botões, links, temas; sem código do PC). Formato completo e

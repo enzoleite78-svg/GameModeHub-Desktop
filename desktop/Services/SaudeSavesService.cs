@@ -110,7 +110,8 @@ namespace GameModeHub.Services
             return (n, n >= MaximoDeArquivos);
         }
 
-        private static bool EmBranco(string arquivo)
+        /// <summary>Também usado pela aba Emuladores (EmuladoresService) antes de ligar uma pasta.</summary>
+        internal static bool EmBranco(string arquivo)
         {
             // arquivo "só na nuvem" do OneDrive: abrir faria baixar; conta como tendo conteúdo
             const FileAttributes SoNaNuvem = FileAttributes.Offline | (FileAttributes)0x400000;

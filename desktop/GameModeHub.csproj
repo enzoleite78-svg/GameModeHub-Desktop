@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -11,14 +11,14 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeHub</RootNamespace>
     <AssemblyName>GameModeHub</AssemblyName>
-    <Version>3.4.25</Version>
+    <Version>3.4.26</Version>
     <Product>GameModeHub</Product>
-    <Description>GameModeHub Remaster — modos de jogo para PC + controle pelo celular</Description>
+    <Description>GameModeHub Remaster â€” modos de jogo para PC + controle pelo celular</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <!-- CORREÇÃO 4.1: InvariantGlobalization=true quebra o WPF ("Cannot find non-neutral culture related to 'en-us'") -->
+    <!-- CORREÃ‡ÃƒO 4.1: InvariantGlobalization=true quebra o WPF ("Cannot find non-neutral culture related to 'en-us'") -->
     <InvariantGlobalization>false</InvariantGlobalization>
     <TieredPGO>true</TieredPGO>
     <TieredCompilation>true</TieredCompilation>
@@ -26,7 +26,7 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
-  <!-- Publicação portátil: um único .exe, sem precisar instalar .NET no outro PC -->
+  <!-- PublicaÃ§Ã£o portÃ¡til: um Ãºnico .exe, sem precisar instalar .NET no outro PC -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -50,11 +50,11 @@
 
   <ItemGroup>
     <Resource Include="icone.ico" />
-    <!-- 3.4.15: os addons oficiais NÃO vêm mais dentro do .exe: ficam no GitHub (repo GameModeHub-Addons), assinados -->
+    <!-- 3.4.15: os addons oficiais NÃƒO vÃªm mais dentro do .exe: ficam no GitHub (repo GameModeHub-Addons), assinados -->
   </ItemGroup>
 
-  <!-- Edição Lite (dotnet publish -p:Lite=true). 3.4.16: bem menor — usa o .NET 10 Desktop instalado no PC
-       e não compila addons, loja de temas, telas extras nem o WebView2. Fica no fim para valer sobre o Release. -->
+  <!-- EdiÃ§Ã£o Lite (dotnet publish -p:Lite=true). 3.4.16: bem menor â€” usa o .NET 10 Desktop instalado no PC
+       e nÃ£o compila addons, loja de temas, telas extras nem o WebView2. Fica no fim para valer sobre o Release. -->
   <PropertyGroup Condition="'$(Lite)' == 'true'">
     <DefineConstants>$(DefineConstants);LITE</DefineConstants>
     <AssemblyName>GameModeHub-Lite</AssemblyName>
@@ -62,17 +62,19 @@
     <SelfContained>false</SelfContained>
     <PublishReadyToRun>false</PublishReadyToRun>
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
-    <!-- sem a biblioteca do Windows SDK (uns 24 MB): a Lite não mostra o nome/capa da música no celular -->
+    <!-- sem a biblioteca do Windows SDK (uns 24 MB): a Lite nÃ£o mostra o nome/capa da mÃºsica no celular -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup Condition="'$(Lite)' == 'true'">
     <Compile Remove="Services\MediaService.cs;Services\AddonService.cs;Services\ComponenteService.cs;Services\LimpezaService.cs;Services\TemaPacoteService.cs;Core\ChaveOficial.cs;MainWindow.Addons.cs" />
-    <Compile Remove="Views\AddonPageView.cs;Views\AjustarVidroWindow.cs;Views\CobrinhaWindow.cs;Views\ComponentePageView.cs;Views\CriarTemaWindow.cs;Views\HdrJogosView.cs;Views\LimpezaPainel.cs;Views\SaudeSavesView.cs;Services\SaudeSavesService.cs;Views\TemasPainel.cs" />
+    <Compile Remove="Views\AddonPageView.cs;Views\AjustarVidroWindow.cs;Views\CobrinhaWindow.cs;Views\ComponentePageView.cs;Views\CriarTemaWindow.cs;Views\HdrJogosView.cs;Views\LimpezaPainel.cs;Views\SaudeSavesView.cs;Services\SaudeSavesService.cs;Views\EmuladoresView.cs;Services\EmuladoresService.cs;Views\TemasPainel.cs" />
     <PackageReference Remove="Microsoft.Web.WebView2" />
   </ItemGroup>
   <ItemGroup Condition="'$(Lite)' != 'true'">
+    <!-- 3.4.26: lista de emuladores da aba Emuladores (Services/EmuladoresService.cs) -->
+    <EmbeddedResource Include="Recursos\emuladores.json" LogicalName="emuladores.json" />
     <Compile Remove="MainWindow.Lite.cs;Services\MediaService.Lite.cs" />
   </ItemGroup>
 
