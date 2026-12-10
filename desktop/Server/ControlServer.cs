@@ -111,6 +111,7 @@ namespace GameModeHub.Server
             public string Metodo, Caminho; public Dictionary<string, string> Query = new(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, string> Headers = new(StringComparer.OrdinalIgnoreCase); public string Corpo = "";
             public string ArquivoTemp;   // /arquivo: corpo gravado direto em disco
+            public bool Dav;             // 3.4.30: pedido do RetroArch (/retroarch/...), o corpo é lido por Server/RetroArchDav.cs
         }
 
         /// <summary>Resposta: corpo string = JSON; byte[] = imagem JPEG.</summary>
@@ -138,6 +139,15 @@ namespace GameModeHub.Server
                     {
                         var req = await LerRequisicao(ns, buf, pend, ct);
                         if (req == null) break;
+
+#if !LITE
+                        // ---- 3.4.30: saves do RetroArch (WebDAV em /retroarch/) ----
+                        if (req.Dav)
+                        {
+                            if (!await RetroArchDav.Atender(ns, req.Metodo, req.Caminho, req.Headers, pend, buf, remoto, ct)) return;
+                            continue;
+                        }
+#endif
 
                         // ---- WebSocket ----
                         if (req.Caminho.TrimEnd('/').Equals("/ws", StringComparison.OrdinalIgnoreCase) &&
@@ -201,6 +211,9 @@ namespace GameModeHub.Server
             {
                 int d = linhas[i].IndexOf(':'); if (d > 0) r.Headers[linhas[i].Substring(0, d).Trim()] = linhas[i].Substring(d + 1).Trim();
             }
+#if !LITE
+            if (RetroArchDav.Pega(r.Caminho)) { r.Dav = true; return r; }   // 3.4.30: o corpo fica para o RetroArchDav
+#endif
             if (r.Headers.TryGetValue("Content-Length", out var cl) && long.TryParse(cl, out long len) && len > 0)
             {
                 // NOVO 4.2: arquivo enviado pelo celular vai direto para o disco (até 300 MB), e só depois do token conferido

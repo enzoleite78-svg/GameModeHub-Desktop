@@ -43,7 +43,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - **Celular**: controle remoto completo pela rede local, com pareamento por QR code.
 - **Addons** (Padrão): loja de addons e de temas, EmuSync (sincronização de saves) e Limpeza (BleachBit) dentro do app. Os addons **não vêm no programa**: são baixados do GitHub e conferidos por hash e **assinatura digital** do criador.
 - **Temas**: Escuro, OLED, Azul, Claro e pacotes de vidro transparente.
-- **Sincronizar na nuvem** (Padrão): uma tela só, com abas, para os saves: a lista de jogos do EmuSync no visual do app (estado de cada jogo, sincronizar agora, automático), Emuladores, Saúde dos saves e Saves do 3DS.
+- **Sincronizar na nuvem** (Padrão): uma tela só, com abas, para os saves: a lista de jogos do EmuSync no visual do app (estado de cada jogo, sincronizar agora, automático), Emuladores, Saúde dos saves, Saves do 3DS e **RetroArch** (o RetroArch do Switch desbloqueado, do Steam Deck ou de outro PC guarda os saves no seu PC pela rede de casa, com a Sincronização na nuvem que já vem nele).
 - **Emuladores** (Padrão): acha as pastas de save de uns 20 emuladores (RetroArch, Dolphin, PCSX2, PPSSPP, Azahar, Cemu, RPCS3, Ryujinx…), com tutorial para cada um, e liga cada pasta ao EmuSync com um clique (confere o conteúdo e faz cópia de segurança antes). Dá para acrescentar outros emuladores num arquivo de texto, sem programar.
 - **Saves do Nintendo 3DS** (experimental): o programa `3ds/` leva os backups do Checkpoint para o PC (Azahar/Lime3DS/Citra) e traz de volta pela rede local.
 

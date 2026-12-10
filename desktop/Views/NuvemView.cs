@@ -1,8 +1,8 @@
-// ======================================================================================================
+﻿// ======================================================================================================
 //  ARQUIVO: Views/NuvemView.cs
 //  Tela "Sincronizar na nuvem" da lateral (3.4.27): junta num lugar so tudo o que e de saves:
 //    Jogos (NuvemJogosView, lista nativa do EmuSync) · Emuladores (EmuladoresView) · Saude (SaudeSavesView) ·
-//    Saves do 3DS (Saves3dsView) · EmuSync (a pagina original do addon, para login na nuvem e opcoes avancadas).
+//    RetroArch (RetroArchView, 3.4.30) · Saves do 3DS (Saves3dsView) · EmuSync (a pagina original do addon, para login na nuvem e opcoes avancadas).
 //  Montada em codigo, dentro de PgNuvem (MainWindow.xaml). IrPara("nuvem:<aba>") abre direto numa aba. So na edicao Padrao.
 // ======================================================================================================
 using System;
@@ -28,6 +28,7 @@ namespace GameModeHub.Views
             ("jogos", "☁  Jogos", "Os jogos que o EmuSync sincroniza: estado, sincronizar agora e automático"),
             ("emuladores", "🕹  Emuladores", "Acha as pastas de save dos emuladores deste PC e liga ao EmuSync"),
             ("saude", "🚦  Saúde", "Quais saves estão com pasta sumida, vazia ou em branco"),
+            ("retroarch", "👾  RetroArch", "Saves do RetroArch do Switch (e do Deck ou de outro PC) guardados neste PC pela rede de casa"),
             ("saves3ds", "🎮  Saves do 3DS", "Leva os backups do Checkpoint do 3DS para o emulador do PC e de volta"),
             ("emusync", "🔄  EmuSync", "A tela original do EmuSync: conta da nuvem e opções avançadas"),
         };
@@ -63,7 +64,7 @@ namespace GameModeHub.Views
         /// <summary>Chamado toda vez que a tela é aberta: atualiza a aba que está aberta.</summary>
         public void Atualizar() => Mostrar(_aba);
 
-        /// <summary>Abre uma aba pelo nome (jogos, emuladores, saude, saves3ds, emusync).</summary>
+        /// <summary>Abre uma aba pelo nome (jogos, emuladores, saude, retroarch, saves3ds, emusync).</summary>
         public void Abrir(string aba)
         {
             if (!_abas.ContainsKey(aba)) aba = "jogos";
@@ -92,6 +93,7 @@ namespace GameModeHub.Views
                     "emuladores" => new EmuladoresView(_dono, _irPara),
                     "saude" => new SaudeSavesView(_irPara),
                     "saves3ds" => new Saves3dsView(_dono, _irPara),
+                    "retroarch" => new RetroArchView(_dono, _irPara),
                     _ => new NuvemJogosView(_dono, _irPara),
                 };
                 var pilha = new StackPanel { MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
@@ -106,6 +108,7 @@ namespace GameModeHub.Views
                 case EmuladoresView e: e.Atualizar(); break;
                 case SaudeSavesView s: s.Atualizar(); break;
                 case Saves3dsView t: t.Atualizar(); break;
+                case RetroArchView r: r.Atualizar(); break;
             }
         }
 

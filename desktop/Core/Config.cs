@@ -49,6 +49,12 @@ namespace GameModeHub.Core
         public string Saves3dsPasta { get; set; } = "";
         /// <summary>3.4.27: "MEUS ADDONS" recolhido na lateral (a setinha ▸/▾).</summary>
         public bool AddonsRecolhidos { get; set; }
+        /// <summary>3.4.30: servidor de saves do RetroArch (WebDAV em /retroarch/ na mesma porta do celular). Desligado até a pessoa ligar.</summary>
+        public bool RetroArchServidor { get; set; }
+        /// <summary>3.4.30: senha do servidor do RetroArch (usuário "retroarch"); gerada na primeira vez.</summary>
+        public string RetroArchSenha { get; set; } = "";
+        /// <summary>3.4.30: pasta onde ficam os saves do RetroArch ("" = &lt;dados&gt;\retroarch-nuvem).</summary>
+        public string RetroArchPasta { get; set; } = "";
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10

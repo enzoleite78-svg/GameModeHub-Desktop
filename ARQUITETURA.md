@@ -52,6 +52,7 @@ Views/                   telas e janelas montadas em código ou XAML
 | `Saves3dsService` | ponte de saves do **3DS** (ver seção 5) |
 | `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
 | `NuvemService` | aba "Jogos" da tela **Sincronizar na nuvem** (`Views/NuvemView.cs`): lista os jogos e aparelhos do EmuSync, sincronizar agora (recusa enviar pasta vazia/em branco por cima de save na nuvem), automático e nome (PUT sempre com o jogo inteiro) |
+| `RetroArchNuvemService` + `Server/RetroArchDav.cs` | aba **RetroArch** da nuvem: servidor WebDAV mínimo em `/retroarch/` (mesma porta do servidor do celular) para a *Cloud Sync* do RetroArch (Switch, Steam Deck, outros PCs). Login Basic ou Digest; cópia antes de trocar/apagar em `backups-retroarch`; recusa save em branco por cima de save com conteúdo |
 | `EmuladoresService` | aba "Emuladores": acha as pastas de save (lista em `Recursos/emuladores.json` + `emuladores-extra.json` do usuário) e liga cada uma ao **EmuSync** pela API local (`POST /Game` cria; `PUT /Game/{id}` junta, sempre lendo o jogo inteiro antes) |
 | `TimerService`, `IconeService` | temporizador de energia; ícone do atalho "Voltar ao Modo Jogo" |
 
