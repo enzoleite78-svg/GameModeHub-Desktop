@@ -51,6 +51,7 @@ Views/                   telas e janelas montadas em código ou XAML
 | `UpdateService` | botão Atualizar: consulta a release, baixa, confere SHA-256, troca o `.exe` |
 | `Saves3dsService` | ponte de saves do **3DS** (ver seção 5) |
 | `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
+| `NuvemService` | aba "Jogos" da tela **Sincronizar na nuvem** (`Views/NuvemView.cs`): lista os jogos e aparelhos do EmuSync, sincronizar agora (recusa enviar pasta vazia/em branco por cima de save na nuvem), automático e nome (PUT sempre com o jogo inteiro) |
 | `EmuladoresService` | aba "Emuladores": acha as pastas de save (lista em `Recursos/emuladores.json` + `emuladores-extra.json` do usuário) e liga cada uma ao **EmuSync** pela API local (`POST /Game` cria; `PUT /Game/{id}` junta, sempre lendo o jogo inteiro antes) |
 | `TimerService`, `IconeService` | temporizador de energia; ícone do atalho "Voltar ao Modo Jogo" |
 

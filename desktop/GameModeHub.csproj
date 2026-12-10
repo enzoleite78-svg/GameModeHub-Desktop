@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeHub</RootNamespace>
     <AssemblyName>GameModeHub</AssemblyName>
-    <Version>3.4.26</Version>
+    <Version>3.4.27</Version>
     <Product>GameModeHub</Product>
     <Description>GameModeHub Remaster â€” modos de jogo para PC + controle pelo celular</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -69,7 +69,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(Lite)' == 'true'">
     <Compile Remove="Services\MediaService.cs;Services\AddonService.cs;Services\ComponenteService.cs;Services\LimpezaService.cs;Services\TemaPacoteService.cs;Core\ChaveOficial.cs;MainWindow.Addons.cs" />
-    <Compile Remove="Views\AddonPageView.cs;Views\AjustarVidroWindow.cs;Views\CobrinhaWindow.cs;Views\ComponentePageView.cs;Views\CriarTemaWindow.cs;Views\HdrJogosView.cs;Views\LimpezaPainel.cs;Views\SaudeSavesView.cs;Services\SaudeSavesService.cs;Views\EmuladoresView.cs;Services\EmuladoresService.cs;Views\TemasPainel.cs" />
+    <Compile Remove="Views\AddonPageView.cs;Views\AjustarVidroWindow.cs;Views\CobrinhaWindow.cs;Views\ComponentePageView.cs;Views\CriarTemaWindow.cs;Views\HdrJogosView.cs;Views\LimpezaPainel.cs;Views\SaudeSavesView.cs;Services\SaudeSavesService.cs;Views\EmuladoresView.cs;Services\EmuladoresService.cs;Views\NuvemView.cs;Views\NuvemJogosView.cs;Services\NuvemService.cs;Views\TemasPainel.cs" />
     <PackageReference Remove="Microsoft.Web.WebView2" />
   </ItemGroup>
   <ItemGroup Condition="'$(Lite)' != 'true'">

@@ -1,9 +1,9 @@
-// ======================================================================================================
+﻿// ======================================================================================================
 //  ARQUIVO: Views/EmuladoresView.cs
 //  Tela "Emuladores" da lateral (3.4.26): um cartao por emulador do catalogo (Services/EmuladoresService.cs), com as pastas
 //  de save achadas neste PC, o conteudo de cada uma, se ja esta ligada ao EmuSync, um tutorial "como achar a pasta" e o
 //  painel "Ligar ao EmuSync" (juntar com um jogo que ja existe nos outros aparelhos ou criar um novo).
-//  Montada em codigo, dentro de ConteudoEmuladores (MainWindow.xaml). So na edicao Padrao.
+//  Montada em codigo; 3.4.27: e a aba Emuladores de Views/NuvemView.cs. So na edicao Padrao.
 // ======================================================================================================
 using System;
 using System.Collections.Generic;

@@ -1,7 +1,7 @@
-// ======================================================================================================
+﻿// ======================================================================================================
 //  ARQUIVO: Views/SaudeSavesView.cs
 //  Tela "Saude dos saves" da lateral (3.4.25): um semaforo por jogo do EmuSync (vermelho = problema, amarelo = atencao,
-//  verde = tudo certo, cinza = nao esta neste PC). Montada em codigo, dentro de ConteudoSaude (MainWindow.xaml).
+//  verde = tudo certo, cinza = nao esta neste PC). Montada em codigo; 3.4.27: e a aba Saude de Views/NuvemView.cs.
 //  So mostra: a conferencia fica em Services/SaudeSavesService.cs e nada e alterado. So na edicao Padrao.
 // ======================================================================================================
 using System;

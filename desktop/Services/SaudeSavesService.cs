@@ -23,7 +23,7 @@ namespace GameModeHub.Services
         public sealed record Jogo(string Nome, Nivel Nivel, string Situacao, string Aviso, string Pasta,
             bool Automatico, long BytesNuvem, DateTime? UltimaSync);
 
-        private const string Api = "http://localhost:5353";
+        private static string Api => NuvemService.Api;   // 3.4.27: respeita GMH_EMUSYNC_TESTE, como as outras abas da nuvem
         private const int MaximoDeArquivos = 5000;
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
 

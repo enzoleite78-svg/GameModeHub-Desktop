@@ -60,8 +60,11 @@ namespace GameModeHub
         private void MontarNavAddons()
         {
             PainelNavAddons.Children.Clear();
-            var comAba = AddonService.Instalados.Where(a => a.AbaPropria).ToList();   // NOVO 4.4: os "direcionados" ficam na tela Aparência
+            // NOVO 4.4: os "direcionados" ficam na tela Aparência. 3.4.27: o EmuSync (addon com componente) fica dentro de
+            // "Sincronizar na nuvem" (Views/NuvemView.cs), não na lateral.
+            var comAba = AddonService.Instalados.Where(a => a.AbaPropria && !EhMotorNuvem(a)).ToList();
             TxtNavAddons.Visibility = comAba.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            AplicarRecolherAddons();
             foreach (var a in comAba)
             {
                 var rb = new RadioButton
@@ -75,6 +78,24 @@ namespace GameModeHub
             }
         }
 
+        /// <summary>3.4.27: o addon oficial com programa integrado (EmuSync) mora na tela "Sincronizar na nuvem".</summary>
+        internal static bool EhMotorNuvem(AddonManifest a) => a != null && a.Oficial && a.Componente != null;
+
+        private void BtnRecolherAddons_Click(object sender, RoutedEventArgs e)
+        {
+            ConfigService.Atual.AddonsRecolhidos = !ConfigService.Atual.AddonsRecolhidos;
+            ConfigService.Salvar(true);
+            AplicarRecolherAddons();
+        }
+
+        private void AplicarRecolherAddons()
+        {
+            bool recolhido = ConfigService.Atual.AddonsRecolhidos;
+            PainelNavAddons.Visibility = recolhido ? Visibility.Collapsed : Visibility.Visible;
+            TxtNavAddonsSeta.Text = (recolhido ? "▸" : "▾") + "  MEUS ADDONS";
+            TxtNavAddons.ToolTip = recolhido ? "Mostrar os addons na lateral" : "Esconder os addons da lateral";
+        }
+
         /// <summary>NOVO 4.4: addons com "destino": "aparencia" (ex.: Temas+) aparecem no fim da tela Aparência.</summary>
         private void MontarAddonsAparencia()
         {
@@ -83,8 +104,24 @@ namespace GameModeHub
                 PainelAddonsAparencia.Children.Add(new AddonPageView(a, this, true));
         }
 
+        /// <summary>3.4.27: a página do EmuSync (motor da nuvem), para a aba "EmuSync" da tela Sincronizar na nuvem. null = não instalado.</summary>
+        private AddonPageView PaginaMotorNuvem()
+        {
+            var a = AddonService.Instalados.FirstOrDefault(EhMotorNuvem);
+            if (a == null) return null;
+            if (!_paginasAddon.TryGetValue(a.Id, out var pg) || pg.Addon != a)
+            {
+                pg?.Liberar();
+                pg = new AddonPageView(a, this);
+                _paginasAddon[a.Id] = pg;
+            }
+            if (PgAddon.Children.Contains(pg)) PgAddon.Children.Remove(pg);
+            return pg;
+        }
+
         private void IrParaAddon(string id)
         {
+            if (EhMotorNuvem(AddonService.Achar(id))) { IrPara("emusync"); return; }
             var rb = PainelNavAddons.Children.OfType<RadioButton>().FirstOrDefault(r => (string)r.Tag == "addon:" + id);
             if (rb == null) return;
             if (rb.IsChecked == true) MostrarPagina("addon:" + id); else rb.IsChecked = true;
@@ -94,6 +131,7 @@ namespace GameModeHub
         {
             var a = AddonService.Achar(id);
             if (a == null || !a.TemAba) { IrPara("addons"); return; }
+            if (EhMotorNuvem(a)) { IrPara("emusync"); return; }
             if (!_paginasAddon.TryGetValue(id, out var pg) || pg.Addon != a)
             {
                 pg?.Liberar();
@@ -120,6 +158,7 @@ namespace GameModeHub
             MontarNavAddons();
             MontarAddonsAparencia();
             CarregarAparencia();
+            (PgNuvem.Content as NuvemView)?.AoMudarMotor();   // 3.4.27: EmuSync instalado/removido
             if (_pagina == "addons") CarregarAddons();
             else if (_pagina.StartsWith("addon:"))
             {

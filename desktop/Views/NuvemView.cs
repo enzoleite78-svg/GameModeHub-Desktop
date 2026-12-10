@@ -1,0 +1,131 @@
+// ======================================================================================================
+//  ARQUIVO: Views/NuvemView.cs
+//  Tela "Sincronizar na nuvem" da lateral (3.4.27): junta num lugar so tudo o que e de saves:
+//    Jogos (NuvemJogosView, lista nativa do EmuSync) · Emuladores (EmuladoresView) · Saude (SaudeSavesView) ·
+//    Saves do 3DS (Saves3dsView) · EmuSync (a pagina original do addon, para login na nuvem e opcoes avancadas).
+//  Montada em codigo, dentro de PgNuvem (MainWindow.xaml). IrPara("nuvem:<aba>") abre direto numa aba. So na edicao Padrao.
+// ======================================================================================================
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace GameModeHub.Views
+{
+    public sealed class NuvemView : Grid
+    {
+        private readonly Window _dono;
+        private readonly Action<string> _irPara;
+        private readonly Func<AddonPageView> _motor;
+        private readonly ContentControl _conteudo = new() { Focusable = false };
+        private readonly Dictionary<string, RadioButton> _abas = new();
+        private readonly Dictionary<string, FrameworkElement> _telas = new();
+        private string _aba = "jogos";
+        private bool _trocando;
+
+        private static readonly (string id, string texto, string dica)[] Abas =
+        {
+            ("jogos", "☁  Jogos", "Os jogos que o EmuSync sincroniza: estado, sincronizar agora e automático"),
+            ("emuladores", "🕹  Emuladores", "Acha as pastas de save dos emuladores deste PC e liga ao EmuSync"),
+            ("saude", "🚦  Saúde", "Quais saves estão com pasta sumida, vazia ou em branco"),
+            ("saves3ds", "🎮  Saves do 3DS", "Leva os backups do Checkpoint do 3DS para o emulador do PC e de volta"),
+            ("emusync", "🔄  EmuSync", "A tela original do EmuSync: conta da nuvem e opções avançadas"),
+        };
+
+        public NuvemView(Window dono, Action<string> irPara, Func<AddonPageView> motor)
+        {
+            _dono = dono; _irPara = irPara; _motor = motor;
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var topo = new StackPanel { Margin = new Thickness(34, 28, 34, 6) };
+            var titulo = new TextBlock { Text = "Sincronizar dados na nuvem" }; titulo.SetResourceReference(StyleProperty, "Titulo");
+            topo.Children.Add(titulo);
+            var sub = new TextBlock { Text = "Seus saves de emuladores e do 3DS num lugar só, indo junto para o Steam Deck, o celular e os outros PCs.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
+            sub.SetResourceReference(StyleProperty, "Sub");
+            topo.Children.Add(sub);
+            var barra = new WrapPanel();
+            foreach (var (id, texto, dica) in Abas)
+            {
+                var rb = new RadioButton { Content = texto, GroupName = "abaNuvem", ToolTip = dica, Tag = id };
+                rb.SetResourceReference(StyleProperty, "Segmento");
+                rb.Checked += (s, e) => { if (!_trocando) Mostrar((string)((RadioButton)s).Tag); };
+                _abas[id] = rb;
+                barra.Children.Add(rb);
+            }
+            topo.Children.Add(barra);
+            Children.Add(topo);
+
+            SetRow(_conteudo, 1);
+            Children.Add(_conteudo);
+        }
+
+        /// <summary>Chamado toda vez que a tela é aberta: atualiza a aba que está aberta.</summary>
+        public void Atualizar() => Mostrar(_aba);
+
+        /// <summary>Abre uma aba pelo nome (jogos, emuladores, saude, saves3ds, emusync).</summary>
+        public void Abrir(string aba)
+        {
+            if (!_abas.ContainsKey(aba)) aba = "jogos";
+            Mostrar(aba);
+        }
+
+        /// <summary>O addon EmuSync foi instalado, atualizado ou removido: a aba dele precisa ser montada de novo.</summary>
+        public void AoMudarMotor()
+        {
+            _telas.Remove("emusync");
+            if (_aba == "emusync" && IsVisible) Mostrar("emusync");
+        }
+
+        private void Mostrar(string aba)
+        {
+            _aba = aba;
+            _trocando = true;
+            try { _abas[aba].IsChecked = true; } finally { _trocando = false; }
+
+            if (aba == "emusync") { _conteudo.Content = TelaMotor(); return; }
+
+            if (!_telas.TryGetValue(aba, out var tela))
+            {
+                FrameworkElement v = aba switch
+                {
+                    "emuladores" => new EmuladoresView(_dono, _irPara),
+                    "saude" => new SaudeSavesView(_irPara),
+                    "saves3ds" => new Saves3dsView(_dono, _irPara),
+                    _ => new NuvemJogosView(_dono, _irPara),
+                };
+                var pilha = new StackPanel { MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
+                pilha.Children.Add(v);
+                tela = new ScrollViewer { Content = pilha, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(34, 0, 34, 28), Tag = v };
+                _telas[aba] = tela;
+            }
+            _conteudo.Content = tela;
+            switch (tela.Tag)
+            {
+                case NuvemJogosView j: j.Atualizar(); break;
+                case EmuladoresView e: e.Atualizar(); break;
+                case SaudeSavesView s: s.Atualizar(); break;
+                case Saves3dsView t: t.Atualizar(); break;
+            }
+        }
+
+        /// <summary>A página original do addon EmuSync (com a interface dele) ou um convite para instalar.</summary>
+        private FrameworkElement TelaMotor()
+        {
+            var pg = _motor?.Invoke();
+            if (pg != null) return pg;
+            var p = new StackPanel();
+            p.Children.Add(new TextBlock { Text = "O EmuSync ainda não está instalado.", FontWeight = FontWeights.SemiBold, FontSize = 15 });
+            var t = new TextBlock { Text = "Quem leva os saves para a nuvem é o EmuSync, um programa livre de outra pessoa. Baixe o addon dele na loja (é gratuito); depois as abas Jogos, Emuladores e Saúde passam a funcionar.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
+            t.SetResourceReference(StyleProperty, "Sub");
+            p.Children.Add(t);
+            var b = new Button { Content = "🛒  Ir para Addons", HorizontalAlignment = HorizontalAlignment.Left };
+            b.SetResourceReference(StyleProperty, "BtnPrimario");
+            b.Click += (s, e) => _irPara?.Invoke("addons");
+            p.Children.Add(b);
+            var c = new Border { Child = p, MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(34, 10, 34, 0) };
+            c.SetResourceReference(StyleProperty, "Card");
+            return c;
+        }
+    }
+}

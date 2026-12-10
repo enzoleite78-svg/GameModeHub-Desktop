@@ -54,17 +54,21 @@
                     <RadioButton x:Name="NavProgramas" Style="{StaticResource NavItem}" GroupName="nav" Tag="programas" Content="🧩   Programas" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavHdr" Style="{StaticResource NavItem}" GroupName="nav" Tag="hdr" Content="✨   HDR nos jogos" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavControles" Style="{StaticResource NavItem}" GroupName="nav" Tag="controles" Content="🕹   Controle e atalhos" Checked="Nav_Checked"/>
-                    <RadioButton x:Name="NavSaves3ds" Style="{StaticResource NavItem}" GroupName="nav" Tag="saves3ds" Content="🎮   Saves do 3DS" Checked="Nav_Checked"
+                    <!-- 3.4.27: na Padrão, Saves do 3DS / Saúde / Emuladores / EmuSync ficam juntos em "Sincronizar na nuvem" (Views/NuvemView.cs).
+                         NavSaves3ds só aparece na Lite (MainWindow.Lite.cs). -->
+                    <RadioButton x:Name="NavNuvem" Style="{StaticResource NavItem}" GroupName="nav" Tag="nuvem" Content="☁   Sincronizar na nuvem" Checked="Nav_Checked"
+                                 ToolTip="Saves na nuvem (EmuSync), emuladores, saúde dos saves e saves do 3DS num lugar só"/>
+                    <RadioButton x:Name="NavSaves3ds" Style="{StaticResource NavItem}" GroupName="nav" Tag="saves3ds" Content="🎮   Saves do 3DS" Checked="Nav_Checked" Visibility="Collapsed"
                                  ToolTip="Leva os backups do Checkpoint do Nintendo 3DS para o emulador do PC e de volta"/>
-                    <RadioButton x:Name="NavSaude" Style="{StaticResource NavItem}" GroupName="nav" Tag="saude" Content="🚦   Saúde dos saves" Checked="Nav_Checked"
-                                 ToolTip="Mostra quais saves do EmuSync estão com problema"/>
-                    <RadioButton x:Name="NavEmuladores" Style="{StaticResource NavItem}" GroupName="nav" Tag="emuladores" Content="🕹   Emuladores" Checked="Nav_Checked"
-                                 ToolTip="Acha as pastas de save dos emuladores e liga cada uma ao EmuSync"/>
                     <RadioButton x:Name="NavAparencia" Style="{StaticResource NavItem}" GroupName="nav" Tag="aparencia" Content="🎨   Aparência" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavGeral" Style="{StaticResource NavItem}" GroupName="nav" Tag="geral" Content="⚙   Geral" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavAddons" Style="{StaticResource NavItem}" GroupName="nav" Tag="addons" Content="🛒   Addons" Checked="Nav_Checked"
                                  ToolTip="Loja de addons: instale, importe e remova"/>
-                    <TextBlock x:Name="TxtNavAddons" Text="MEUS ADDONS" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" Margin="16,14,0,6" Visibility="Collapsed"/>
+                    <!-- 3.4.27: clicar em "MEUS ADDONS" esconde/mostra os addons (fica salvo em AddonsRecolhidos) -->
+                    <Button x:Name="TxtNavAddons" Style="{StaticResource BtnTexto}" Click="BtnRecolherAddons_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Margin="8,10,0,4" Visibility="Collapsed" ToolTip="Esconder ou mostrar os addons na lateral">
+                        <TextBlock x:Name="TxtNavAddonsSeta" Text="▾  MEUS ADDONS" FontSize="10.5" FontWeight="SemiBold"/>
+                    </Button>
                     <StackPanel x:Name="PainelNavAddons"/>
                 </StackPanel>
                 </ScrollViewer>
@@ -380,23 +384,9 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- ===== SAÚDE DOS SAVES (3.4.25: Views/SaudeSavesView.cs) ===== -->
-            <ScrollViewer x:Name="PgSaude" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
-                <StackPanel MaxWidth="780" HorizontalAlignment="Left">
-                    <TextBlock Text="Saúde dos saves" Style="{StaticResource Titulo}"/>
-                    <TextBlock Text="Veja quais jogos do EmuSync estão em dia e quais têm pasta sumida, vazia ou em branco neste PC." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    <ContentControl x:Name="ConteudoSaude" Focusable="False"/>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ===== EMULADORES (3.4.26: Views/EmuladoresView.cs) ===== -->
-            <ScrollViewer x:Name="PgEmuladores" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
-                <StackPanel MaxWidth="780" HorizontalAlignment="Left">
-                    <TextBlock Text="Emuladores" Style="{StaticResource Titulo}"/>
-                    <TextBlock Text="Ache as pastas de save dos seus emuladores e ligue cada uma ao EmuSync, para o save ir junto para os seus outros aparelhos." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    <ContentControl x:Name="ConteudoEmuladores" Focusable="False"/>
-                </StackPanel>
-            </ScrollViewer>
+            <!-- ===== SINCRONIZAR NA NUVEM (3.4.27: Views/NuvemView.cs) — abas Jogos, Emuladores, Saúde, Saves do 3DS, EmuSync.
+                 Substitui as telas soltas "Saúde dos saves" e "Emuladores". Só na Padrão. ===== -->
+            <ContentControl x:Name="PgNuvem" Visibility="Collapsed" Focusable="False"/>
 
             <!-- ===== CONTROLE E ATALHOS ===== -->
             <ScrollViewer x:Name="PgControles" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">

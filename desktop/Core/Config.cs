@@ -47,6 +47,8 @@ namespace GameModeHub.Core
         public string EstiloBotoes { get; set; } = "xbox";
         /// <summary>NOVO 3.4.22: pasta de saves do emulador de 3DS escolhida pelo usuário ("" = achar sozinho: Azahar, Lime3DS, Citra).</summary>
         public string Saves3dsPasta { get; set; } = "";
+        /// <summary>3.4.27: "MEUS ADDONS" recolhido na lateral (a setinha ▸/▾).</summary>
+        public bool AddonsRecolhidos { get; set; }
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10
