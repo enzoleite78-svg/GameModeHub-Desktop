@@ -273,40 +273,102 @@ namespace GameModeHub.Services
             return System.Text.Encoding.UTF8.GetBytes(saida.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         }
 
+        /// <summary>Uma pasta que pode ser a de saves (ou states) do RetroArch deste PC, com de onde ela veio.</summary>
+        public sealed record Candidata(string Pasta, string Origem);
+
         /// <summary>
-        /// Acha as pastas de saves e states do RetroArch deste PC: primeiro as que o EmuSync já sincroniza (jogo com "retroarch"
-        /// no nome), depois a do RetroArch da Steam e a do instalador normal.
+        /// Todas as pastas que podem ser a de "saves" (ou "states") do RetroArch deste PC, da mais provável para a menos:
+        /// a que já está em uso, as que o EmuSync sincroniza, as que o retroarch.cfg diz (Steam, instalador, portátil, Scoop)
+        /// e as pastas padrão. A pasta do próprio servidor nunca entra.
+        /// GMH_RETROARCH_PC_TESTE=&lt;pasta&gt; troca tudo isso por uma pasta de teste (com saves\, states\ e um retroarch.cfg opcional).
         /// </summary>
-        public static (string saves, string states, string deOnde) AcharPastasDoPc(EmuladoresService.EstadoEmuSync emu)
+        public static List<Candidata> Candidatas(string topo, EmuladoresService.EstadoEmuSync emu)
         {
-            string sv = null, st = null, origem = "";
-            // teste: GMH_RETROARCH_PC_TESTE=<pasta com saves\ e states\> faz o papel do RetroArch deste PC (não olha as pastas reais)
-            var teste = Environment.GetEnvironmentVariable("GMH_RETROARCH_PC_TESTE");
-            if (!string.IsNullOrWhiteSpace(teste))
-                return (Directory.Exists(Path.Combine(teste, "saves")) ? Path.Combine(teste, "saves") : null,
-                        Directory.Exists(Path.Combine(teste, "states")) ? Path.Combine(teste, "states") : null, "de teste");
-            if (emu != null)
-                foreach (var j in emu.Jogos.Where(j => j.Nome.Contains("retroarch", StringComparison.OrdinalIgnoreCase)))
-                {
-                    if (!j.Locais.TryGetValue(emu.EsteAparelho, out var p) || string.IsNullOrWhiteSpace(p) || !Directory.Exists(p)) continue;
-                    if (Igual(p, Pasta) || p.StartsWith(Pasta, StringComparison.OrdinalIgnoreCase)) continue;   // a pasta do próprio servidor não serve
-                    var nome = Path.GetFileName(p.TrimEnd('\\', '/'));
-                    if (sv == null && nome.Equals("saves", StringComparison.OrdinalIgnoreCase)) { sv = p; origem = "do EmuSync"; }
-                    else if (st == null && nome.Equals("states", StringComparison.OrdinalIgnoreCase)) { st = p; origem = "do EmuSync"; }
-                }
-            foreach (var baseRa in new[]
+            var lista = new List<Candidata>();
+            void Por(string pasta, string origem)
             {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common", "RetroArch"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroArch"),
-                @"C:\RetroArch-Win64",
-            })
-            {
-                if (sv == null && Directory.Exists(Path.Combine(baseRa, "saves"))) { sv = Path.Combine(baseRa, "saves"); if (origem == "") origem = "do RetroArch deste PC"; }
-                if (st == null && Directory.Exists(Path.Combine(baseRa, "states"))) { st = Path.Combine(baseRa, "states"); if (origem == "") origem = "do RetroArch deste PC"; }
+                if (string.IsNullOrWhiteSpace(pasta)) return;
+                string cheia; try { cheia = Path.GetFullPath(pasta.Trim()); } catch { return; }
+                if (!Directory.Exists(cheia)) return;
+                if (Igual(cheia, Pasta) || cheia.StartsWith(Path.GetFullPath(Pasta).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return;
+                var ja = lista.FindIndex(c => Igual(c.Pasta, cheia));
+                if (ja >= 0) { if (!lista[ja].Origem.Contains(origem)) lista[ja] = lista[ja] with { Origem = lista[ja].Origem + " · " + origem }; return; }
+                lista.Add(new Candidata(cheia, origem));
             }
-            return (sv, st, origem);
+            var chaveCfg = topo == "saves" ? "savefile_directory" : "savestate_directory";
+
+            var teste = Environment.GetEnvironmentVariable("GMH_RETROARCH_PC_TESTE");
+            var bases = new List<(string pasta, string nome)>();
+            if (!string.IsNullOrWhiteSpace(teste)) bases.Add((teste, "teste"));
+            else
+            {
+                var usada = topo == "saves" ? ConfigService.Atual.RetroArchPastaSaves : ConfigService.Atual.RetroArchPastaStates;
+                Por(usada, "em uso agora");
+                if (emu != null)
+                    foreach (var j in emu.Jogos)
+                    {
+                        if (!j.Locais.TryGetValue(emu.EsteAparelho, out var p) || string.IsNullOrWhiteSpace(p)) continue;
+                        var nome = Path.GetFileName(p.TrimEnd('\\', '/'));
+                        bool pareceRetroArch = j.Nome.Contains("retroarch", StringComparison.OrdinalIgnoreCase) || p.Contains("retroarch", StringComparison.OrdinalIgnoreCase);
+                        if (pareceRetroArch && nome.Equals(topo, StringComparison.OrdinalIgnoreCase)) Por(p, $"EmuSync: “{j.Nome}”");
+                        if (pareceRetroArch) { try { var pai = Path.GetDirectoryName(p.TrimEnd('\\', '/')); if (pai != null) bases.Add((pai, "RetroArch do EmuSync")); } catch { } }
+                    }
+                var perfil = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                bases.Add((Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common", "RetroArch"), "Steam"));
+                bases.Add((Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroArch"), "instalador"));
+                bases.Add((@"C:\RetroArch-Win64", "portátil"));
+                bases.Add((@"C:\RetroArch", "portátil"));
+                bases.Add((Path.Combine(perfil, "scoop", "apps", "retroarch", "current"), "Scoop"));
+                foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady && d.Name != @"C:\"))
+                {
+                    bases.Add((Path.Combine(d.Name, "RetroArch"), "portátil"));
+                    bases.Add((Path.Combine(d.Name, "RetroArch", "RetroArch-Win64"), "portátil"));
+                    bases.Add((Path.Combine(d.Name, "SteamLibrary", "steamapps", "common", "RetroArch"), "Steam"));
+                }
+            }
+            foreach (var (b, nome) in bases)
+            {
+                try
+                {
+                    var cfg = Path.Combine(b, "retroarch.cfg");
+                    if (File.Exists(cfg))
+                    {
+                        var valor = LerCfg(cfg, chaveCfg);
+                        Por(ResolverCfg(b, valor, topo), $"retroarch.cfg ({nome})");
+                    }
+                    Por(Path.Combine(b, topo), $"RetroArch ({nome})");
+                }
+                catch { }
+            }
+            return lista;
         }
 
+        /// <summary>Lê uma chave do retroarch.cfg (linhas chave = "valor"). null se não tiver.</summary>
+        public static string LerCfg(string arquivo, string chave)
+        {
+            foreach (var linha in File.ReadLines(arquivo))
+            {
+                var l = linha.Trim();
+                if (!l.StartsWith(chave, StringComparison.Ordinal)) continue;
+                var resto = l.Substring(chave.Length).TrimStart();
+                if (!resto.StartsWith("=")) continue;
+                return resto.Substring(1).Trim().Trim('"');
+            }
+            return null;
+        }
+
+        /// <summary>Transforma o valor do retroarch.cfg em pasta: "default"/vazio = &lt;base&gt;\saves; ":\x" = pasta do programa; "~" = pasta do usuário.</summary>
+        public static string ResolverCfg(string baseRa, string valor, string topo)
+        {
+            if (string.IsNullOrWhiteSpace(valor) || valor.Equals("default", StringComparison.OrdinalIgnoreCase)) return Path.Combine(baseRa, topo);
+            if (valor.StartsWith(":")) return Path.Combine(baseRa, valor.Substring(1).TrimStart('\\', '/'));
+            if (valor.StartsWith("~")) return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), valor.Substring(1).TrimStart('\\', '/'));
+            return Path.IsPathRooted(valor) ? valor : Path.Combine(baseRa, valor);
+        }
+
+        /// <summary>A sugestão de cada pasta (a primeira da lista de candidatas).</summary>
+        public static (string saves, string states) AcharPastasDoPc(EmuladoresService.EstadoEmuSync emu) =>
+            (Candidatas("saves", emu).FirstOrDefault()?.Pasta, Candidatas("states", emu).FirstOrDefault()?.Pasta);
         private static bool Igual(string a, string b) =>
             string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
@@ -320,7 +382,8 @@ namespace GameModeHub.Services
             foreach (var (topo, destinoRaiz) in new[] { ("saves", saves), ("states", states) })
             {
                 if (string.IsNullOrWhiteSpace(destinoRaiz)) continue;
-                var origemRaiz = Path.Combine(Pasta, topo);
+                var origemRaiz = PastaDe(topo);   // o que o servidor usa agora (a pasta própria ou a ligada antes)
+                if (Igual(origemRaiz, destinoRaiz)) continue;
                 foreach (var (rel, f) in Arquivos(origemRaiz))
                 {
                     var destino = new FileInfo(Path.Combine(destinoRaiz, rel.Replace('/', '\\')));
@@ -348,7 +411,8 @@ namespace GameModeHub.Services
                 foreach (var (topo, destino) in new[] { ("saves", plano.Saves), ("states", plano.States) })
                 {
                     if (string.IsNullOrWhiteSpace(destino)) continue;
-                    var doServidor = Path.Combine(Pasta, topo);
+                    var doServidor = PastaDe(topo);
+                    if (Igual(doServidor, destino)) continue;
                     if (Directory.Exists(doServidor)) EmuladoresService.Backup(doServidor, "RetroArch servidor " + topo);
                     if (Directory.Exists(destino)) EmuladoresService.Backup(destino, "RetroArch PC " + topo);
                 }
@@ -366,8 +430,8 @@ namespace GameModeHub.Services
                     ok++;
                 }
                 var c = ConfigService.Atual;
-                c.RetroArchPastaSaves = plano.Saves ?? "";
-                c.RetroArchPastaStates = plano.States ?? "";
+                if (!string.IsNullOrWhiteSpace(plano.Saves)) c.RetroArchPastaSaves = plano.Saves;
+                if (!string.IsNullOrWhiteSpace(plano.States)) c.RetroArchPastaStates = plano.States;
                 ConfigService.Salvar(true);
                 var txt = $"Ligado às pastas do RetroArch deste PC: {ok} arquivo(s) copiado(s), {plano.Iguais} já iguais";
                 if (plano.Conflitos.Count > 0) txt += $", {plano.Conflitos.Count} conflito(s) resolvido(s) com a versão " + (usarDoServidor ? "do Switch" : "do PC");
