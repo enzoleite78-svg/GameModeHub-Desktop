@@ -1,0 +1,388 @@
+// ======================================================================================================
+//  ARQUIVO: Views/CemuPadWindow.cs
+//  Tela cheia do addon "GamePad do Cemu": escolher Pro Controller ou GamePad, esperar o Switch conectar e "carregando". Toca a musica escolhida (MP3) em repeticao.
+//  A mesma classe serve para a janela do monitor do GamePad (principal = false): so mostra avisos, sem musica nem botoes.
+//  Le os 4 controles direto (XInput) para saber QUAL controle apertou A: assim o Switch e reconhecido mesmo se nao for o "Controller 1". Quem usa: CemuPadService e CemuPadPainel (previa).
+// ======================================================================================================
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using GameModeHub.Core;
+using GameModeHub.Services;
+
+namespace GameModeHub.Views
+{
+    public sealed class CemuPadWindow : Window
+    {
+        #region Windows
+        [StructLayout(LayoutKind.Sequential)] struct GAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
+        [StructLayout(LayoutKind.Sequential)] struct STATE { public uint Packet; public GAMEPAD Pad; }
+        [DllImport("xinput1_4.dll")] static extern int XInputGetState(int slot, out STATE s);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr depois, int x, int y, int w, int a, uint flags);
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+        #endregion
+
+        static readonly Color Ciano = Color.FromRgb(0x00, 0x9A, 0xC7), CianoClaro = Color.FromRgb(0x4F, 0xD3, 0xF2);
+        static readonly Brush Escuro = Cor("#3C4A52"), Suave = Cor("#6F8490");
+        static Brush Cor(string h) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)); b.Freeze(); return b; }
+
+        static CemuPadConfig Cfg => ConfigService.Atual.CemuPad;
+        readonly bool _principal;
+        readonly string _jogo;
+        (int x, int y, int w, int h)? _ret;
+        readonly Grid _palco = new() { Width = 1920, Height = 1080 };
+        MediaPlayer _musica;
+        readonly DispatcherTimer _leitor = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(16) };
+        readonly ushort[] _antes = new ushort[4]; readonly bool[] _solto = new bool[4];
+        Action<int, Botao> _aoBotao;                   // (número do controle, botão); -1 = teclado
+        bool _encerrando, _escolhido;
+        TaskCompletionSource<EscolhaCemu> _escolha = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<(bool ok, int slot)> _espera = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CemuPadWindow(string jogo, (int x, int y, int w, int h)? retangulo, bool principal)
+        {
+            _jogo = jogo; _ret = retangulo; _principal = principal;
+            Title = principal ? "Escolha o controle" : "Tela do GamePad";
+            WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
+            ShowActivated = principal; Background = Brushes.White; Cursor = Cursors.Arrow;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"); Foreground = Escuro;
+            UseLayoutRounding = true; Opacity = 0;
+
+            var fundo = new Image { Stretch = Stretch.UniformToFill, Source = Figura(Cfg.Fundo, CemuPadDesenhos.Fundo, 2560) };
+            var raiz = new Grid();
+            raiz.Children.Add(fundo);
+            raiz.Children.Add(new Viewbox { Child = _palco, Stretch = Stretch.Uniform });
+            Content = raiz;
+
+            SourceInitialized += (s, e) => Posicionar(_ret);
+            PreviewKeyDown += AoTeclar;
+            Closing += (s, e) => { if (!_encerrando) { e.Cancel = true; Desistir(); } };   // Alt+F4 = seguir sem mudar nada
+            _leitor.Tick += (s, e) => LerControles();
+            if (principal) MontarEscolha(); else MostrarPronto();
+        }
+
+        // ---------- abrir, posicionar, fechar ----------
+        public void Abrir()
+        {
+            Show();
+            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            if (!_principal) return;
+            TrazerParaFrente();
+            _leitor.Start();
+            Tocar();
+        }
+
+        /// <summary>Ocupa uma tela inteira (coordenadas em pixels do Windows). null = fica onde está.</summary>
+        public void Posicionar((int x, int y, int w, int h)? r)
+        {
+            if (r != null) _ret = r;
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            var d = _ret;
+            if (d == null) { var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds; d = (b.X, b.Y, b.Width, b.Height); }
+            // duas vezes: se a tela tem outra escala (125%, 150%), a primeira muda o DPI e a segunda acerta o tamanho
+            for (int i = 0; i < 2; i++) SetWindowPos(h, new IntPtr(-1), d.Value.x, d.Value.y, d.Value.w, d.Value.h, _principal ? 0u : 0x0010u);
+        }
+
+        public void TrazerParaFrente()
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            Posicionar(null);
+            keybd_event(0, 0, 0, IntPtr.Zero); keybd_event(0, 0, 2, IntPtr.Zero);   // "toque" vazio: o Windows só deixa trocar o foco quem recebeu a última entrada
+            Native.SetForegroundWindow(h);
+            Activate(); Focus();
+        }
+
+        public void Encerrar()
+        {
+            if (_encerrando) return;
+            _encerrando = true; _aoBotao = null;
+            _leitor.Stop();
+            _escolha.TrySetResult(EscolhaCemu.SemMudar); _espera.TrySetResult((false, -1));
+            try { _musica?.Stop(); _musica?.Close(); } catch { }
+            _musica = null;
+            var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220));
+            a.Completed += (s, e) => Close();
+            BeginAnimation(OpacityProperty, a);
+        }
+
+        void Desistir()
+        {
+            _aoBotao = null;
+            _escolha.TrySetResult(EscolhaCemu.SemMudar);
+            _espera.TrySetResult((false, -1));
+        }
+
+        // ---------- música ----------
+        void Tocar()
+        {
+            if (string.IsNullOrWhiteSpace(Cfg.Musica) || !File.Exists(Cfg.Musica)) return;
+            try
+            {
+                _musica = new MediaPlayer { Volume = Math.Clamp(Cfg.Volume, 0, 100) / 100.0 };
+                _musica.MediaEnded += (s, e) => { _musica.Position = TimeSpan.Zero; _musica.Play(); };
+                _musica.MediaFailed += (s, e) => Log.Warn("GamePad do Cemu: música: " + e.ErrorException?.Message);
+                _musica.Open(new Uri(Cfg.Musica));
+                _musica.Play();
+            }
+            catch (Exception ex) { Log.Warn("GamePad do Cemu: música: " + ex.Message); }
+        }
+
+        // ---------- entrada ----------
+        void LerControles()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (XInputGetState(i, out var s) != 0) { _solto[i] = false; _antes[i] = 0; continue; }
+                ushort b = s.Pad.Buttons;
+                if (s.Pad.LX < -16000) b |= (ushort)Botao.Esq; else if (s.Pad.LX > 16000) b |= (ushort)Botao.Dir;
+                if (!_solto[i]) { if (b == 0) _solto[i] = true; _antes[i] = b; continue; }   // só conta o que for apertado DEPOIS de soltar
+                int novos = b & ~_antes[i];
+                _antes[i] = b;
+                foreach (var bt in new[] { Botao.Esq, Botao.Dir, Botao.A, Botao.Start, Botao.B }) if ((novos & (ushort)bt) != 0) _aoBotao?.Invoke(i, bt);
+            }
+        }
+
+        void AoTeclar(object s, KeyEventArgs e)
+        {
+            Botao? b = e.Key switch { Key.Left => Botao.Esq, Key.Right => Botao.Dir, Key.Enter or Key.Space => Botao.A, Key.Escape or Key.Back => Botao.B, _ => null };
+            if (b == null || e.IsRepeat) return;
+            e.Handled = true;
+            _aoBotao?.Invoke(-1, b.Value);
+        }
+
+        // ---------- peças ----------
+        static TextBlock T(string texto, double tam, Brush cor, FontWeight peso) => new()
+        {
+            Text = texto, FontSize = tam, Foreground = cor, FontWeight = peso, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center
+        };
+
+        static ImageSource Figura(string arquivo, Func<ImageSource> padrao, int largura)
+        {
+            if (!string.IsNullOrWhiteSpace(arquivo) && File.Exists(arquivo))
+                try
+                {
+                    var b = new BitmapImage();
+                    b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                    b.UriSource = new Uri(arquivo); b.DecodePixelWidth = largura; b.EndInit(); b.Freeze();
+                    return b;
+                }
+                catch (Exception ex) { Log.Warn("GamePad do Cemu: imagem: " + ex.Message); }
+            return padrao();
+        }
+
+        void Limpar() { _aoBotao = null; _palco.Children.Clear(); }
+
+        /// <summary>Faixa de cima e de baixo, brancas e translúcidas: o texto continua legível com qualquer papel de fundo.</summary>
+        void Faixas(string titulo, string sub, string rodape)
+        {
+            var cima = new Border { VerticalAlignment = VerticalAlignment.Top, Height = 190, Background = Cor("#D9FFFFFF") };
+            var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            t.Children.Add(T(titulo, 58, Escuro, FontWeights.SemiBold));
+            if (sub.Length > 0) t.Children.Add(T(sub, 30, Suave, FontWeights.Normal));
+            cima.Child = t;
+            _palco.Children.Add(cima);
+            _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Top, Height = 6, Margin = new Thickness(0, 190, 0, 0), Background = new SolidColorBrush(Ciano) });
+            if (rodape.Length > 0)
+                _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Bottom, Height = 92, Background = Cor("#D9FFFFFF"), Child = new Border { VerticalAlignment = VerticalAlignment.Center, Child = T(rodape, 28, Escuro, FontWeights.Normal) } });
+        }
+
+        // ---------- 1) escolha ----------
+        readonly List<(Button botao, Border anel, ScaleTransform escala, EscolhaCemu escolha)> _cartoes = new();
+        int _foco;
+
+        void MontarEscolha()
+        {
+            Limpar(); _cartoes.Clear();
+            Faixas("Como você quer jogar?", _jogo, AtalhosControle.Rotular("◀ ▶  Mudar          {A}  Escolher          {B}  Continuar como está"));
+            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 105, 0, 0) };
+            linha.Children.Add(Cartao(EscolhaCemu.Pro, "Pro Controller", "Só a TV", Figura(Cfg.IconePro, CemuPadDesenhos.ProController, 900)));
+            linha.Children.Add(Cartao(EscolhaCemu.Gamepad, "GamePad", "TV + segunda tela no Switch", Figura(Cfg.IconeGamepad, CemuPadDesenhos.GamePad, 900)));
+            _palco.Children.Add(linha);
+            _foco = 0; Destacar();
+            _aoBotao = (slot, b) =>
+            {
+                if (b == Botao.Esq) { _foco = 0; Destacar(); }
+                else if (b == Botao.Dir) { _foco = 1; Destacar(); }
+                else if (b is Botao.A or Botao.Start) Escolher(_cartoes[_foco].escolha);
+                else if (b == Botao.B) { _aoBotao = null; _escolha.TrySetResult(EscolhaCemu.SemMudar); }
+            };
+        }
+
+        FrameworkElement Cartao(EscolhaCemu e, string nome, string sub, ImageSource figura)
+        {
+            var conteudo = new Grid { Width = 700, Height = 600 };
+            var escala = new ScaleTransform(1, 1);
+            var anel = new Border { CornerRadius = new CornerRadius(54), BorderThickness = new Thickness(10), BorderBrush = new SolidColorBrush(CianoClaro), Margin = new Thickness(-16), Opacity = 0, Effect = new DropShadowEffect { Color = CianoClaro, BlurRadius = 46, ShadowDepth = 0, Opacity = 1 } };
+            var chapa = new Border
+            {
+                CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Cor("#FFFFFF"),
+                Background = new LinearGradientBrush(Colors.White, Color.FromRgb(0xE6, 0xF3, 0xF8), 90),
+                Effect = new DropShadowEffect { Color = Color.FromRgb(0x2A, 0x6F, 0x86), BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
+            };
+            var dentro = new DockPanel { Margin = new Thickness(44, 40, 44, 34) };
+            var textos = new StackPanel();
+            textos.Children.Add(T(nome, 46, Escuro, FontWeights.SemiBold));
+            textos.Children.Add(T(sub, 27, Suave, FontWeights.Normal));
+            DockPanel.SetDock(textos, Dock.Bottom);
+            dentro.Children.Add(textos);
+            var img = new Image { Source = figura, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, 24), VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            dentro.Children.Add(img);
+            conteudo.Children.Add(anel); conteudo.Children.Add(chapa); conteudo.Children.Add(dentro);
+
+            // botão sem moldura própria: o desenho todo é o cartão
+            var molde = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
+            var b = new Button { Content = conteudo, Template = molde, Margin = new Thickness(50, 0, 50, 0), RenderTransform = escala, RenderTransformOrigin = new Point(0.5, 0.5), Focusable = false, Cursor = Cursors.Hand };
+            AutomationProperties.SetName(b, nome);
+            int i = _cartoes.Count;
+            b.MouseEnter += (s, a) => { if (_aoBotao != null) { _foco = i; Destacar(); } };
+            b.Click += (s, a) => { if (_aoBotao != null) { _foco = i; Destacar(); Escolher(e); } };
+            _cartoes.Add((b, anel, escala, e));
+            return b;
+        }
+
+        void Destacar()
+        {
+            for (int i = 0; i < _cartoes.Count; i++)
+            {
+                bool f = i == _foco; var c = _cartoes[i];
+                var t = TimeSpan.FromMilliseconds(170);
+                var suave = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                c.escala.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(f ? 1.06 : 0.95, t) { EasingFunction = suave });
+                c.escala.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(f ? 1.06 : 0.95, t) { EasingFunction = suave });
+                if (f) c.anel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.45, TimeSpan.FromMilliseconds(850)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+                else c.anel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, t));
+            }
+        }
+
+        void Escolher(EscolhaCemu e)
+        {
+            if (_escolhido) return;
+            _escolhido = true; _aoBotao = null;
+            var (_, anel, escala, _) = _cartoes[_foco];
+            anel.BeginAnimation(OpacityProperty, null); anel.Opacity = 1;
+            var pulo = new DoubleAnimationUsingKeyFrames();
+            pulo.KeyFrames.Add(new EasingDoubleKeyFrame(0.98, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(90))));
+            pulo.KeyFrames.Add(new EasingDoubleKeyFrame(1.12, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(260))));
+            pulo.KeyFrames.Add(new EasingDoubleKeyFrame(1.08, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(420))));
+            pulo.Completed += (s, a) => _escolha.TrySetResult(e);
+            escala.BeginAnimation(ScaleTransform.ScaleXProperty, pulo);
+            escala.BeginAnimation(ScaleTransform.ScaleYProperty, pulo.Clone());
+        }
+
+        public Task<EscolhaCemu> EsperarEscolha() => _escolha.Task;
+
+        // ---------- 2) esperar o Switch ----------
+        /// <summary>Espera alguém apertar A e diz em qual controle (-1 = teclado). ok = false: apertou B.</summary>
+        public Task<(bool ok, int slot)> EsperarControle(Func<string> situacao)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                Limpar();
+                Faixas("Conecte o GamePad", _jogo, AtalhosControle.Rotular("{A}  Começar (aperte no Switch)          {B}  Continuar como está"));
+                var chapa = Chapa(1240, 620);
+                var dp = new DockPanel { Margin = new Thickness(60, 46, 60, 40) };
+                var estado = T("", 30, new SolidColorBrush(Ciano), FontWeights.SemiBold); estado.Margin = new Thickness(0, 26, 0, 0);
+                DockPanel.SetDock(estado, Dock.Bottom); dp.Children.Add(estado);
+                var fig = new Image { Source = Figura(Cfg.IconeGamepad, CemuPadDesenhos.GamePad, 900), Width = 480, Margin = new Thickness(0, 0, 50, 0), VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(fig, Dock.Left); dp.Children.Add(fig);
+                var passos = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                int n = 1;
+                foreach (var p in new[] { "Abra o Moonlight no Switch", "Escolha este PC e depois “Desktop”", "Quando a imagem aparecer no Switch, aperte A nele" })
+                {
+                    var l = new DockPanel { Margin = new Thickness(0, 14, 0, 14) };
+                    var bola = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(28), Background = new SolidColorBrush(Ciano), Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
+                    var num = T((n++).ToString(), 30, Brushes.White, FontWeights.Bold); num.VerticalAlignment = VerticalAlignment.Center; bola.Child = num;
+                    l.Children.Add(bola);
+                    var tx = T(p, 32, Escuro, FontWeights.Normal); tx.TextAlignment = TextAlignment.Left; tx.HorizontalAlignment = HorizontalAlignment.Left; tx.VerticalAlignment = VerticalAlignment.Center;
+                    l.Children.Add(tx);
+                    passos.Children.Add(l);
+                }
+                dp.Children.Add(passos);
+                chapa.Child = dp;
+                _palco.Children.Add(chapa);
+
+                // situação do Sunshine: lida fora da tela, a cada 1,5 s
+                estado.Text = " ";
+                _ = Task.Run(async () =>
+                {
+                    while (!_espera.Task.IsCompleted)
+                    {
+                        string t; try { t = situacao?.Invoke() ?? ""; } catch { t = ""; }
+                        _ = Dispatcher.BeginInvoke(new Action(() => estado.Text = t));
+                        await Task.Delay(1500);
+                    }
+                });
+                _aoBotao = (slot, b) =>
+                {
+                    if (b is Botao.A or Botao.Start) { _aoBotao = null; _espera.TrySetResult((true, slot)); }
+                    else if (b == Botao.B) { _aoBotao = null; _espera.TrySetResult((false, -1)); }
+                };
+            });
+            return _espera.Task;
+        }
+
+        static Border Chapa(double w, double h) => new()
+        {
+            Width = w, Height = h, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.White, Margin = new Thickness(0, 105, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Background = Cor("#F4FFFFFF"),
+            Effect = new DropShadowEffect { Color = Color.FromRgb(0x2A, 0x6F, 0x86), BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
+        };
+
+        // ---------- 3) carregando / avisos / monitor do GamePad ----------
+        public void Carregar(string texto)
+        {
+            Limpar();
+            var chapa = Chapa(820, 420); chapa.Margin = new Thickness(0);
+            var p = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var bolinhas = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 44) };
+            for (int i = 0; i < 4; i++)
+            {
+                var b = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Margin = new Thickness(12), Background = new SolidColorBrush(Ciano), Opacity = 0.2 };
+                b.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(420)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromMilliseconds(i * 170) });
+                bolinhas.Children.Add(b);
+            }
+            p.Children.Add(bolinhas);
+            p.Children.Add(T(texto, 42, Escuro, FontWeights.SemiBold));
+            chapa.Child = p;
+            _palco.Children.Add(chapa);
+        }
+
+        public void Avisar(string texto)
+        {
+            Limpar();
+            var chapa = Chapa(1100, 420); chapa.Margin = new Thickness(0);
+            var t = T(texto, 38, Escuro, FontWeights.SemiBold); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(60);
+            chapa.Child = t;
+            _palco.Children.Add(chapa);
+        }
+
+        public void MostrarPronto()
+        {
+            Limpar();
+            var p = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            p.Children.Add(new Image { Source = Figura(Cfg.IconeGamepad, CemuPadDesenhos.GamePad, 900), Width = 760 });
+            var faixa = new Border { Background = Cor("#E6FFFFFF"), CornerRadius = new CornerRadius(36), Padding = new Thickness(60, 26, 60, 30), Margin = new Thickness(0, 50, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+            var t = new StackPanel();
+            t.Children.Add(T("Esta é a tela do GamePad", 52, Escuro, FontWeights.SemiBold));
+            t.Children.Add(T("Está vendo isto no Switch? Aperte A para começar", 34, new SolidColorBrush(Ciano), FontWeights.SemiBold));
+            faixa.Child = t;
+            p.Children.Add(faixa);
+            _palco.Children.Add(p);
+        }
+    }
+}

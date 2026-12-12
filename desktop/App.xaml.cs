@@ -81,6 +81,9 @@ namespace GameModeHub
             ModeService.Inicializar();
             SystemService.SincronizarIniciarComWindows();
             HdrJogosService.Iniciar();   // NOVO 4.8: HDR automático quando um jogo abre (3.4.29: também na Lite)
+#if !LITE
+            CemuPadService.Iniciar();    // 3.4.33: addon "GamePad do Cemu" (só vigia se o addon oficial estiver instalado)
+#endif
 
             // serviços
             IniciarServidor();
@@ -304,6 +307,7 @@ namespace GameModeHub
             try
             {
 #if !LITE
+                if (_donoDoMutex) CemuPadService.Parar();   // 3.4.33: nunca deixa o jogo pausado nem o som mudo
                 ComponenteService.Parar();      // NOVO 4.4: desliga programas integrados (ex.: motor do EmuSync)
 #endif
                 if (_donoDoMutex) HdrJogosService.Parar();   // NOVO 4.8: não deixa o HDR ligado

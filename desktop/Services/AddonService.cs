@@ -51,7 +51,7 @@ namespace GameModeHub.Services
     //
     // ---- ITENS (ItemAddon.Tipo) ----
     //   texto | botao | link | temas (lista de temas do addon) | editorCores (editor do tema personalizado)
-    //   temasPacotes (gerenciador + loja de temas .gmhtema) | limpeza (addon Limpeza — SÓ oficiais)
+    //   temasPacotes (gerenciador + loja de temas .gmhtema) | limpeza (addon Limpeza — SÓ oficiais) | cemupad (addon GamePad do Cemu — SÓ oficiais)
     // ---- AÇÕES (AcaoAddon.Tipo): o usuário SEMPRE confirma antes de rodar ----
     //   abrir (programa/arquivo/link) | modo (ativa um modo do GameModeHub) | restaurar (volta ao desktop) | tecla (envia atalho)
     //   texto (digita) | midia (play/pausa/…) | volume | http (chamada à própria máquina/rede local, ver HttpLocal)

@@ -94,6 +94,8 @@ namespace GameModeHub.Core
         public Dictionary<string, bool> LimpezaOpcoes { get; set; } = new();
         /// <summary>NOVO 4.8: HDR automático quando um jogo abre.</summary>
         public HdrJogosConfig HdrJogos { get; set; } = new();
+        /// <summary>3.4.33: addon "GamePad do Cemu" (Services/CemuPadService.cs).</summary>
+        public CemuPadConfig CemuPad { get; set; } = new();
         public Dictionary<string, string> TelasConhecidas { get; set; } = new();
         public Dictionary<string, PerfilModel> Perfis { get; set; } = new();
     }
@@ -136,6 +138,27 @@ namespace GameModeHub.Core
         public Dictionary<string, bool> Jogos { get; set; } = new();
         /// <summary>Telas em que o HDR foi ligado por causa de um jogo e ainda precisa ser desligado.</summary>
         public List<string> TelasLigadas { get; set; } = new();
+    }
+
+    /// <summary>3.4.33: addon "GamePad do Cemu": tela de escolha Pro Controller / GamePad quando um jogo abre no Cemu.</summary>
+    public class CemuPadConfig
+    {
+        public bool Ativo { get; set; } = true;
+        /// <summary>Tela (monitorDevicePath) que recebe a imagem do GamePad. "" = a que o Sunshine transmite ou a segunda tela.</summary>
+        public string Monitor { get; set; } = "";
+        /// <summary>Nome do perfil de controle do Cemu. "" = achar sozinho; "-" = não trocar.</summary>
+        public string PerfilPro { get; set; } = "";
+        public string PerfilGamepad { get; set; } = "";
+        /// <summary>Espera a pessoa apertar A no Switch antes de começar.</summary>
+        public bool EsperarSwitch { get; set; } = true;
+        public bool ApagarMonitorDepois { get; set; } = true;
+        public string Fundo { get; set; } = "";
+        public string Musica { get; set; } = "";
+        public int Volume { get; set; } = 70;
+        public string IconePro { get; set; } = "";
+        public string IconeGamepad { get; set; } = "";
+        /// <summary>Cemu.exe (guardado sozinho quando o Cemu é visto aberto; serve para achar a pasta portátil).</summary>
+        public string CemuExe { get; set; } = "";
     }
 
     public class DispositivoPareado

@@ -290,6 +290,52 @@ namespace GameModeHub.Services
             }
         }
 
+        // ---------- 3.4.33: usados pelo addon "GamePad do Cemu" ----------
+        private static bool ModoDaTela(string path, PATH_INFO[] paths, MODE_INFO[] modos, out int idx)
+        {
+            idx = -1;
+            foreach (var p in paths)
+            {
+                if (!string.Equals(NomeDoAlvo(p.targetInfo).path, path, StringComparison.OrdinalIgnoreCase)) continue;
+                int i = (int)p.sourceInfo.modeInfoIdx;
+                if (i < 0 || i >= modos.Length || modos[i].infoType != 1) return false;
+                idx = i; return true;
+            }
+            return false;
+        }
+
+        /// <summary>Posição e tamanho (em pixels) de uma tela acesa. null = apagada ou desconectada.</summary>
+        public static (int x, int y, int w, int h)? Retangulo(string path)
+        {
+            lock (_lock)
+            {
+                if (!Consulta(QDC_ONLY_ACTIVE, out var paths, out var modos) || !ModoDaTela(path, paths, modos, out int i)) return null;
+                return ((int)(modos[i].u1 >> 32), (int)(modos[i].u2 & 0xFFFFFFFF), (int)(modos[i].u0 & 0xFFFFFFFF), (int)(modos[i].u0 >> 32));
+            }
+        }
+
+        /// <summary>Faz esta tela ser a principal (posição 0,0) sem apagar nem acender nenhuma.</summary>
+        public static bool TornarPrincipal(string path, bool soValidar = false)
+        {
+            lock (_lock)
+            {
+                if (!Consulta(QDC_ONLY_ACTIVE, out var paths, out var modos) || !ModoDaTela(path, paths, modos, out int alvo)) return false;
+                int dx = (int)(modos[alvo].u1 >> 32), dy = (int)(modos[alvo].u2 & 0xFFFFFFFF);
+                if (dx == 0 && dy == 0) return true;
+                for (int i = 0; i < modos.Length; i++)
+                {
+                    if (modos[i].infoType != 1) continue;
+                    int x = (int)(modos[i].u1 >> 32) - dx, y = (int)(modos[i].u2 & 0xFFFFFFFF) - dy;
+                    modos[i].u1 = (modos[i].u1 & 0xFFFFFFFFL) | ((long)x << 32);
+                    modos[i].u2 = (modos[i].u2 & unchecked((long)0xFFFFFFFF00000000)) | (uint)y;
+                }
+                int r = SetDisplayConfig((uint)paths.Length, paths, (uint)modos.Length, modos,
+                    (soValidar ? SDC_VALIDATE : SDC_APPLY | SDC_SAVE_TO_DB) | SDC_USE_SUPPLIED | SDC_ALLOW_CHANGES);
+                if (r != 0) Log.Warn("Trocar a tela principal: código " + r);
+                return r == 0;
+            }
+        }
+
         /// <summary>Botão de pânico: acende todas as telas conectadas (estender).</summary>
         public static (bool ok, string msg) AcenderTodas()
         {
