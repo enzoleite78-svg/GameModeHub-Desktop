@@ -1,7 +1,7 @@
 // ======================================================================================================
 //  ARQUIVO: Services/HomeControle.cs
 //  O botao HOME da Segunda Tela (3.4.37). O HOME do Switch nao sai do Switch; aqui um jeito facil de apertar no controle faz o papel dele: segurar o "menos" (ou os dois analogicos) por 1 segundo.
-//  O botao Guia/HOME de um controle do PC tambem vale (toque curto). Le os QUATRO controles: o do Switch quase nunca e o primeiro. Quem chama: SegundaTelaService (so com um jogo aberto).
+//  O botao Guia/HOME de um controle do PC tambem vale, e e o principal (3.4.39): um toque. O "menos" fica para o Switch e para controles em que o HOME nao chega ao PC. Le os QUATRO controles: o do Switch quase nunca e o primeiro. Quem chama: SegundaTelaService (so com um jogo aberto).
 //  Teste sem controle: GMH_CONTROLE_TESTE=<arquivo> com o numero dos botoes apertados (mascara XInput) faz o papel do controle 1.
 // ======================================================================================================
 using System;
@@ -13,13 +13,13 @@ namespace GameModeHub.Services
 {
     public static class HomeControle
     {
-        public const string Menos = "menos", Analogicos = "analogicos";
-        const int SegurarMs = 1000;
+        public const string Menos = "menos", Analogicos = "analogicos", SoHome = "home";
+        const int SegurarMs = 1000, GuiaMaxMs = 3000;
         const ushort Guia = (ushort)Botao.Guia;
 
         static string Modo => ConfigService.Atual.SegundaTela.Home;
-        public static bool Ligado => Modo is Menos or Analogicos;
-        static ushort Combo => Modo == Analogicos ? (ushort)(Botao.L3 | Botao.R3) : (ushort)Botao.Back;
+        public static bool Ligado => Modo is Menos or Analogicos or SoHome;
+        static ushort Combo => Modo switch { Analogicos => (ushort)(Botao.L3 | Botao.R3), Menos => (ushort)Botao.Back, _ => ushort.MaxValue };
 
         static readonly bool[] _livre = new bool[4];            // já soltou tudo desde a última vez
         static readonly DateTime[] _combo = new DateTime[4], _guia = new DateTime[4];
@@ -66,11 +66,11 @@ namespace GameModeHub.Services
             {
                 if (!Ler(i, out var b)) { _livre[i] = false; _combo[i] = _guia[i] = default; continue; }
                 if (!_livre[i]) { _livre[i] = b == 0; continue; }
-                // Guia: toque curto, ao soltar (segurar 3,5 s continua abrindo o Modo TV)
-                if ((b & Guia) != 0) { if (_guia[i] == default) _guia[i] = agora; }
+                // Guia: um toque, ao soltar (segurar 3,5 s continua abrindo o Modo TV). Junto com outro botão é um atalho do app: não conta.
+                if ((b & Guia) != 0) { if (b != Guia) _guia[i] = agora.AddHours(-1); else if (_guia[i] == default) _guia[i] = agora; }
                 else if (_guia[i] != default)
                 {
-                    bool curto = (agora - _guia[i]).TotalMilliseconds < SegurarMs; _guia[i] = default;
+                    bool curto = (agora - _guia[i]).TotalMilliseconds < GuiaMaxMs; _guia[i] = default;
                     if (curto) return true;
                 }
                 // a sequência: exatamente esses botões, para não atrapalhar os atalhos do app

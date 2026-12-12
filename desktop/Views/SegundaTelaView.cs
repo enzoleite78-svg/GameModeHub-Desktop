@@ -123,12 +123,12 @@ namespace GameModeHub.Views
 
             tela.Children.Add(Rotulo("BOTÃO HOME"));
             var c4 = new StackPanel();
-            c4.Children.Add(Sub("O HOME do Switch abre o menu do próprio Switch e não chega ao PC. Durante um jogo, use este jeito no lugar dele: o jogo pausa e aparece na TV um menu com “Continuar”, “Fechar o jogo” e “Botões extras”, e a bateria do controle no alto.", new Thickness(0, 0, 0, 10)));
+            c4.Children.Add(Sub("Durante um jogo, aperte o HOME (ou Guia) do controle: o jogo pausa e aparece na TV um menu com “Continuar”, “Fechar o jogo” e “Botões extras”, e a bateria do controle no alto.", new Thickness(0, 0, 0, 10)));
             var cbHome = Lista("Como apertar o HOME");
-            Encher(cbHome, new List<Op> { new(HomeControle.Menos, "Segurar o − (menos) por 1 segundo"), new(HomeControle.Analogicos, "Segurar os dois analógicos por 1 segundo"), new("", "Desligado") }, Cfg.Home);
+            Encher(cbHome, new List<Op> { new(HomeControle.Menos, "HOME do controle, ou segurar o − por 1 segundo"), new(HomeControle.Analogicos, "HOME do controle, ou segurar os dois analógicos"), new(HomeControle.SoHome, "Só o HOME do controle"), new("", "Desligado") }, Cfg.Home);
             cbHome.SelectionChanged += (s, e) => Salvar(() => Cfg.Home = Valor(cbHome));
             c4.Children.Add(Linha("Como apertar", cbHome));
-            c4.Children.Add(Sub("Funciona em qualquer controle ligado ao PC. O botão HOME (ou Guia) de um controle do PC também abre, com um toque curto.", new Thickness(0, 6, 0, 0)));
+            c4.Children.Add(Sub("O segundo jeito é para quando o HOME não chega ao PC: o do Switch, por exemplo, sempre abre o menu do próprio Switch. Se você abre os jogos pelo Boxshelf, o GameModeHub reabre o jogo sozinho no começo, para este menu abrir no lugar do menu dele.", new Thickness(0, 6, 0, 0)));
             var bh = Botao("▶  Ver o menu HOME", "BtnSecundario", () => Previa(SegundaTelaService.Cemu, true)); bh.HorizontalAlignment = HorizontalAlignment.Left; bh.Margin = new Thickness(0, 12, 0, 0);
             c4.Children.Add(bh);
             tela.Children.Add(Cartao(c4));

@@ -51,6 +51,15 @@ namespace GameModeHub.Services
         public override JanelaWin JanelaDois(int pid) => SegundaTelaService.Janelas(pid).FirstOrDefault(j => RxDois.IsMatch(j.Titulo));
 
         // ---------- plano ----------
+        public override PlanoTela ReabrirIgual(int pid, string exe, JogoAberto jogo)
+        {
+            var arq = Config(exe); var jogoArq = ArquivoDoJogo(pid);
+            if (jogoArq == "" || !File.Exists(arq)) return null;
+            var linhas = File.ReadAllLines(arq).ToList(); var muda = new Dictionary<string, string>();
+            Anotar(linhas, muda, "UI", "fullscreen");   // o "-f" ficaria gravado quando o Azahar fecha
+            return new PlanoTela(() => Gravar(arq, muda), new List<string> { "-f", jogoArq });
+        }
+
         public override PlanoTela Planejar(int pid, string exe, JogoAberto jogo, bool duas, int slot, string monitor)
         {
             var arq = Config(exe);

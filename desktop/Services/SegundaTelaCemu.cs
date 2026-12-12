@@ -52,6 +52,8 @@ namespace GameModeHub.Services
         /// <summary>A segunda tela do Cemu. O título muda com o idioma ("GamePad View", "Tela do GamePad"…), mas sempre tem "- FPS:" e nunca o código do jogo.</summary>
         public override JanelaWin JanelaDois(int pid) => SegundaTelaService.Janelas(pid).FirstOrDefault(j => !j.Titulo.Contains("[TitleId") && !j.Titulo.StartsWith("Cemu ") && (j.Titulo.Contains("- FPS:") || j.Titulo.StartsWith("GamePad View")));
 
+        public override PlanoTela ReabrirIgual(int pid, string exe, JogoAberto jogo) => new(() => { }, Argumentos(pid, jogo.Id));
+
         public override PlanoTela Planejar(int pid, string exe, JogoAberto jogo, bool duas, int slot, string monitor)
         {
             // precisa reabrir? só se o controle ou a segunda tela estiverem diferentes do que foi escolhido

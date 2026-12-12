@@ -93,6 +93,8 @@ namespace GameModeHub.Services
         public abstract int Volume { get; set; }
         public abstract TemaTela Tema { get; }
         public abstract void GuardarExe(string exe);
+        /// <summary>Reabrir sem mudar nada, só para o jogo deixar de ser "da estante" (veja EraDaEstante). null = não deu para descobrir o jogo.</summary>
+        public abstract PlanoTela ReabrirIgual(int pid, string exe, JogoAberto jogo);
         /// <summary>Compara o que está valendo com o que foi escolhido. null = já está tudo certo. InvalidOperationException = aviso para a pessoa.</summary>
         public abstract PlanoTela Planejar(int pid, string exe, JogoAberto jogo, bool duas, int slot, string monitor);
         /// <summary>Devolve os arquivos do emulador. Só com ele fechado (ele regrava as configurações ao sair).</summary>
@@ -361,7 +363,7 @@ namespace GameModeHub.Services
         {
             Log.Info($"Segunda Tela: jogo aberto no {emu.Nome}: {jogo.Nome}");
             Dizer("Escolhendo: " + jogo.Nome);
-            Estado.Emulador = emu.Id; _quemAbriu = IntPtr.Zero; _reabriu = false;
+            Estado.Emulador = emu.Id; _quemAbriu = IntPtr.Zero; _reabriu = false; _daEstante = EraDaEstante(pid);
             var exe = ProcessService.CaminhoDoProcesso(pid);
             if (exe.Length > 0) emu.GuardarExe(exe);
             var chave = emu.Id + ":" + jogo.Id;
@@ -394,6 +396,7 @@ namespace GameModeHub.Services
                 }
                 Log.Info("Segunda Tela: escolha = " + escolha + (lembrada != null ? " (lembrada)" : ""));
                 if (escolha != EscolhaTela.SemMudar) Aplicar(emu, escolha == EscolhaTela.Duas, pid, exe, jogo);
+                if (!_parar && !_reabriu && _daEstante && emu.ReabrirIgual(pid, exe, jogo) is { } igual) { NaTela(() => _janela.Carregar("Abrindo…")); Reabrir(emu, pid, exe, jogo, igual); }
             }
             finally
             {
@@ -458,6 +461,7 @@ namespace GameModeHub.Services
             PlanoTela plano;
             try { plano = emu.Planejar(pid, exe, jogo, duas, slot, monitor); }
             catch (InvalidOperationException ex) { Log.Warn("Segunda Tela: " + ex.Message); Avisar(ex.Message); return; }
+            if (_daEstante) plano ??= emu.ReabrirIgual(pid, exe, jogo);
             if (plano != null) { if (!Reabrir(emu, pid, exe, jogo, plano)) return; }
             else SoltarJogo();
 
@@ -753,14 +757,22 @@ namespace GameModeHub.Services
             finally { Marshal.FreeHGlobal(buf); Native.CloseHandle(h); }
         }
 
+        static bool _daEstante;
+
+        /// <summary>
+        /// A estante Boxshelf tem um menu HOME próprio, no mesmo botão, e só larga o controle quando o jogo que ELA abriu termina (3.4.39). Com o nosso HOME ligado, o jogo é sempre reaberto por nós:
+        /// assim abre o nosso menu, e não o dela. Antes isso só acontecia quando havia algo para mudar, e às vezes vinha um menu, às vezes o outro.
+        /// </summary>
+        static bool EraDaEstante(int pid) => HomeControle.Ligado && QuemAbriu(pid).StartsWith("boxshelf");
+
         static void MenuHome(EmuDuasTelas emu)
         {
             // só com o jogo na frente: segurar o − em outro programa não abre nada
             Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out uint dono);
             int pid = (int)dono;
             if (!Pids(emu, Abertos()).Contains(pid) || emu.Jogo(pid) is not { } jogo) return;
-            // o Boxshelf já tem um menu HOME com o mesmo botão; ele só some quando o jogo precisou reabrir
-            if (QuemAbriu(pid).StartsWith("boxshelf")) return;
+            // não deu para reabrir: quem atende é o menu da estante (dois menus lendo o mesmo controle seria pior)
+            if (EraDaEstante(pid)) { Log.Info("Segunda Tela: HOME: este jogo ainda é do Boxshelf; vale o menu dele"); return; }
             Interlocked.Increment(ref _guarda);
             if (Estado.Vazio) Estado.Emulador = emu.Id;
             Log.Info("Segunda Tela: menu HOME");
