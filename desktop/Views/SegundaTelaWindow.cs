@@ -1,13 +1,14 @@
 // ======================================================================================================
 //  ARQUIVO: Views/SegundaTelaWindow.cs
 //  Tela cheia da SEGUNDA TELA: escolher uma ou duas telas (os cartoes vem do emulador: Wii U = Pro Controller/GamePad, 3DS = so na TV/segunda tela), esperar o Switch conectar e "carregando". Toca a musica escolhida (MP3) em repeticao.
-//  Tambem e o MENU HOME (home = true; 3.4.37): Continuar ou Fechar o jogo, com o jogo pausado.
+//  Tambem e o MENU HOME (home = true; 3.4.37): Continuar, Fechar o jogo ou Botoes extras, com o jogo pausado. A bateria e os botoes extras ficam em SegundaTelaWindow.Extras.cs.
 //  A mesma classe serve para a janela do monitor da segunda tela (principal = false): so mostra avisos, sem musica nem botoes.
 //  Le os 4 controles direto (XInput) para saber QUAL controle apertou A: assim o Switch e reconhecido mesmo se nao for o "Controller 1". Botao Y (tecla Y) = lembrar a escolha deste jogo. Quem usa: SegundaTelaService e SegundaTelaView (previa).
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -25,12 +26,9 @@ using GameModeHub.Services;
 
 namespace GameModeHub.Views
 {
-    public sealed class SegundaTelaWindow : Window
+    public sealed partial class SegundaTelaWindow : Window
     {
         #region Windows
-        [StructLayout(LayoutKind.Sequential)] struct GAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
-        [StructLayout(LayoutKind.Sequential)] struct STATE { public uint Packet; public GAMEPAD Pad; }
-        [DllImport("xinput1_4.dll")] static extern int XInputGetState(int slot, out STATE s);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr depois, int x, int y, int w, int a, uint flags);
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
         #endregion
@@ -48,7 +46,7 @@ namespace GameModeHub.Views
         readonly Grid _palco = new() { Width = 1920, Height = 1080 };
         MediaPlayer _musica;
         readonly DispatcherTimer _leitor = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(16) };
-        readonly ushort[] _antes = new ushort[4]; readonly bool[] _solto = new bool[4];
+        readonly int[] _antes = new int[4]; readonly bool[] _solto = new bool[4];
         Action<int, Botao> _aoBotao;                   // (número do controle, botão); -1 = teclado
         bool _encerrando, _escolhido;
         TaskCompletionSource<EscolhaTela> _escolha = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -57,10 +55,12 @@ namespace GameModeHub.Views
         /// <summary>A pessoa marcou "sempre assim neste jogo" (botão Y).</summary>
         public bool LembrarEscolha { get; private set; }
 
+        /// <param name="jogoId">"cemu:…": para os botões extras valerem só neste jogo. "" = sem jogo.</param>
+        /// <param name="soExtras">Abre direto nos botões extras (pela aba Segunda Tela).</param>
         /// <param name="perguntar">false = já abre em "carregando" (a escolha deste jogo está lembrada, ou é um teste de conexão).</param>
-        public SegundaTelaWindow(EmuDuasTelas emu, string jogo, (int x, int y, int w, int h)? retangulo, bool principal, bool perguntar = true, bool home = false)
+        public SegundaTelaWindow(EmuDuasTelas emu, string jogo, (int x, int y, int w, int h)? retangulo, bool principal, bool perguntar = true, bool home = false, string jogoId = "", bool soExtras = false)
         {
-            _emu = emu; _tema = emu.Tema; _jogo = jogo; _ret = retangulo; _principal = principal; _home = home;
+            _emu = emu; _tema = emu.Tema; _jogo = jogo; _ret = retangulo; _principal = principal; _home = home; _jogoId = jogoId; _soExtras = soExtras;
             Title = home ? "Menu HOME" : principal ? "Escolha como jogar" : "Segunda Tela";
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
             ShowActivated = principal; Background = Brushes.White; Cursor = Cursors.Arrow;
@@ -78,7 +78,7 @@ namespace GameModeHub.Views
             PreviewKeyDown += AoTeclar;
             Closing += (s, e) => { if (!_encerrando) { e.Cancel = true; Desistir(); } };   // Alt+F4 = seguir sem mudar nada
             _leitor.Tick += (s, e) => LerControles();
-            if (!principal) MostrarPronto(); else if (perguntar) MontarEscolha(); else Carregar("Abrindo…");
+            if (!principal) MostrarPronto(); else if (soExtras) AbrirExtras(); else if (perguntar) MontarEscolha(); else Carregar("Abrindo…");
         }
 
         // ---------- abrir, posicionar, fechar ----------
@@ -89,6 +89,7 @@ namespace GameModeHub.Views
             if (!_principal) return;
             TrazerParaFrente();
             _leitor.Start();
+            ProcurarControles();
             if (comMusica) Tocar();
         }
 
@@ -149,26 +150,39 @@ namespace GameModeHub.Views
         }
 
         // ---------- entrada ----------
+        static readonly (int bit, string nome)[] Imitaveis = Enum.GetValues<Botao>().Where(b => b != Botao.Guia && b != 0).Select(b => ((int)b, b.ToString())).Append((GamepadService.LT, "LT")).Append((GamepadService.RT, "RT")).ToArray();
+
         void LerControles()
         {
             for (int i = 0; i < 4; i++)
             {
-                if (XInputGetState(i, out var s) != 0) { _solto[i] = false; _antes[i] = 0; continue; }
-                ushort b = s.Pad.Buttons;
-                if (_home && GamepadService.Botoes(i, out var g)) b |= (ushort)(g & (ushort)Botao.Guia);
-                if (s.Pad.LX < -16000) b |= (ushort)Botao.Esq; else if (s.Pad.LX > 16000) b |= (ushort)Botao.Dir;
+                if (!GamepadService.Tudo(i, out int b, out int lx, out int ly)) { _solto[i] = false; _antes[i] = 0; continue; }
+                if (!_home) b &= ~(int)Botao.Guia;
+                if (_capturar == null)   // o analógico esquerdo também anda pelo menu
+                {
+                    if (lx < -16000) b |= (int)Botao.Esq; else if (lx > 16000) b |= (int)Botao.Dir;
+                    else if (ly > 16000) b |= (int)Botao.Cima; else if (ly < -16000) b |= (int)Botao.Baixo;
+                }
                 if (!_solto[i]) { if (b == 0) _solto[i] = true; _antes[i] = b; continue; }   // só conta o que for apertado DEPOIS de soltar
                 int novos = b & ~_antes[i];
                 _antes[i] = b;
-                foreach (var bt in new[] { Botao.Esq, Botao.Dir, Botao.A, Botao.Start, Botao.B, Botao.Y, Botao.Guia }) if ((novos & (ushort)bt) != 0) _aoBotao?.Invoke(i, bt);
+                if (novos == 0) continue;
+                if (_capturar != null)
+                {
+                    foreach (var (bit, nome) in Imitaveis) if ((novos & bit) != 0) { _capturar(nome); return; }
+                    continue;
+                }
+                foreach (var bt in new[] { Botao.Esq, Botao.Dir, Botao.Cima, Botao.Baixo, Botao.LB, Botao.RB, Botao.X, Botao.A, Botao.Start, Botao.B, Botao.Y, Botao.Guia })
+                    if ((novos & (int)bt) != 0) { _aoBotao?.Invoke(i, bt); if (_capturar != null) return; }
             }
         }
 
         void AoTeclar(object s, KeyEventArgs e)
         {
-            Botao? b = e.Key switch { Key.Left => Botao.Esq, Key.Right => Botao.Dir, Key.Enter or Key.Space => Botao.A, Key.Escape or Key.Back => Botao.B, Key.Y => Botao.Y, _ => null };
+            Botao? b = e.Key switch { Key.Left => Botao.Esq, Key.Right => Botao.Dir, Key.Up => Botao.Cima, Key.Down => Botao.Baixo, Key.PageUp => Botao.LB, Key.PageDown => Botao.RB, Key.X or Key.Delete => Botao.X, Key.Enter or Key.Space => Botao.A, Key.Escape or Key.Back => Botao.B, Key.Y => Botao.Y, _ => null };
             if (b == null || e.IsRepeat) return;
             e.Handled = true;
+            if (_capturar != null) { _capturar(b == Botao.B ? null : b.ToString()); return; }   // Esc cancela
             _aoBotao?.Invoke(-1, b.Value);
         }
 
@@ -192,7 +206,7 @@ namespace GameModeHub.Views
             return padrao();
         }
 
-        void Limpar() { _aoBotao = null; _palco.Children.Clear(); }
+        void Limpar() { _aoBotao = null; _cantoBateria = null; _palco.Children.Clear(); }
 
         /// <summary>Faixa de cima e de baixo, brancas e translúcidas: o texto continua legível com qualquer papel de fundo.</summary>
         void Faixas(string titulo, string sub, params (string simbolo, string texto, Action acao)[] rodape)
@@ -241,23 +255,25 @@ namespace GameModeHub.Views
         readonly List<(Button botao, Border anel, ScaleTransform escala, EscolhaTela escolha)> _cartoes = new();
         int _foco;
 
-        void MontarEscolha()
+        void MontarEscolha(int foco = 0)
         {
             Limpar(); _cartoes.Clear();
-            if (_home) Faixas("Menu HOME", _jogo + "  ·  pausado",
-                ("◀ ▶", "Mudar", () => _aoBotao?.Invoke(-1, _foco == 0 ? Botao.Dir : Botao.Esq)), Comando(Botao.A, "Escolher"), Comando(Botao.B, "Voltar ao jogo"));
+            if (_home) Faixas("Menu HOME", _jogo + (_jogoId.Length > 0 ? "  ·  pausado" : ""),
+                ("◀ ▶", "Mudar", () => _aoBotao?.Invoke(-1, _foco == _cartoes.Count - 1 ? Botao.Esq : Botao.Dir)), Comando(Botao.A, "Escolher"), Comando(Botao.B, "Voltar ao jogo"));
             else Faixas("Como você quer jogar?", _jogo,
-                ("◀ ▶", "Mudar", () => _aoBotao?.Invoke(-1, _foco == 0 ? Botao.Dir : Botao.Esq)), Comando(Botao.A, "Escolher"), Comando(Botao.Y, "Lembrar"), Comando(Botao.B, "Continuar como está"));
-            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 26, 0, 0) };
+                ("◀ ▶", "Mudar", () => _aoBotao?.Invoke(-1, _foco == _cartoes.Count - 1 ? Botao.Esq : Botao.Dir)), Comando(Botao.A, "Escolher"), Comando(Botao.Y, "Lembrar"), Comando(Botao.B, "Continuar como está"));
+            if (_home) _palco.Children.Add(CantoBateria());
+            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, _home ? 80 : 26, 0, 0) };
             linha.Children.Add(_home ? Cartao(EscolhaTela.SemMudar, new CartaoTela("Continuar", "Voltar ao jogo", "", () => SegundaTelaDesenhos.Continuar(_emu.Id == "3ds"), "")) : Cartao(EscolhaTela.Uma, _emu.Uma));
             linha.Children.Add(_home ? Cartao(EscolhaTela.Fechar, new CartaoTela("Fechar o jogo", "Salve dentro do jogo antes", "", SegundaTelaDesenhos.Fechar, "")) : Cartao(EscolhaTela.Duas, _emu.Duas));
+            if (_home) linha.Children.Add(Cartao(EscolhaTela.Extras, new CartaoTela("Botões extras", "Programar os botões de trás", "", () => SegundaTelaDesenhos.ControleExtras(-1, TomClaro, Tom), "")));
             _palco.Children.Add(linha);
             if (!_home) _palco.Children.Add(MontarLembrar());
-            _foco = 0; _mouseAntes = System.Windows.Forms.Cursor.Position; Destacar();
+            _foco = foco; _mouseAntes = System.Windows.Forms.Cursor.Position; Destacar();
             _aoBotao = (slot, b) =>
             {
-                if (b == Botao.Esq) { _foco = 0; Destacar(); }
-                else if (b == Botao.Dir) { _foco = 1; Destacar(); }
+                if (b == Botao.Esq) { _foco = Math.Max(0, _foco - 1); Destacar(); }
+                else if (b == Botao.Dir) { _foco = Math.Min(_cartoes.Count - 1, _foco + 1); Destacar(); }
                 else if (b == Botao.Y) { if (!_home) AlternarLembrar(); }
                 else if (b is Botao.A or Botao.Start) Escolher(_cartoes[_foco].escolha);
                 else if (b is Botao.B or Botao.Guia) { _aoBotao = null; _escolha.TrySetResult(EscolhaTela.SemMudar); }
@@ -292,7 +308,7 @@ namespace GameModeHub.Views
         {
             var (nome, sub) = (dados.Nome, dados.Sub);
             var figura = Figura(dados.ImagemPropria, dados.Desenho, 900);
-            var conteudo = new Grid { Width = 700, Height = 600 };
+            var conteudo = new Grid { Width = _home ? 520 : 700, Height = _home ? 540 : 600 };
             var escala = new ScaleTransform(1, 1);
             var anel = new Border { CornerRadius = new CornerRadius(54), BorderThickness = new Thickness(10), BorderBrush = new SolidColorBrush(TomClaro), Margin = new Thickness(-16), Opacity = 0, Effect = new DropShadowEffect { Color = TomClaro, BlurRadius = 46, ShadowDepth = 0, Opacity = 1 } };
             var chapa = new Border
@@ -314,7 +330,7 @@ namespace GameModeHub.Views
 
             // botão sem moldura própria: o desenho todo é o cartão
             var molde = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
-            var b = new Button { Content = conteudo, Template = molde, Margin = new Thickness(50, 0, 50, 0), RenderTransform = escala, RenderTransformOrigin = new Point(0.5, 0.5), Focusable = false, Cursor = Cursors.Hand };
+            var b = new Button { Content = conteudo, Template = molde, Margin = new Thickness(_home ? 34 : 50, 0, _home ? 34 : 50, 0), RenderTransform = escala, RenderTransformOrigin = new Point(0.5, 0.5), Focusable = false, Cursor = Cursors.Hand };
             AutomationProperties.SetName(b, nome);
             int i = _cartoes.Count;
             // só conta se o mouse ANDOU: parado em cima do cartão quando a tela abre, ele não pode mudar a escolha de quem usa o controle
@@ -350,6 +366,7 @@ namespace GameModeHub.Views
         void Escolher(EscolhaTela e)
         {
             if (_escolhido) return;
+            if (e == EscolhaTela.Extras) { AbrirExtras(); return; }   // outra tela, sem sair do menu
             _escolhido = true; _aoBotao = null;
             var (_, anel, escala, _) = _cartoes[_foco];
             anel.BeginAnimation(OpacityProperty, null); anel.Opacity = 1;

@@ -27,7 +27,7 @@ using GameModeHub.Views;
 
 namespace GameModeHub.Services
 {
-    public enum EscolhaTela { SemMudar, Uma, Duas, Fechar }
+    public enum EscolhaTela { SemMudar, Uma, Duas, Fechar, Extras }
 
     /// <summary>Um jogo rodando num emulador. Id = código que não muda (serve para lembrar a escolha).</summary>
     public sealed record JogoAberto(IntPtr Janela, string Id, string Nome);
@@ -198,7 +198,8 @@ namespace GameModeHub.Services
             while (!_parar)
             {
                 try { Olhar(); } catch (Exception ex) { if (_parar) break; Log.Error("Segunda Tela", ex); Soltar(); }
-                if (!Vigiar && Estado.Vazio) break;
+                if (!_testando) try { ControlesExtras.Acompanhar(JogoAtual()); } catch (Exception ex) { Log.Warn("Controles: " + ex.Message); }
+                if (!Vigiar && Estado.Vazio) { ControlesExtras.Acompanhar(""); break; }
                 // emulador aberto esperando um jogo: olha rápido (o jogo pausa logo no começo); sem emulador: devagar
                 var jogando = HomeControle.Ligado && RecursosService.SegundaTelaLigada ? Emuladores.FirstOrDefault(e => e.Aberto && e.Ativo && e.Tratado != "") : null;
                 if (jogando == null) Thread.Sleep(Emuladores.Any(e => e.Aberto && e.Tratado == "") ? 300 : 900);
@@ -208,6 +209,9 @@ namespace GameModeHub.Services
             _vigia = null;
             Dizer("");
         }
+
+        /// <summary>"cemu:00050000…" do jogo aberto agora, "" = nenhum. É a chave das escolhas e dos botões extras por jogo.</summary>
+        static string JogoAtual() => Emuladores.FirstOrDefault(e => e.Aberto && e.Ativo && e.Tratado.Contains('|')) is { } e ? e.Id + ":" + e.Tratado.Split('|', 2)[1] : "";
 
         static void Recuperar()
         {
@@ -763,7 +767,7 @@ namespace GameModeHub.Services
             bool fechar = false;
             try
             {
-                NaTela(() => { _janela = new SegundaTelaWindow(emu, jogo.Nome, RetanguloDaJanela(jogo.Janela), true, true, true); _janela.Abrir(false); });
+                NaTela(() => { _janela = new SegundaTelaWindow(emu, jogo.Nome, RetanguloDaJanela(jogo.Janela), true, true, true, emu.Id + ":" + jogo.Id); _janela.Abrir(false); });
                 Thread.Sleep(120);
                 MutarJogo(pid);
                 PausarJogo(pid);

@@ -123,7 +123,7 @@ namespace GameModeHub.Views
 
             tela.Children.Add(Rotulo("BOTÃO HOME"));
             var c4 = new StackPanel();
-            c4.Children.Add(Sub("O HOME do Switch abre o menu do próprio Switch e não chega ao PC. Durante um jogo, use este jeito no lugar dele: o jogo pausa e aparece na TV um menu com “Continuar” e “Fechar o jogo”.", new Thickness(0, 0, 0, 10)));
+            c4.Children.Add(Sub("O HOME do Switch abre o menu do próprio Switch e não chega ao PC. Durante um jogo, use este jeito no lugar dele: o jogo pausa e aparece na TV um menu com “Continuar”, “Fechar o jogo” e “Botões extras”, e a bateria do controle no alto.", new Thickness(0, 0, 0, 10)));
             var cbHome = Lista("Como apertar o HOME");
             Encher(cbHome, new List<Op> { new(HomeControle.Menos, "Segurar o − (menos) por 1 segundo"), new(HomeControle.Analogicos, "Segurar os dois analógicos por 1 segundo"), new("", "Desligado") }, Cfg.Home);
             cbHome.SelectionChanged += (s, e) => Salvar(() => Cfg.Home = Valor(cbHome));
@@ -132,6 +132,14 @@ namespace GameModeHub.Views
             var bh = Botao("▶  Ver o menu HOME", "BtnSecundario", () => Previa(SegundaTelaService.Cemu, true)); bh.HorizontalAlignment = HorizontalAlignment.Left; bh.Margin = new Thickness(0, 12, 0, 0);
             c4.Children.Add(bh);
             tela.Children.Add(Cartao(c4));
+
+            tela.Children.Add(Rotulo("BOTÕES EXTRAS DO CONTROLE"));
+            var c6 = new StackPanel();
+            c6.Children.Add(Sub("Programe os dois botões de trás e os dois pequenos ao lado do LB e do RB, como no Switch 2: escolha o botão e aperte o que ele deve imitar. Aqui vale em todos os jogos; pelo menu HOME dá para mudar só num jogo.", new Thickness(0, 0, 0, 4)));
+            c6.Children.Add(Sub("Funciona com o GameSir G7 Pro 8K e o 8BitDo Ultimate 2 ligados neste PC (receptor ou cabo). A mudança fica gravada no controle.", new Thickness(0, 0, 0, 0)));
+            var be = Botao("🎮  Programar os botões extras", "BtnPrimario", () => Previa(SegundaTelaService.Cemu, true, true)); be.HorizontalAlignment = HorizontalAlignment.Left; be.Margin = new Thickness(0, 12, 0, 0);
+            c6.Children.Add(be);
+            tela.Children.Add(Cartao(c6));
 
             tela.Children.Add(Rotulo("MOONLIGHT E SUNSHINE (UMA VEZ SÓ)"));
             var c5 = new StackPanel();
@@ -298,10 +306,10 @@ namespace GameModeHub.Views
         }
 
         /// <summary>Mostra a tela de verdade (com a música, se houver), sem mexer no emulador nem nas telas.</summary>
-        async void Previa(EmuDuasTelas emu, bool home = false)
+        async void Previa(EmuDuasTelas emu, bool home = false, bool extras = false)
         {
             var b = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(_dono).Handle).Bounds;
-            var w = new SegundaTelaWindow(emu, "Prévia (nenhum jogo é pausado)", (b.X, b.Y, b.Width, b.Height), true, true, home);
+            var w = new SegundaTelaWindow(emu, "Prévia (nenhum jogo é pausado)", (b.X, b.Y, b.Width, b.Height), true, true, home, "", extras);
             try
             {
                 w.Abrir(!home);

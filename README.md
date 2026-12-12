@@ -44,6 +44,7 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - **Addons** (Padrão): loja de addons e de temas, Limpeza (BleachBit), temas e outros dentro do app. Os addons **não vêm no programa**: são baixados do GitHub e conferidos por hash e **assinatura digital** do criador.
 - **Temas**: Escuro, OLED, Azul, Claro e pacotes de vidro transparente.
 - **Segunda Tela** (Padrão): jogos de **Wii U** (Cemu) e **3DS** (Azahar) com duas telas: uma na TV e a outra no Switch, pelo Moonlight, ou em outro monitor. Quando um jogo abre, o app pausa, pergunta como você quer jogar e arruma controle e telas sozinho.
+- **Bateria e botões extras** (Padrão): o menu HOME da Segunda Tela mostra a bateria do controle e programa os botões de trás e os dois pequenos de cima do **GameSir G7 Pro 8K** e do **8BitDo Ultimate 2**, para um jogo só ou para todos.
 - **Opções de instalação** (Padrão): em Geral, ligue só o que usa (Sincronizações, Segunda Tela) e libere espaço.
 - **Sincronizar na nuvem** (Padrão): uma tela só, com abas, para os saves: a lista de jogos do EmuSync no visual do app (estado de cada jogo, sincronizar agora, automático), Emuladores, Saúde dos saves, Saves do 3DS e **RetroArch** (o RetroArch do Switch desbloqueado, do Steam Deck ou de outro PC guarda os saves no seu PC pela rede de casa, com a Sincronização na nuvem que já vem nele; dá para ligar às pastas do RetroArch do PC, e aí o save do Switch vai junto para os outros aparelhos pelo EmuSync).
 - **Emuladores** (Padrão): acha as pastas de save de uns 20 emuladores (RetroArch, Dolphin, PCSX2, PPSSPP, Azahar, Cemu, RPCS3, Ryujinx…), com tutorial para cada um, e liga cada pasta ao EmuSync com um clique (confere o conteúdo e faz cópia de segurança antes). Dá para acrescentar outros emuladores num arquivo de texto, sem programar.
@@ -82,6 +83,7 @@ O app do celular é assinado com uma chave privada que **não** está neste repo
 - **e_Almeida25** — criador e direção do projeto.
 - Desenvolvido com o **Claude Code** (Anthropic) e, no começo, com o Google Gemini.
 - Integrações de terceiros (cada uma com a licença do seu autor): [EmuSync](https://github.com/emu-sync/EmuSync), [BleachBit](https://github.com/bleachbit/bleachbit) (GPL-3.0), [term.ooo](https://term.ooo).
+- Comunicação com o 8BitDo Ultimate 2: baseada na documentação de [MiguelSanzBr/8bitdo-ultimate2-linux](https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux) (licença MIT). GameSir e 8BitDo são marcas dos seus donos; este projeto não tem ligação com elas.
 
 ## Licença
 

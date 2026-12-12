@@ -173,6 +173,8 @@ namespace GameModeHub.Core
         public bool ApagarMonitorDepois { get; set; } = true;
         /// <summary>Como apertar o HOME no controle: "menos" (segurar o −), "analogicos" (segurar L3 + R3) ou "" = desligado.</summary>
         public string Home { get; set; } = "menos";
+        /// <summary>Botões extras só de um jogo: "controle|emulador:jogo" → botão extra → botão que ele imita ("" = nenhum). "Em todos os jogos" não fica aqui: fica no próprio controle.</summary>
+        public Dictionary<string, Dictionary<string, string>> BotoesExtras { get; set; } = new();
         public string Fundo { get; set; } = "";
         public string Musica { get; set; } = "";
         public int Volume { get; set; } = 70;

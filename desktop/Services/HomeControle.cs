@@ -5,7 +5,6 @@
 //  Teste sem controle: GMH_CONTROLE_TESTE=<arquivo> com o numero dos botoes apertados (mascara XInput) faz o papel do controle 1.
 // ======================================================================================================
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using GameModeHub.Core;
@@ -24,8 +23,6 @@ namespace GameModeHub.Services
 
         static readonly bool[] _livre = new bool[4];            // já soltou tudo desde a última vez
         static readonly DateTime[] _combo = new DateTime[4], _guia = new DateTime[4];
-        static readonly string _teste = Environment.GetEnvironmentVariable("GMH_CONTROLE_TESTE") ?? "";
-        static ushort _ultimo;
 
         // a leitura tem a sua própria linha de execução: a vigia para uns instantes ao listar os programas, e um toque curto se perderia
         static readonly object _trava = new();
@@ -33,13 +30,7 @@ namespace GameModeHub.Services
         static Thread _leitura;
         static long _usadoEm;
 
-        static bool Ler(int i, out ushort b)
-        {
-            if (_teste == "") return GamepadService.Botoes(i, out b);
-            if (i == 0) try { if (ushort.TryParse(File.ReadAllText(_teste).Trim(), out var v)) _ultimo = v; } catch { }   // arquivo sendo escrito: vale o último
-            b = i == 0 ? _ultimo : (ushort)0;
-            return i == 0;
-        }
+        static bool Ler(int i, out ushort b) { bool ok = GamepadService.Tudo(i, out int t, out _, out _); b = (ushort)t; return ok; }
 
         /// <summary>Esquece o que está apertado: só conta o que for apertado depois de soltar.</summary>
         public static void Reiniciar() { lock (_trava) { for (int i = 0; i < 4; i++) { _livre[i] = false; _combo[i] = _guia[i] = default; } _pedido.Reset(); } }

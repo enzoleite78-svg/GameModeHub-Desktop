@@ -214,6 +214,47 @@ namespace GameModeHub.Views
             c.Pop();
         });
 
+        // ---------- 3.4.38: controle com botões extras ----------
+        /// <summary>Onde fica cada botão extra no desenho: cima-esquerda, cima-direita, trás-esquerda, trás-direita.</summary>
+        public static readonly Point[] PontosExtras = { new(467, 42), new(593, 42), new(196, 452), new(864, 452) };
+
+        /// <summary>Controle no formato Xbox com os quatro extras coloridos; os de trás aparecem através do corpo (contorno pontilhado). foco = o escolhido; -1 = todos iguais.</summary>
+        public static ImageSource ControleExtras(int foco, Color clara, Color forte) => Imagem(1060, 720, c =>
+        {
+            c.PushTransform(new TranslateTransform(30, 20));
+            Brush S(Color k) { var b = new SolidColorBrush(k); b.Freeze(); return b; }
+            void Extra(int i, Geometry g, bool atras)
+            {
+                bool f = foco < 0 || i == foco;
+                if (f) c.DrawGeometry(null, new Pen(S(Color.FromArgb(90, clara.R, clara.G, clara.B)), 18) { LineJoin = PenLineJoin.Round }, g);
+                var contorno = new Pen(f ? Brushes.White : S(clara), atras ? 4 : 3) { LineJoin = PenLineJoin.Round };
+                if (atras && !f) contorno.DashStyle = new DashStyle(new double[] { 2, 1.6 }, 0);
+                c.DrawGeometry(f ? S(forte) : S(Color.FromArgb(atras ? (byte)70 : (byte)200, clara.R, clara.G, clara.B)), contorno, g);
+            }
+            // gatilhos e botões de ombro
+            c.DrawGeometry(V("#2B2D30", "#0B0C0D"), P("#050506", 2), G("M 168,44 C 190,4 250,-8 330,0 L 350,60 L 150,90 Z"));
+            c.DrawGeometry(V("#2B2D30", "#0B0C0D"), P("#050506", 2), G("M 832,44 C 810,4 750,-8 670,0 L 650,60 L 850,90 Z"));
+            c.DrawGeometry(V("#4A4C51", "#1B1C1E"), P("#050506", 2), G("M 140,92 C 160,44 220,22 300,22 L 384,25 L 390,64 L 140,130 Z"));
+            c.DrawGeometry(V("#4A4C51", "#1B1C1E"), P("#050506", 2), G("M 860,92 C 840,44 780,22 700,22 L 616,25 L 610,64 L 860,130 Z"));
+            // os dois pequenos, entre os ombros e o meio
+            Extra(0, G("M 400,-2 L 458,0 C 468,0 474,7 474,16 L 474,62 L 400,60 Z"), false);
+            Extra(1, G("M 600,-2 L 542,0 C 532,0 526,7 526,16 L 526,62 L 600,60 Z"), false);
+            var corpo = G("M 300,40 C 360,32 430,46 500,46 C 570,46 640,32 700,40 C 800,46 872,78 906,150 C 952,250 992,420 996,530 C 998,610 966,664 914,664 C 862,664 828,620 792,560 C 762,510 728,470 660,462 C 610,456 560,456 500,456 C 440,456 390,456 340,462 C 272,470 238,510 208,560 C 172,620 138,664 86,664 C 34,664 2,610 4,530 C 8,420 48,250 94,150 C 128,78 200,46 300,40 Z");
+            c.DrawGeometry(V(("#45474C", 0), ("#232427", 0.16), ("#151618", 0.6), ("#0A0B0C", 1)), P("#050506", 3), corpo);
+            Brilho(c, corpo, G("M 0,0 L 1000,0 L 1000,150 C 760,230 240,230 0,150 Z"), 0.08);
+            c.DrawGeometry(null, P("#33FFFFFF", 2.5), G("M 100,160 C 134,86 206,52 300,46 C 360,38 430,52 500,52 C 570,52 640,38 700,46 C 794,52 866,86 900,160"));
+            // analógico esquerdo em cima, direcional embaixo; botões em cima, analógico direito embaixo
+            Analogico(c, 236, 190, 52); Analogico(c, 654, 344, 52);
+            Direcional(c, 346, 344, 56, 19);
+            Botao(c, 764, 139, 27, "Y"); Botao(c, 816, 190, 27, "B"); Botao(c, 764, 241, 27, "A"); Botao(c, 712, 190, 27, "X");
+            BotaoMenor(c, 440, 190, 15, '-'); BotaoMenor(c, 560, 190, 15, '+');
+            c.DrawEllipse(V("#55585D", "#222426"), P("#0C0C0D", 1), new Point(500, 130), 24, 24); c.DrawEllipse(null, P("#D9DBDE", 3), new Point(500, 130), 11, 11);
+            // os de trás
+            Extra(2, G("M 150,372 C 168,360 192,366 198,386 L 210,470 C 212,492 196,506 176,504 C 150,502 132,486 134,462 Z"), true);
+            Extra(3, G("M 850,372 C 832,360 808,366 802,386 L 790,470 C 788,492 804,506 824,504 C 850,502 868,486 866,462 Z"), true);
+            c.Pop();
+        });
+
         // ---------- fundo padrão: claro, com luz azul e bolhas ----------
         // ---------- 3.4.34: portátil de duas telas (3DS) e TV ----------
         /// <summary>Paisagem simples, só para as telas não ficarem vazias.</summary>

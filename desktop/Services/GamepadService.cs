@@ -70,6 +70,25 @@ namespace GameModeHub.Services
         }
 
         /// <summary>Botões apertados agora num controle qualquer (0 a 3), com o Guia. false = não tem controle ali.</summary>
+        public const int LT = 0x10000, RT = 0x20000;
+        static readonly string _teste = Environment.GetEnvironmentVariable("GMH_CONTROLE_TESTE") ?? "";
+        static int _ultimoTeste;
+
+        /// <summary>Tudo que está apertado num controle, com o Guia e os gatilhos (LT e RT), mais o analógico esquerdo. false = não tem controle ali. Teste: GMH_CONTROLE_TESTE (veja HomeControle).</summary>
+        public static bool Tudo(int slot, out int b, out int lx, out int ly)
+        {
+            b = lx = ly = 0;
+            if (_teste != "")
+            {
+                if (slot != 0) return false;
+                try { if (int.TryParse(System.IO.File.ReadAllText(_teste).Trim(), out int v)) _ultimoTeste = v; } catch { }   // arquivo sendo escrito: vale o último
+                b = _ultimoTeste; return true;
+            }
+            if (Ler(slot, out var s) != 0) return false;
+            b = s.Pad.Buttons | (s.Pad.LT > 120 ? LT : 0) | (s.Pad.RT > 120 ? RT : 0); lx = s.Pad.LX; ly = s.Pad.LY;
+            return true;
+        }
+
         public static bool Botoes(int slot, out ushort b) { bool ok = Ler(slot, out var s) == 0; b = ok ? s.Pad.Buttons : (ushort)0; return ok; }
 
         /// <summary>NOVO 4.1: vibração curta de confirmação (como na v3).</summary>
