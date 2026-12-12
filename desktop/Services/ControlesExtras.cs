@@ -1,7 +1,7 @@
 // ======================================================================================================
 //  ARQUIVO: Services/ControlesExtras.cs
-//  Bateria dos controles e botoes extras (os de tras e os dois pequenos de cima) do menu HOME (3.4.38). Como no Switch 2: a pessoa escolhe o botao extra e aperta o botao que ele deve imitar; vale so para aquele jogo ou para todos.
-//  A funcao e gravada dentro do controle (ControleG7Pro, ControleUltimate2). "So neste jogo": grava quando o jogo abre e DEVOLVE o que estava quando ele fecha; o que falta devolver fica em <dados>\controles\antes.json (o controle pode ter sido desligado antes).
+//  Bateria dos controles e botoes extras (os de tras e os dois pequenos de cima) do menu HOME (3.4.38). Como no Switch 2: a pessoa escolhe o botao extra e aperta o botao que ele deve imitar; vale em todos os emuladores ou so naquele jogo.
+//  A funcao e gravada dentro do controle (ControleG7Pro, ControleUltimate2) so ENQUANTO um emulador esta aberto (3.4.40): ao fechar, DEVOLVE o que estava (o que a pessoa fez no programa do fabricante). O que falta devolver fica em <dados>\controles\antes.json (o controle pode ter sido desligado antes).
 //  Antes da primeira gravacao em cada perfil, a configuracao inteira do controle e copiada para <dados>\controles. Controle novo = outra classe que herda de ControleExtra.
 // ======================================================================================================
 using System;
@@ -114,33 +114,43 @@ namespace GameModeHub.Services
         }
 
         // ---------- programar ----------
+        /// <summary>"Jogo" que quer dizer qualquer emulador.</summary>
+        public const string Emuladores = "*";
         static string ChaveDe(ControleExtra c, string jogo) => c.Id + "|" + jogo;
-        public static bool SoNesteJogo(ControleExtra c, string jogo, string extra) => jogo.Length > 0 && Funcoes.TryGetValue(ChaveDe(c, jogo), out var m) && m.ContainsKey(extra);
+        static string Funcao(Dictionary<string, Dictionary<string, string>> f, ControleExtra c, string jogo, string extra) => jogo.Length > 0 && f.TryGetValue(ChaveDe(c, jogo), out var m) && m.TryGetValue(extra, out var a) ? a : null;
 
-        /// <summary>Muda um botão extra. jogo "" = vale sempre (fica no controle). Erro = exceção com a mensagem para a pessoa.</summary>
+        /// <summary>O que o botão faz com este jogo aberto (jogo "" = num emulador qualquer) e de onde vem: o próprio jogo, Emuladores, ou "" = do controle, como está no programa do fabricante.</summary>
+        public static (string alvo, string origem) Situacao(ControleExtra c, string jogo, string extra)
+        {
+            if (Funcao(Funcoes, c, jogo, extra) is { } a) return (a, jogo);
+            if (Funcao(Funcoes, c, Emuladores, extra) is { } b) return (b, Emuladores);
+            var antes = LerAntes().TryGetValue(c.Id + "|" + c.Perfil, out var m) && m.TryGetValue(extra, out var hex) ? Convert.FromHexString(hex) : null;
+            return (antes != null ? c.Traduzir(extra, antes) : c.Alvo(extra), "");
+        }
+
+        /// <summary>Muda um botão extra num jogo ou em todos os emuladores. alvo null = tira a mudança (volta a valer o que está no controle). Só grava no controle se um emulador estiver aberto. Erro = exceção, e nada muda.</summary>
         public static void Definir(ControleExtra c, string jogo, string extra, string alvo)
         {
-            lock (_trava)
-            {
-                var novo = new Dictionary<string, byte[]> { [extra] = c.Montar(extra, alvo) };
-                ComCanal(c, canal =>
-                {
-                    if (!c.Ler(canal)) throw new IOException("o controle está desligado");
-                    if (c.SemPerfil) throw new InvalidOperationException("sem perfil");
-                    GuardarCopia(c, canal);
-                    if (jogo.Length > 0) AnotarAntes(c, new[] { extra });
-                    else Esquecer(c, extra);
-                    c.Gravar(canal, c.Perfil, novo);
-                });
-                c.Bruto[extra] = novo[extra];
-            }
-            Log.Info($"Controles: {c.Nome}, {extra} = {(alvo.Length == 0 ? "nenhum" : alvo)}{(jogo.Length > 0 ? " (só neste jogo)" : " (sempre)")}");
+            if (alvo != null) c.Montar(extra, alvo);   // confere se dá antes de guardar
+            string velhas = null;
             NaTela(() =>
             {
-                foreach (var k in Funcoes.Keys.Where(k => jogo.Length > 0 ? k == ChaveDe(c, jogo) : k == ChaveDe(c, _jogoAberto)).ToList()) { Funcoes[k].Remove(extra); if (Funcoes[k].Count == 0) Funcoes.Remove(k); }
-                if (jogo.Length > 0) { if (!Funcoes.TryGetValue(ChaveDe(c, jogo), out var m)) Funcoes[ChaveDe(c, jogo)] = m = new(); m[extra] = alvo; }
-                ConfigService.Salvar(true);
+                velhas = JsonSerializer.Serialize(Funcoes);
+                void Tirar(string k) { if (Funcoes.TryGetValue(k, out var m) && m.Remove(extra) && m.Count == 0) Funcoes.Remove(k); }
+                Tirar(ChaveDe(c, jogo));
+                if (jogo == Emuladores && _jogoAberto.Length > 0) Tirar(ChaveDe(c, _jogoAberto));   // senão a mudança não apareceria no jogo aberto
+                if (alvo == null) return;
+                if (!Funcoes.TryGetValue(ChaveDe(c, jogo), out var n)) Funcoes[ChaveDe(c, jogo)] = n = new();
+                n[extra] = alvo;
             });
+            try { if (_jogoAberto.Length > 0 && !Sincronizar().Contains(c.Id)) throw new IOException("o controle não respondeu"); }
+            catch
+            {
+                NaTela(() => { Funcoes.Clear(); foreach (var f in JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(velhas)) Funcoes[f.Key] = f.Value; });
+                throw;
+            }
+            NaTela(() => { ConfigService.Salvar(true); SegundaTelaService.Ajustar(); });
+            Log.Info($"Controles: {c.Nome}, {extra} = {(alvo == null ? "o do controle" : alvo.Length == 0 ? "nenhum" : alvo)} ({(jogo == Emuladores ? "emuladores" : "só neste jogo")})");
         }
 
         /// <summary>O controle está no modo de fábrica: prepara um perfil e devolve a instrução.</summary>
@@ -162,7 +172,7 @@ namespace GameModeHub.Services
             File.WriteAllBytes(arq, c.Copia(canal) ?? throw new IOException("não consegui copiar a configuração do controle; nada foi mudado"));
         }
 
-        // ---------- por jogo ----------
+        // ---------- enquanto um emulador está aberto ----------
         static volatile string _jogoAberto = "";
         static int _controlesAntes;
         static long _proximaDevolucao;
@@ -193,13 +203,13 @@ namespace GameModeHub.Services
             if (a.TryGetValue(c.Id + "|" + c.Perfil, out var m) && m.Remove(extra)) GravarAntes(a);
         }
 
-        /// <summary>A vigia da Segunda Tela chama a cada passada. jogo "" = nenhum jogo aberto.</summary>
+        /// <summary>A vigia da Segunda Tela chama a cada passada. jogo "" = nenhum emulador aberto; Emuladores = um emulador sem escolha por jogo.</summary>
         public static void Acompanhar(string jogo)
         {
             if (jogo != _jogoAberto)
             {
                 _jogoAberto = jogo; _controlesAntes = Ligados();
-                Task.Run(() => { if (jogo.Length == 0) Devolver(); else Aplicar(jogo); });
+                Task.Run(Tentar);
                 return;
             }
             if (jogo.Length == 0)
@@ -207,56 +217,74 @@ namespace GameModeHub.Services
                 // ainda falta devolver algo (o controle foi desligado antes do jogo fechar, ou o app caiu)
                 if (Environment.TickCount64 < _proximaDevolucao) return;
                 _proximaDevolucao = Environment.TickCount64 + 30000;
-                if (File.Exists(ArqAntes)) Task.Run(Devolver);
+                if (File.Exists(ArqAntes)) Task.Run(Tentar);
                 return;
             }
             // controle ligado no meio do jogo: aplica de novo
             int agora = Ligados(); bool novo = (agora & ~_controlesAntes) != 0; _controlesAntes = agora;
-            if (novo) Task.Run(async () => { await Task.Delay(1500); if (_jogoAberto == jogo) Aplicar(jogo); });
+            if (novo) Task.Run(async () => { await Task.Delay(1500); if (_jogoAberto == jogo) Tentar(); });
         }
         static int Ligados() { int m = 0; for (int i = 0; i < 4; i++) if (GamepadService.Botoes(i, out _)) m |= 1 << i; return m; }
+        static void Tentar() { try { Sincronizar(); } catch (Exception ex) { Log.Warn("Controles: " + ex.Message); } }
 
-        static void Aplicar(string jogo)
+        /// <summary>
+        /// Deixa cada controle como deve estar agora: com as funções do jogo e dos emuladores, ou, sem emulador aberto, como estava antes (o que a pessoa fez no programa do fabricante).
+        /// Só grava o que está diferente. Devolve os controles que responderam.
+        /// </summary>
+        static List<string> Sincronizar()
         {
-            try
+            var feitos = new List<string>();
+            string copia = null;
+            NaTela(() => copia = JsonSerializer.Serialize(Funcoes));
+            var funcoes = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(copia);
+            lock (_trava)
             {
-                Dictionary<string, Dictionary<string, string>> meus = null;
-                NaTela(() => meus = Funcoes.Where(f => f.Key.EndsWith("|" + jogo)).ToDictionary(f => f.Key, f => new Dictionary<string, string>(f.Value)));
-                lock (_trava)
+                var jogo = _jogoAberto;
+                if (LerAntes().Count == 0 && (jogo.Length == 0 || funcoes.Count == 0)) return feitos;
+                foreach (var c in Procurar())
                 {
-                    if (LerAntes().Count > 0) DevolverJa();   // sobrou de outro jogo
-                    if (meus.Count == 0) return;
-                    foreach (var c in Procurar())
+                    // sobrou de outro perfil (trocado no meio do jogo): devolve
+                    var a = LerAntes();
+                    foreach (var k in a.Keys.Where(k => k.StartsWith(c.Id + "|") && k != c.Id + "|" + c.Perfil).ToList())
                     {
-                        if (c.SemPerfil || !c.PodeProgramar || !meus.TryGetValue(ChaveDe(c, jogo), out var m)) continue;
-                        var novos = m.Where(x => c.Bruto.ContainsKey(x.Key) && x.Value != "?" && c.Alvo(x.Key) != x.Value).ToDictionary(x => x.Key, x => c.Montar(x.Key, x.Value));
-                        if (novos.Count == 0) continue;
-                        ComCanal(c, canal => { GuardarCopia(c, canal); AnotarAntes(c, novos.Keys); c.Gravar(canal, c.Perfil, novos); });
-                        Log.Info($"Controles: {c.Nome}: botões deste jogo aplicados ({string.Join(", ", m.Select(x => x.Key + "=" + (x.Value == "" ? "nenhum" : x.Value)))})");
+                        if (!int.TryParse(k.Split('|')[1], out int perfil)) { a.Remove(k); continue; }
+                        ComCanal(c, canal => c.Gravar(canal, perfil, a[k].ToDictionary(x => x.Key, x => Convert.FromHexString(x.Value))));
+                        a.Remove(k); GravarAntes(a);
                     }
+                    if (c.SemPerfil || !c.PodeProgramar) continue;
+
+                    var antes = a.TryGetValue(c.Id + "|" + c.Perfil, out var m) ? m : new();
+                    var novos = new Dictionary<string, byte[]>(); var meus = new List<string>(); var devolver = new List<string>();
+                    foreach (var x in c.Extras.Select(e => e.Id).Where(c.Bruto.ContainsKey))
+                    {
+                        var alvo = jogo.Length == 0 ? null : Funcao(funcoes, c, jogo, x) ?? Funcao(funcoes, c, Emuladores, x);
+                        if (alvo is null or "?")
+                        {
+                            if (!antes.TryGetValue(x, out var hex)) continue;
+                            devolver.Add(x); var b = Convert.FromHexString(hex);
+                            if (!b.AsSpan().SequenceEqual(c.Bruto[x])) novos[x] = b;
+                        }
+                        else if (c.Alvo(x) != alvo) { novos[x] = c.Montar(x, alvo); meus.Add(x); }
+                    }
+                    if (novos.Count > 0)
+                        ComCanal(c, canal => { GuardarCopia(c, canal); if (meus.Count > 0) AnotarAntes(c, meus); c.Gravar(canal, c.Perfil, novos); });
+                    foreach (var x in devolver) Esquecer(c, x);
+                    feitos.Add(c.Id);
+                    if (novos.Count > 0) Log.Info($"Controles: {c.Nome}: " + string.Join(", ", novos.Keys.Select(x => x + "=" + (c.Traduzir(x, novos[x]) is { Length: > 0 } t ? t : "nenhum") + (devolver.Contains(x) ? " (devolvido)" : ""))));
                 }
             }
-            catch (Exception ex) { Log.Warn("Controles: aplicar: " + ex.Message); }
+            return feitos;
         }
 
-        /// <summary>Devolve as funções de antes do jogo. Se o controle está desligado, tenta de novo depois.</summary>
-        public static void Devolver()
+        /// <summary>Programas de emuladores, em minúsculas. Vale o nome igual ou seguido de algo que não é letra: "pcsx2-qtx64-avx2", "xenia_canary".</summary>
+        static readonly string[] Programas =
         {
-            if (!File.Exists(ArqAntes)) return;
-            try { lock (_trava) if (_jogoAberto.Length == 0) DevolverJa(); } catch (Exception ex) { Log.Warn("Controles: devolver: " + ex.Message); }
-        }
-        static void DevolverJa()
-        {
-            var a = LerAntes();
-            foreach (var c in Procurar())
-                foreach (var k in a.Keys.Where(k => k.StartsWith(c.Id + "|")).ToList())
-                {
-                    if (!int.TryParse(k.Split('|')[1], out int perfil) || a[k].Count == 0) continue;
-                    ComCanal(c, canal => c.Gravar(canal, perfil, a[k].ToDictionary(x => x.Key, x => Convert.FromHexString(x.Value))));
-                    a[k].Clear(); GravarAntes(a);
-                    Log.Info($"Controles: {c.Nome}: botões de antes do jogo devolvidos");
-                }
-        }
+            "cemu", "azahar", "citra", "lime3ds", "dolphin", "pcsx2", "duckstation", "ppsspp", "ppssppwindows", "ppssppqt", "retroarch", "rpcs3", "ryujinx", "eden", "citron", "yuzu", "suyu", "sudachi", "vita3k", "xenia", "xemu", "cxbxr",
+            "shadps4", "shadps4qtlauncher", "mesen", "project64", "rmg", "simple64", "mupen64plus", "gopher64", "snes9x", "bsnes", "higan", "ares", "melonds", "desmume", "mgba", "visualboyadvance", "nestopia", "fceux", "emuhawk", "flycast", "redream", "demul",
+            "epsxe", "mednafen", "mednaffe", "mame", "fbneo", "supermodel", "kega", "fusion", "blastem", "ymir", "yabause", "kronos", "scummvm",
+        };
+        /// <summary>Este programa é um emulador? nome = do processo, em minúsculas.</summary>
+        public static bool EhEmulador(string nome) => Programas.Any(p => nome.StartsWith(p, StringComparison.Ordinal) && (nome.Length == p.Length || !char.IsLetter(nome[p.Length])));
 
         /// <summary>Nome curto de uma função, com as letras do controle escolhido no app. "–" = nenhuma.</summary>
         public static string Rotulo(string alvo) => alvo switch

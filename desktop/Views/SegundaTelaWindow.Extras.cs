@@ -102,7 +102,7 @@ namespace GameModeHub.Views
 
         void AbrirExtras()
         {
-            _soEste = _jogoId.Length > 0;
+            _soEste = false;
             if (_controles.Count > 0) { MontarExtras(); return; }
             Limpar();
             Faixas("Botões extras", "Procurando o controle…");
@@ -116,7 +116,7 @@ namespace GameModeHub.Views
             var c = Atual;
             if (c == null) { SemControle(); return; }
             Limpar();
-            var rodape = new List<(string, string, Action)> { ("✥", "Mudar", () => MoverExtra((_qualExtra + 1) % 4)), Comando(Botao.A, "Trocar"), Comando(Botao.X, "Tirar a função") };
+            var rodape = new List<(string, string, Action)> { ("✥", "Mudar", () => MoverExtra((_qualExtra + 1) % 4)), Comando(Botao.A, "Trocar"), Comando(Botao.X, "Voltar ao normal") };
             if (_controles.Count > 1) rodape.Add(Comando(Botao.RB, "Outro controle"));
             rodape.Add(Comando(Botao.B, _soExtras ? "Sair" : "Voltar"));
             Faixas("Botões extras", c.Nome + (c.Perfil > 0 ? "  ·  perfil " + c.Perfil : ""), rodape.ToArray());
@@ -161,7 +161,7 @@ namespace GameModeHub.Views
                 if (b is Botao.Esq or Botao.Dir) MoverExtra(b == Botao.Dir ? _qualExtra | 1 : _qualExtra & ~1);
                 else if (b is Botao.Cima or Botao.Baixo) MoverExtra(b == Botao.Baixo ? _qualExtra | 2 : _qualExtra & ~2);
                 else if (b is Botao.A or Botao.Start) PedirBotao();
-                else if (b == Botao.X) Mudar("");
+                else if (b == Botao.X) Normal();
                 else if (b == Botao.Y) { if (_jogoId.Length > 0) { _soEste = !_soEste; MontarExtras(); } }
                 else if (b is Botao.LB or Botao.RB) OutroControle();
                 else if (b is Botao.B or Botao.Guia) SairDosExtras();
@@ -181,7 +181,7 @@ namespace GameModeHub.Views
 
         FrameworkElement Ficha(ControleExtra c, int i, bool foco)
         {
-            var x = c.Extras[i]; var alvo = c.Alvo(x.Id);
+            var x = c.Extras[i]; var (alvo, origem) = ControlesExtras.Situacao(c, _jogoId, x.Id);
             var g = new Grid { Width = 400, Height = 200 };
             if (foco) g.Children.Add(new Border { CornerRadius = new CornerRadius(38), BorderThickness = new Thickness(8), BorderBrush = new SolidColorBrush(TomClaro), Margin = new Thickness(-10), Effect = new DropShadowEffect { Color = TomClaro, BlurRadius = 34, ShadowDepth = 0, Opacity = 0.9 } });
             g.Children.Add(new Border { CornerRadius = new CornerRadius(30), BorderThickness = new Thickness(3), BorderBrush = Brushes.White, Background = new LinearGradientBrush(Colors.White, _tema.Papel, 90), Effect = new DropShadowEffect { Color = _tema.Sombra, BlurRadius = 24, ShadowDepth = 5, Direction = 270, Opacity = 0.3 } });
@@ -195,20 +195,20 @@ namespace GameModeHub.Views
             l.Children.Add(bola);
             var t = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             var desc = T(ControlesExtras.Descricao(alvo), 25, Escuro, FontWeights.SemiBold); desc.TextAlignment = TextAlignment.Left; desc.HorizontalAlignment = HorizontalAlignment.Left; t.Children.Add(desc);
-            if (ControlesExtras.SoNesteJogo(c, _jogoId, x.Id)) { var s = T("só neste jogo", 21, new SolidColorBrush(Tom), FontWeights.SemiBold); s.HorizontalAlignment = HorizontalAlignment.Left; t.Children.Add(s); }
+            if (origem != "" || alvo is not ("" or "?")) { var s = T(origem == "" ? "do programa do controle" : origem == ControlesExtras.Emuladores ? "nos emuladores" : "só neste jogo", 21, origem == "" ? Suave : new SolidColorBrush(Tom), FontWeights.SemiBold); s.HorizontalAlignment = HorizontalAlignment.Left; t.Children.Add(s); }
             l.Children.Add(t);
             d.Children.Add(l);
             g.Children.Add(d);
             return Invisivel(g, $"{x.Id}: {ControlesExtras.Descricao(alvo)}", () => { if (_aoBotao == null) return; _qualExtra = i; MontarExtras(); PedirBotao(); });
         }
 
-        /// <summary>"Só neste jogo" ou "em todos os jogos" (botão Y).</summary>
+        /// <summary>"Em todos os emuladores" ou "só neste jogo" (botão Y).</summary>
         FrameworkElement Alcance()
         {
             var dentro = new StackPanel { Orientation = Orientation.Horizontal };
             bool tem = _jogoId.Length > 0;
             if (tem) dentro.Children.Add(Bolinha(AtalhosControle.Nome(Botao.Y), 38));
-            var t = T(!tem ? "As mudanças valem em todos os jogos" : _soEste ? "Mudar: só neste jogo" : "Mudar: em todos os jogos", 27, new SolidColorBrush(Tom), FontWeights.SemiBold);
+            var t = T(!tem ? "As mudanças valem só nos emuladores" : _soEste ? "Mudar: só neste jogo" : "Mudar: em todos os emuladores", 27, new SolidColorBrush(Tom), FontWeights.SemiBold);
             t.Margin = new Thickness(14, -2, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; dentro.Children.Add(t);
             var chapa = new Border { Background = Cor("#F2FFFFFF"), BorderBrush = new SolidColorBrush(TomClaro), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(29), Height = 58, Padding = new Thickness(8, 0, 26, 0), Child = dentro };
             var b = Invisivel(chapa, "Onde vale a mudança", () => _aoBotao?.Invoke(-1, Botao.Y));
@@ -238,9 +238,16 @@ namespace GameModeHub.Views
 
         void Mudar(string alvo)
         {
-            var c = Atual; var x = c.Extras[_qualExtra]; var jogo = _soEste ? _jogoId : "";
-            if (c.Alvo(x.Id) == alvo && ControlesExtras.SoNesteJogo(c, _jogoId, x.Id) == (jogo.Length > 0)) { MontarExtras(); return; }
-            Trabalhar("Gravando no controle…", () => { ControlesExtras.Definir(c, jogo, x.Id, alvo); return ""; }, false);
+            var c = Atual; var x = c.Extras[_qualExtra]; var jogo = _soEste ? _jogoId : ControlesExtras.Emuladores;
+            if (ControlesExtras.Situacao(c, _jogoId, x.Id) == (alvo, jogo)) { MontarExtras(); return; }
+            Trabalhar("Guardando…", () => { ControlesExtras.Definir(c, jogo, x.Id, alvo); return ""; }, false);
+        }
+
+        /// <summary>Tira a mudança que está valendo: volta a da outra opção (emuladores) ou a do programa do controle.</summary>
+        void Normal()
+        {
+            var c = Atual; var x = c.Extras[_qualExtra]; var origem = ControlesExtras.Situacao(c, _jogoId, x.Id).origem;
+            if (origem != "") Trabalhar("Guardando…", () => { ControlesExtras.Definir(c, origem, x.Id, null); return ""; }, false);
         }
 
         /// <summary>Faz algo no controle fora da linha da tela. O texto devolvido (ou o erro) aparece até apertar A.</summary>

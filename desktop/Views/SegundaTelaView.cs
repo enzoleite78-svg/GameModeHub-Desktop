@@ -135,8 +135,8 @@ namespace GameModeHub.Views
 
             tela.Children.Add(Rotulo("BOTÕES EXTRAS DO CONTROLE"));
             var c6 = new StackPanel();
-            c6.Children.Add(Sub("Programe os dois botões de trás e os dois pequenos ao lado do LB e do RB, como no Switch 2: escolha o botão e aperte o que ele deve imitar. Aqui vale em todos os jogos; pelo menu HOME dá para mudar só num jogo.", new Thickness(0, 0, 0, 4)));
-            c6.Children.Add(Sub("Funciona com o GameSir G7 Pro 8K e o 8BitDo Ultimate 2 ligados neste PC (receptor ou cabo). A mudança fica gravada no controle.", new Thickness(0, 0, 0, 0)));
+            c6.Children.Add(Sub("Programe os dois botões de trás e os dois pequenos ao lado do LB e do RB, como no Switch 2: escolha o botão e aperte o que ele deve imitar. Vale só nos emuladores: quando você fecha o emulador, o controle volta sozinho ao que está no programa da GameSir ou da 8BitDo. Pelo menu HOME dá para mudar só num jogo.", new Thickness(0, 0, 0, 4)));
+            c6.Children.Add(Sub("Funciona com o GameSir G7 Pro 8K e o 8BitDo Ultimate 2 ligados neste PC (receptor ou cabo). Com um emulador aberto, não mexa nos botões extras pelo programa do fabricante: a mudança se perde quando o emulador fechar.", new Thickness(0, 0, 0, 0)));
             var be = Botao("🎮  Programar os botões extras", "BtnPrimario", () => Previa(SegundaTelaService.Cemu, true, true)); be.HorizontalAlignment = HorizontalAlignment.Left; be.Margin = new Thickness(0, 12, 0, 0);
             c6.Children.Add(be);
             tela.Children.Add(Cartao(c6));

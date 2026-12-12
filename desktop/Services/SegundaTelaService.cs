@@ -162,7 +162,7 @@ namespace GameModeHub.Services
         public static event Action Mudou;
         static void Dizer(string s) { if (Situacao == s) return; Situacao = s; Mudou?.Invoke(); }
 
-        static bool Vigiar => RecursosService.SegundaTelaLigada && Emuladores.Any(e => e.Ativo);
+        static bool Vigiar => RecursosService.SegundaTelaLigada && (Emuladores.Any(e => e.Ativo) || Cfg.BotoesExtras.Count > 0);
         /// <summary>Tem um jogo usando a segunda tela agora (ou algo ainda por desfazer).</summary>
         public static bool EmUso => !Estado.Vazio || _janela != null;
 
@@ -212,8 +212,9 @@ namespace GameModeHub.Services
             Dizer("");
         }
 
-        /// <summary>"cemu:00050000…" do jogo aberto agora, "" = nenhum. É a chave das escolhas e dos botões extras por jogo.</summary>
-        static string JogoAtual() => Emuladores.FirstOrDefault(e => e.Aberto && e.Ativo && e.Tratado.Contains('|')) is { } e ? e.Id + ":" + e.Tratado.Split('|', 2)[1] : "";
+        /// <summary>"cemu:00050000…" do jogo aberto agora, "*" = outro emulador aberto, "" = nenhum. É a chave das escolhas e dos botões extras por jogo.</summary>
+        static string JogoAtual() => Emuladores.FirstOrDefault(e => e.Aberto && e.Ativo && e.Tratado.Contains('|')) is { } e ? e.Id + ":" + e.Tratado.Split('|', 2)[1] : _algumEmulador ? ControlesExtras.Emuladores : "";
+        static bool _algumEmulador;   // qualquer um da lista do ControlesExtras, não só os da Segunda Tela
 
         static void Recuperar()
         {
@@ -257,6 +258,9 @@ namespace GameModeHub.Services
         {
             if (_testando) return;
             var abertos = Abertos();
+            // numa cópia de teste só valem os emuladores de teste ("teste-…")
+            bool teste = Emuladores.Any(e => e.PastaTeste.Length > 0);
+            _algumEmulador = abertos.Any(a => teste ? a.nome.StartsWith("teste-") && ControlesExtras.EhEmulador(a.nome.Substring(6)) : ControlesExtras.EhEmulador(a.nome));
             if (!Estado.Vazio && Emuladores.All(e => e.Id != Estado.Emulador)) DesfazerTudo();   // sobrou de um teste de conexão
             string dizer = "";
             foreach (var e in Emuladores)
@@ -783,7 +787,10 @@ namespace GameModeHub.Services
                 Thread.Sleep(120);
                 MutarJogo(pid);
                 PausarJogo(pid);
-                fechar = _janela.EsperarEscolha().GetAwaiter().GetResult() == EscolhaTela.Fechar && !_parar;
+                // o emulador pode ser fechado por fora com o menu aberto (pela estante, pelo Gerenciador de Tarefas): o menu sai junto
+                var escolha = _janela.EsperarEscolha();
+                using (var p = Process.GetProcessById(pid)) while (!escolha.Wait(400)) if (p.HasExited) { fechar = true; Log.Info("Segunda Tela: o jogo foi fechado com o menu HOME aberto"); return; }
+                fechar = escolha.Result == EscolhaTela.Fechar && !_parar;
                 if (!fechar) { HomeControle.EsperarSoltar(); return; }
                 NaTela(() => _janela.Carregar("Fechando o jogo…"));
                 SomDeVolta(); SoltarJogo();
