@@ -45,7 +45,29 @@ namespace GameModeHub.Services
                 if (tinha) Log.Info("Segunda Tela: o addon GamePad do Cemu virou parte do app");
             }
             if (tinha) try { AddonService.Remover(IdAddonCemu); } catch (Exception ex) { Log.Warn("Tirar addon antigo: " + ex.Message); }
+            SepararPersonalizacao();
             if (!c.NuvemLigada) Task.Run(() => ApagarPasta(CacheDaTela));   // sobrou da última vez (a tela do EmuSync ainda segurava os arquivos)
+        }
+
+        /// <summary>3.4.36: fundo e música eram dos dois consoles; agora cada um tem o seu. O 3DS começa com uma CÓPIA do que já valia (apagar um não estraga o outro).</summary>
+        static void SepararPersonalizacao()
+        {
+            var s = ConfigService.Atual.SegundaTela;
+            if (s.Fundo3ds != null && s.Musica3ds != null && s.Volume3ds != null) return;
+            string Copiar(string de, string nome)
+            {
+                if (string.IsNullOrEmpty(de) || !File.Exists(de)) return "";
+                try
+                {
+                    var para = Path.Combine(SegundaTelaService.Pasta, nome + "-" + DateTime.Now.ToString("yyyyMMddHHmmss") + Path.GetExtension(de));
+                    File.Copy(de, para, true); return para;
+                }
+                catch (Exception ex) { Log.Warn("Segunda Tela: separar " + nome + ": " + ex.Message); return ""; }
+            }
+            s.Fundo3ds ??= Copiar(s.Fundo, "fundo3ds");
+            s.Musica3ds ??= Copiar(s.Musica, "musica3ds");
+            s.Volume3ds ??= s.Volume;
+            ConfigService.Salvar(true);
         }
 
         // ---------- tamanhos ----------
@@ -66,7 +88,7 @@ namespace GameModeHub.Services
         public static long TamanhoPersonalizacao() => ArquivosPersonalizados().Sum(f => { try { return new FileInfo(f).Length; } catch { return 0; } });
 
         static IEnumerable<string> ArquivosPersonalizados() => Directory.Exists(SegundaTelaService.Pasta)
-            ? Directory.GetFiles(SegundaTelaService.Pasta).Where(f => Path.GetFileName(f).StartsWith("musica-") || Path.GetFileName(f).StartsWith("fundo-") || Path.GetFileName(f).StartsWith("icone-")) : Array.Empty<string>();
+            ? Directory.GetFiles(SegundaTelaService.Pasta).Where(f => Path.GetFileName(f).StartsWith("musica") || Path.GetFileName(f).StartsWith("fundo") || Path.GetFileName(f).StartsWith("icone-")) : Array.Empty<string>();
 
         // ---------- sincronizações ----------
         public sealed record ResumoNuvem(long Libera, bool MotorInstalado, bool OutroEmuSync, int Jogos, int Automaticos, bool RetroArch, int SavesRetroArch, bool TemLogin);

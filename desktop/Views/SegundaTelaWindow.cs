@@ -34,7 +34,8 @@ namespace GameModeHub.Views
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
         #endregion
 
-        static readonly Color Ciano = Color.FromRgb(0x00, 0x9A, 0xC7), CianoClaro = Color.FromRgb(0x4F, 0xD3, 0xF2);
+        Brush Borda => new SolidColorBrush(Color.FromRgb((byte)(_tema.Papel.R * 0.87), (byte)(_tema.Papel.G * 0.87), (byte)(_tema.Papel.B * 0.87)));   // contorno dos botões brancos
+        readonly TemaTela _tema; Color Tom => _tema.Cor; Color TomClaro => _tema.Clara;   // Wii U azul, 3DS vermelho
         static readonly Brush Escuro = Cor("#3C4A52"), Suave = Cor("#6F8490");
         static Brush Cor(string h) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)); b.Freeze(); return b; }
 
@@ -58,7 +59,7 @@ namespace GameModeHub.Views
         /// <param name="perguntar">false = já abre em "carregando" (a escolha deste jogo está lembrada, ou é um teste de conexão).</param>
         public SegundaTelaWindow(EmuDuasTelas emu, string jogo, (int x, int y, int w, int h)? retangulo, bool principal, bool perguntar = true)
         {
-            _emu = emu; _jogo = jogo; _ret = retangulo; _principal = principal;
+            _emu = emu; _tema = emu.Tema; _jogo = jogo; _ret = retangulo; _principal = principal;
             Title = principal ? "Escolha como jogar" : "Segunda Tela";
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
             ShowActivated = principal; Background = Brushes.White; Cursor = Cursors.Arrow;
@@ -66,7 +67,7 @@ namespace GameModeHub.Views
             FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"); Foreground = Escuro;
             UseLayoutRounding = true; Opacity = 0;
 
-            var fundo = new Image { Stretch = Stretch.UniformToFill, Source = Figura(Cfg.Fundo, SegundaTelaDesenhos.Fundo, 2560) };
+            var fundo = new Image { Stretch = Stretch.UniformToFill, Source = Figura(emu.Fundo, _tema.Fundo, 2560) };
             var raiz = new Grid();
             raiz.Children.Add(fundo);
             raiz.Children.Add(new Viewbox { Child = _palco, Stretch = Stretch.Uniform });
@@ -134,13 +135,13 @@ namespace GameModeHub.Views
         // ---------- música ----------
         void Tocar()
         {
-            if (string.IsNullOrWhiteSpace(Cfg.Musica) || !File.Exists(Cfg.Musica)) return;
+            if (string.IsNullOrWhiteSpace(_emu.Musica) || !File.Exists(_emu.Musica)) return;
             try
             {
-                _musica = new MediaPlayer { Volume = Math.Clamp(Cfg.Volume, 0, 100) / 100.0 };
+                _musica = new MediaPlayer { Volume = Math.Clamp(_emu.Volume, 0, 100) / 100.0 };
                 _musica.MediaEnded += (s, e) => { _musica.Position = TimeSpan.Zero; _musica.Play(); };
                 _musica.MediaFailed += (s, e) => Log.Warn("Segunda Tela: música: " + e.ErrorException?.Message);
-                _musica.Open(new Uri(Cfg.Musica));
+                _musica.Open(new Uri(_emu.Musica));
                 _musica.Play();
             }
             catch (Exception ex) { Log.Warn("Segunda Tela: música: " + ex.Message); }
@@ -200,7 +201,7 @@ namespace GameModeHub.Views
             if (sub.Length > 0) t.Children.Add(T(sub, 30, Suave, FontWeights.Normal));
             cima.Child = t;
             _palco.Children.Add(cima);
-            _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Top, Height = 6, Margin = new Thickness(0, 190, 0, 0), Background = new SolidColorBrush(Ciano) });
+            _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Top, Height = 6, Margin = new Thickness(0, 190, 0, 0), Background = new SolidColorBrush(Tom) });
             if (rodape.Length == 0) return;
             var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             foreach (var (simbolo, texto, acao) in rodape) linha.Children.Add(Comando(simbolo, texto, acao));
@@ -216,17 +217,17 @@ namespace GameModeHub.Views
         }
 
         /// <summary>Botão branco do rodapé: bolinha + texto. Também funciona com o mouse e com o toque do Moonlight.</summary>
-        static FrameworkElement Comando(string simbolo, string texto, Action acao)
+        FrameworkElement Comando(string simbolo, string texto, Action acao)
         {
             var l = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 28, 0) };
             l.Children.Add(Bolinha(simbolo));
             var t = T(texto, 27, Escuro, FontWeights.SemiBold); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(16, -2, 0, 0); t.TextWrapping = TextWrapping.NoWrap;
             l.Children.Add(t);
-            var borda = new SolidColorBrush(Color.FromRgb(0xC3, 0xD3, 0xDB));
-            var chapa = new Border { Height = 66, CornerRadius = new CornerRadius(33), BorderThickness = new Thickness(3), BorderBrush = borda, Background = new LinearGradientBrush(Colors.White, Color.FromRgb(0xE6, 0xF0, 0xF5), 90), Child = l };
+            var borda = Borda;
+            var chapa = new Border { Height = 66, CornerRadius = new CornerRadius(33), BorderThickness = new Thickness(3), BorderBrush = borda, Background = new LinearGradientBrush(Colors.White, _tema.Papel, 90), Child = l };
             var b = new Button { Content = chapa, Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }, Margin = new Thickness(13, 0, 13, 0), Focusable = false, Cursor = Cursors.Hand };
             AutomationProperties.SetName(b, texto);
-            b.MouseEnter += (s, e) => chapa.BorderBrush = new SolidColorBrush(CianoClaro);
+            b.MouseEnter += (s, e) => chapa.BorderBrush = new SolidColorBrush(TomClaro);
             b.MouseLeave += (s, e) => chapa.BorderBrush = borda;
             b.Click += (s, e) => acao();
             return b;
@@ -279,8 +280,8 @@ namespace GameModeHub.Views
         void MostrarLembrar()
         {
             _marca.Text = (LembrarEscolha ? "☑" : "☐") + "  Sempre assim neste jogo, sem perguntar";
-            _marca.Foreground = LembrarEscolha ? new SolidColorBrush(Ciano) : Escuro;
-            _chapaLembrar.BorderBrush = LembrarEscolha ? new SolidColorBrush(CianoClaro) : Cor("#C3D3DB");
+            _marca.Foreground = LembrarEscolha ? new SolidColorBrush(Tom) : Escuro;
+            _chapaLembrar.BorderBrush = LembrarEscolha ? new SolidColorBrush(TomClaro) : Borda;
         }
 
         FrameworkElement Cartao(EscolhaTela e, CartaoTela dados)
@@ -289,12 +290,12 @@ namespace GameModeHub.Views
             var figura = Figura(dados.ImagemPropria, dados.Desenho, 900);
             var conteudo = new Grid { Width = 700, Height = 600 };
             var escala = new ScaleTransform(1, 1);
-            var anel = new Border { CornerRadius = new CornerRadius(54), BorderThickness = new Thickness(10), BorderBrush = new SolidColorBrush(CianoClaro), Margin = new Thickness(-16), Opacity = 0, Effect = new DropShadowEffect { Color = CianoClaro, BlurRadius = 46, ShadowDepth = 0, Opacity = 1 } };
+            var anel = new Border { CornerRadius = new CornerRadius(54), BorderThickness = new Thickness(10), BorderBrush = new SolidColorBrush(TomClaro), Margin = new Thickness(-16), Opacity = 0, Effect = new DropShadowEffect { Color = TomClaro, BlurRadius = 46, ShadowDepth = 0, Opacity = 1 } };
             var chapa = new Border
             {
                 CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Cor("#FFFFFF"),
-                Background = new LinearGradientBrush(Colors.White, Color.FromRgb(0xE6, 0xF3, 0xF8), 90),
-                Effect = new DropShadowEffect { Color = Color.FromRgb(0x2A, 0x6F, 0x86), BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
+                Background = new LinearGradientBrush(Colors.White, _tema.Papel, 90),
+                Effect = new DropShadowEffect { Color = _tema.Sombra, BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
             };
             var dentro = new DockPanel { Margin = new Thickness(44, 40, 44, 34) };
             var textos = new StackPanel();
@@ -369,7 +370,7 @@ namespace GameModeHub.Views
                 Faixas("Conecte o Switch", _jogo, Comando(Botao.A, "Começar (aperte no Switch)"), Comando(Botao.B, "Continuar como está"));
                 var chapa = Chapa(1240, 620);
                 var dp = new DockPanel { Margin = new Thickness(60, 46, 60, 40) };
-                var estado = T("", 30, new SolidColorBrush(Ciano), FontWeights.SemiBold); estado.Margin = new Thickness(0, 26, 0, 0);
+                var estado = T("", 30, new SolidColorBrush(Tom), FontWeights.SemiBold); estado.Margin = new Thickness(0, 26, 0, 0);
                 DockPanel.SetDock(estado, Dock.Bottom); dp.Children.Add(estado);
                 var fig = new Image { Source = Figura(_emu.Duas.ImagemPropria, _emu.Duas.Desenho, 900), Width = 480, Margin = new Thickness(0, 0, 50, 0), VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(fig, Dock.Left); dp.Children.Add(fig);
@@ -378,7 +379,7 @@ namespace GameModeHub.Views
                 foreach (var p in new[] { "Abra o Moonlight no Switch", "Escolha este PC e depois “Desktop”", "Quando a imagem aparecer no Switch, aperte A nele" })
                 {
                     var l = new DockPanel { Margin = new Thickness(0, 14, 0, 14) };
-                    var bola = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(28), Background = new SolidColorBrush(Ciano), Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
+                    var bola = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(28), Background = new SolidColorBrush(Tom), Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center };
                     var num = T((n++).ToString(), 30, Brushes.White, FontWeights.Bold); num.VerticalAlignment = VerticalAlignment.Center; bola.Child = num;
                     l.Children.Add(bola);
                     var tx = T(p, 32, Escuro, FontWeights.Normal); tx.TextAlignment = TextAlignment.Left; tx.HorizontalAlignment = HorizontalAlignment.Left; tx.VerticalAlignment = VerticalAlignment.Center;
@@ -409,11 +410,11 @@ namespace GameModeHub.Views
             return _espera.Task;
         }
 
-        static Border Chapa(double w, double h) => new()
+        Border Chapa(double w, double h) => new()
         {
             Width = w, Height = h, CornerRadius = new CornerRadius(42), BorderThickness = new Thickness(3), BorderBrush = Brushes.White, Margin = new Thickness(0, 105, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Background = Cor("#F4FFFFFF"),
-            Effect = new DropShadowEffect { Color = Color.FromRgb(0x2A, 0x6F, 0x86), BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
+            Effect = new DropShadowEffect { Color = _tema.Sombra, BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
         };
 
         // ---------- 3) carregando / avisos / monitor da segunda tela ----------
@@ -425,7 +426,7 @@ namespace GameModeHub.Views
             var bolinhas = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 44) };
             for (int i = 0; i < 4; i++)
             {
-                var b = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Margin = new Thickness(12), Background = new SolidColorBrush(Ciano), Opacity = 0.2 };
+                var b = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Margin = new Thickness(12), Background = new SolidColorBrush(Tom), Opacity = 0.2 };
                 b.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(420)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, BeginTime = TimeSpan.FromMilliseconds(i * 170) });
                 bolinhas.Children.Add(b);
             }
@@ -452,7 +453,7 @@ namespace GameModeHub.Views
             var faixa = new Border { Background = Cor("#E6FFFFFF"), CornerRadius = new CornerRadius(36), Padding = new Thickness(60, 26, 60, 30), Margin = new Thickness(0, 50, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
             var t = new StackPanel();
             t.Children.Add(T("Esta é " + _emu.NomeSegunda, 52, Escuro, FontWeights.SemiBold));
-            t.Children.Add(T(Cfg.EsperarSwitch ? "Está vendo isto no Switch? Aperte A para começar" : "Começando…", 34, new SolidColorBrush(Ciano), FontWeights.SemiBold));
+            t.Children.Add(T(Cfg.EsperarSwitch ? "Está vendo isto no Switch? Aperte A para começar" : "Começando…", 34, new SolidColorBrush(Tom), FontWeights.SemiBold));
             faixa.Child = t;
             p.Children.Add(faixa);
             _palco.Children.Add(p);

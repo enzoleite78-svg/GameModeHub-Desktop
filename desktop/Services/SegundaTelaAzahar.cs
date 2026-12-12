@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows.Media;
 using GameModeHub.Core;
 using GameModeHub.Views;
 
@@ -26,6 +27,10 @@ namespace GameModeHub.Services
         public override CartaoTela Uma => new("Só na TV", "As duas telas juntas", Cfg.Icone3dsUma, SegundaTelaDesenhos.TvDuasTelas, "Preparando as telas…");
         public override CartaoTela Duas => new("Segunda tela", "Cima na TV, baixo no Switch", Cfg.Icone3dsDuas, SegundaTelaDesenhos.Portatil3ds, "Preparando a segunda tela…");
         public override string NomeSegunda => "a tela de baixo do 3DS";
+        public override string Fundo { get => Cfg.Fundo3ds ?? ""; set => Cfg.Fundo3ds = value; }
+        public override string Musica { get => Cfg.Musica3ds ?? ""; set => Cfg.Musica3ds = value; }
+        public override int Volume { get => Cfg.Volume3ds ?? Cfg.Volume; set => Cfg.Volume3ds = value; }
+        public override TemaTela Tema { get; } = new(Color.FromRgb(0xD3, 0x14, 0x1B), Color.FromRgb(0xFF, 0x7F, 0x7A), Color.FromRgb(0x7E, 0x2A, 0x2C), Color.FromRgb(0xFB, 0xEB, 0xEA), () => SegundaTelaDesenhos.Fundo(true));
         public override void GuardarExe(string exe) { if (Cfg.AzaharExe != exe) { Cfg.AzaharExe = exe; ConfigService.Salvar(); } }
 
         static readonly Regex RxJogo = new(@"^(?:Azahar|Lime3DS|Citra)\b[^|]*\|\s*([^|]+?)\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);

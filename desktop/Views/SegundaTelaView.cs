@@ -65,10 +65,15 @@ namespace GameModeHub.Views
             Aba("3ds", "🎮  3DS", Tela3ds());
             Aba("aparencia", "🎨  Aparência e música", TelaAparencia());
 
+            _abas["3ds"].botao.Margin = new Thickness(3, 4, 9, 8); Vermelho(_abas["3ds"].botao); Vermelho((FrameworkElement)((ScrollViewer)_abas["3ds"].tela).Content);
+
             Action mudou = () => Dispatcher.BeginInvoke(new Action(() => { _agora.Text = Agora(); MontarLembrados(); }));
             Loaded += (s, e) => { SegundaTelaService.Mudou -= mudou; SegundaTelaService.Mudou += mudou; };
             Unloaded += (s, e) => SegundaTelaService.Mudou -= mudou;
         }
+
+        /// <summary>O que é do 3DS fica vermelho, como o console.</summary>
+        void Vermelho(FrameworkElement el) { foreach (var k in new[] { "NinAzul", "NinBaseAzul", "NinAnel", "AccentBrush" }) el.Resources[k] = Resources["Nin3ds" + k]; }
 
         /// <summary>Chamado toda vez que a tela é aberta.</summary>
         public void Atualizar() => Mostrar(_aba);
@@ -182,31 +187,38 @@ namespace GameModeHub.Views
         StackPanel TelaAparencia()
         {
             var tela = new StackPanel();
-            var c = new StackPanel();
-            c.Children.Add(Sub("Vale para as telas de escolha do Wii U e do 3DS. O app guarda uma cópia de cada arquivo: pode mover ou apagar o original.", new Thickness(0, 0, 0, 10)));
+            tela.Children.Add(Sub("Cada console tem o seu fundo, a sua música e os seus desenhos. O app guarda uma cópia de cada arquivo: pode mover ou apagar o original. Para os desenhos, um PNG com fundo transparente fica melhor.", new Thickness(2, 0, 0, 10)));
+            tela.Children.Add(Rotulo("WII U"));
+            tela.Children.Add(CartaoAparencia(SegundaTelaService.Cemu, "", "Padrão (azul)", "▶  Ver no Wii U",
+                ("Desenho do Pro Controller", "icone-pro", () => Cfg.IconePro, v => Cfg.IconePro = v),
+                ("Desenho do GamePad", "icone-gamepad", () => Cfg.IconeGamepad, v => Cfg.IconeGamepad = v)));
+            tela.Children.Add(Rotulo("NINTENDO 3DS"));
+            var tres = CartaoAparencia(SegundaTelaService.Azahar, "3ds", "Padrão (vermelho)", "▶  Ver no 3DS",
+                ("Desenho de “Só na TV”", "icone-3dstv", () => Cfg.Icone3dsUma, v => Cfg.Icone3dsUma = v),
+                ("Desenho de “Segunda tela”", "icone-3dsduas", () => Cfg.Icone3dsDuas, v => Cfg.Icone3dsDuas = v));
+            Vermelho(tres);
+            tela.Children.Add(tres);
+            return tela;
+        }
+
+        /// <param name="sufixo">Nome dos arquivos guardados: musica-… e fundo-… (Wii U), musica3ds-… e fundo3ds-… (3DS).</param>
+        Border CartaoAparencia(EmuDuasTelas emu, string sufixo, string padrao, string ver, params (string rotulo, string interno, Func<string> ler, Action<string> gravar)[] desenhos)
+        {
             const string imagens = "Imagens (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg";
-            c.Children.Add(Arquivo("🖼  Papel de fundo", "Padrão (claro com bolhas)", imagens, "fundo", () => Cfg.Fundo, v => Cfg.Fundo = v));
-            c.Children.Add(Arquivo("🎵  Música (MP3)", "Sem música", "Música (*.mp3;*.wav;*.m4a)|*.mp3;*.wav;*.m4a", "musica", () => Cfg.Musica, v => Cfg.Musica = v));
-            var vol = new Slider { Minimum = 0, Maximum = 100, Value = Cfg.Volume, Width = 260, VerticalAlignment = VerticalAlignment.Center, IsSnapToTickEnabled = true, TickFrequency = 5 };
-            AutomationProperties.SetName(vol, "Volume da música");
-            var volTxt = new TextBlock { Text = Cfg.Volume + "%", Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            vol.ValueChanged += (s, e) => { Cfg.Volume = (int)vol.Value; volTxt.Text = Cfg.Volume + "%"; ConfigService.Salvar(); };
+            var nome = emu == SegundaTelaService.Cemu ? "Wii U" : "3DS";
+            var c = new StackPanel();
+            c.Children.Add(Arquivo("🖼  Papel de fundo", padrao, imagens, "fundo" + sufixo, () => emu.Fundo, v => emu.Fundo = v, nome));
+            c.Children.Add(Arquivo("🎵  Música (MP3)", "Sem música", "Música (*.mp3;*.wav;*.m4a)|*.mp3;*.wav;*.m4a", "musica" + sufixo, () => emu.Musica, v => emu.Musica = v, nome));
+            var vol = new Slider { Minimum = 0, Maximum = 100, Value = emu.Volume, Width = 260, VerticalAlignment = VerticalAlignment.Center, IsSnapToTickEnabled = true, TickFrequency = 5 };
+            AutomationProperties.SetName(vol, "Volume da música do " + nome);
+            var volTxt = new TextBlock { Text = emu.Volume + "%", Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            vol.ValueChanged += (s, e) => { emu.Volume = (int)vol.Value; volTxt.Text = emu.Volume + "%"; ConfigService.Salvar(); };
             var lv = new StackPanel { Orientation = Orientation.Horizontal }; lv.Children.Add(vol); lv.Children.Add(volTxt);
             c.Children.Add(Linha("Volume da música", lv));
-            tela.Children.Add(Cartao(c));
-            tela.Children.Add(Rotulo("DESENHOS DOS CARTÕES"));
-            var d = new StackPanel();
-            d.Children.Add(Arquivo("Wii U: Pro Controller", "Desenho do app", imagens, "icone-pro", () => Cfg.IconePro, v => Cfg.IconePro = v));
-            d.Children.Add(Arquivo("Wii U: GamePad", "Desenho do app", imagens, "icone-gamepad", () => Cfg.IconeGamepad, v => Cfg.IconeGamepad = v));
-            d.Children.Add(Arquivo("3DS: só na TV", "Desenho do app", imagens, "icone-3dstv", () => Cfg.Icone3dsUma, v => Cfg.Icone3dsUma = v));
-            d.Children.Add(Arquivo("3DS: segunda tela", "Desenho do app", imagens, "icone-3dsduas", () => Cfg.Icone3dsDuas, v => Cfg.Icone3dsDuas = v));
-            d.Children.Add(Sub("Um PNG com fundo transparente fica melhor.", new Thickness(0, 6, 0, 0)));
-            tela.Children.Add(Cartao(d));
-            var b = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-            b.Children.Add(Botao("▶  Ver no Wii U", "BtnPrimario", () => Previa(SegundaTelaService.Cemu)));
-            b.Children.Add(Botao("▶  Ver no 3DS", "BtnPrimario", () => Previa(SegundaTelaService.Azahar)));
-            tela.Children.Add(b);
-            return tela;
+            foreach (var (rotulo, interno, ler, gravar) in desenhos) c.Children.Add(Arquivo(rotulo, "Desenho do app", imagens, interno, ler, gravar, nome));
+            var b = Botao(ver, "BtnPrimario", () => Previa(emu)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0);
+            c.Children.Add(b);
+            return Cartao(c);
         }
 
         // ---------- situação ----------
@@ -295,7 +307,7 @@ namespace GameModeHub.Views
         static ComboBox Lista(string nome) { var c = new ComboBox { Width = 400, HorizontalAlignment = HorizontalAlignment.Left }; AutomationProperties.SetName(c, nome); return c; }
 
         /// <summary>Linha com o nome do arquivo em uso e os botões Escolher / Voltar ao padrão.</summary>
-        FrameworkElement Arquivo(string rotulo, string padrao, string filtro, string nomeInterno, Func<string> ler, Action<string> gravar)
+        FrameworkElement Arquivo(string rotulo, string padrao, string filtro, string nomeInterno, Func<string> ler, Action<string> gravar, string console)
         {
             var txt = Sub(""); txt.VerticalAlignment = VerticalAlignment.Center; txt.Width = 190; txt.TextTrimming = TextTrimming.CharacterEllipsis; txt.TextWrapping = TextWrapping.NoWrap;
             Button tirar = null;
@@ -322,8 +334,9 @@ namespace GameModeHub.Views
                 }
                 catch (Exception ex) { MessageBox.Show(_dono, "Não consegui usar esse arquivo:\n\n" + ex.Message, "GameModeHub", MessageBoxButton.OK, MessageBoxImage.Warning); }
             });
-            AutomationProperties.SetName(por, "Escolher: " + rotulo);
+            AutomationProperties.SetName(por, "Escolher (" + console + "): " + rotulo);
             tirar = Botao("Voltar ao padrão", "BtnTexto", () => { gravar(""); Apagar(); ConfigService.Salvar(true); Mostrar(); });
+            tirar.VerticalAlignment = VerticalAlignment.Center;
             Mostrar();
             var l = new WrapPanel(); l.Children.Add(txt); l.Children.Add(por); l.Children.Add(tirar);
             return Linha(rotulo, l);

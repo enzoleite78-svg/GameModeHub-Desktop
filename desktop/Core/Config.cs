@@ -174,6 +174,10 @@ namespace GameModeHub.Core
         public string Fundo { get; set; } = "";
         public string Musica { get; set; } = "";
         public int Volume { get; set; } = 70;
+        /// <summary>3.4.36: o 3DS tem fundo, música e volume próprios (os de cima ficaram só para o Wii U). null = ainda não separado (RecursosService.Preparar copia os de cima).</summary>
+        public string Fundo3ds { get; set; }
+        public string Musica3ds { get; set; }
+        public int? Volume3ds { get; set; }
         public string IconePro { get; set; } = "";
         public string IconeGamepad { get; set; } = "";
         /// <summary>Cemu.exe (guardado sozinho quando o Cemu é visto aberto; serve para achar a pasta portátil).</summary>

@@ -20,6 +20,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media;
 using GameModeHub.Core;
 using GameModeHub.Views;
 
@@ -64,6 +65,9 @@ namespace GameModeHub.Services
     }
 
     /// <summary>Um emulador de console com duas telas.</summary>
+    /// <summary>Cores da tela de escolha: Wii U azul, 3DS vermelho.</summary>
+    public sealed record TemaTela(Color Cor, Color Clara, Color Sombra, Color Papel, Func<ImageSource> Fundo);
+
     public abstract class EmuDuasTelas
     {
         protected static SegundaTelaConfig Cfg => ConfigService.Atual.SegundaTela;
@@ -82,6 +86,11 @@ namespace GameModeHub.Services
         public abstract CartaoTela Duas { get; }
         /// <summary>Como a segunda tela se chama: "a tela do GamePad", "a tela de baixo do 3DS".</summary>
         public abstract string NomeSegunda { get; }
+        /// <summary>Visual e som da tela de escolha deste console. Arquivo "" = o padrão do app.</summary>
+        public abstract string Fundo { get; set; }
+        public abstract string Musica { get; set; }
+        public abstract int Volume { get; set; }
+        public abstract TemaTela Tema { get; }
         public abstract void GuardarExe(string exe);
         /// <summary>Compara o que está valendo com o que foi escolhido. null = já está tudo certo. InvalidOperationException = aviso para a pessoa.</summary>
         public abstract PlanoTela Planejar(int pid, string exe, JogoAberto jogo, bool duas, int slot, string monitor);

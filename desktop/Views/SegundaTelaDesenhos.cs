@@ -254,16 +254,16 @@ namespace GameModeHub.Views
             // sombra no chão
             c.DrawEllipse(R("#38000000", "#00000000", 0.5), null, new Point(500, 962), 430, 34);
             // parte de cima
-            c.DrawRoundedRectangle(V(("#2FB6D6", 0), ("#1391B4", 0.5), ("#0C7897", 1)), P("#0A5E77", 3), new Rect(90, 40, 820, 440), 46, 46);
+            c.DrawRoundedRectangle(V(("#EE4A4C", 0), ("#CF1A21", 0.5), ("#9C1017", 1)), P("#780A10", 3), new Rect(90, 40, 820, 440), 46, 46);
             c.DrawRoundedRectangle(null, P("#55FFFFFF", 3), new Rect(97, 47, 806, 426), 40, 40);
             c.DrawRoundedRectangle(V("#101214", "#22262A"), null, new Rect(120, 70, 760, 384), 26, 26);
             Cena(c, new Rect(200, 94, 600, 336), 6);
             foreach (var x in new[] { 160.0, 840.0 }) for (int i = 0; i < 4; i++) c.DrawEllipse(B("#3A4047"), null, new Point(x, 230 + i * 22), 6, 6);   // alto-falantes
             // dobradiça
-            c.DrawRoundedRectangle(V("#0E7D9C", "#085268"), null, new Rect(150, 474, 700, 46), 14, 14);
-            c.DrawRoundedRectangle(V("#1AA0C2", "#0C6C88"), null, new Rect(290, 470, 420, 54), 14, 14);
+            c.DrawRoundedRectangle(V("#A8131A", "#6B080D"), null, new Rect(150, 474, 700, 46), 14, 14);
+            c.DrawRoundedRectangle(V("#D32A30", "#8C0D13"), null, new Rect(290, 470, 420, 54), 14, 14);
             // parte de baixo
-            c.DrawRoundedRectangle(V(("#2FB6D6", 0), ("#1391B4", 0.45), ("#0B708D", 1)), P("#0A5E77", 3), new Rect(90, 512, 820, 440), 46, 46);
+            c.DrawRoundedRectangle(V(("#EE4A4C", 0), ("#CF1A21", 0.45), ("#9C1017", 1)), P("#780A10", 3), new Rect(90, 512, 820, 440), 46, 46);
             c.DrawRoundedRectangle(null, P("#55FFFFFF", 3), new Rect(97, 519, 806, 426), 40, 40);
             c.DrawRoundedRectangle(V("#101214", "#22262A"), null, new Rect(276, 544, 448, 338), 20, 20);
             Mapa(c, new Rect(296, 562, 408, 302), 4);
@@ -272,7 +272,7 @@ namespace GameModeHub.Views
             Botao(c, 816, 602, 27, "X"); Botao(c, 762, 656, 27, "Y"); Botao(c, 870, 656, 27, "A"); Botao(c, 816, 710, 27, "B");
             c.DrawRoundedRectangle(V("#4B4D52", "#26282A"), P("#101011", 1.2), new Rect(786, 778, 60, 20), 10, 10);
             c.DrawRoundedRectangle(V("#4B4D52", "#26282A"), P("#101011", 1.2), new Rect(786, 816, 60, 20), 10, 10);
-            c.DrawRoundedRectangle(V("#0E7D9C", "#0A6681"), null, new Rect(452, 900, 96, 20), 10, 10);
+            c.DrawRoundedRectangle(V("#A8131A", "#860C12"), null, new Rect(452, 900, 96, 20), 10, 10);
         });
 
         /// <summary>Uma TV com as duas telas do portátil lado a lado.</summary>
@@ -286,21 +286,22 @@ namespace GameModeHub.Views
             c.DrawRectangle(B("#07090A"), null, new Rect(58, 68, 1084, 610));
             Cena(c, new Rect(78, 178, 690, 390), 4);
             Mapa(c, new Rect(788, 310, 334, 258), 4);
-            c.DrawEllipse(B("#4FD3F2"), null, new Point(600, 696), 5, 5);
+            c.DrawEllipse(B("#FF5A55"), null, new Point(600, 696), 5, 5);
         });
 
-        public static ImageSource Fundo() => Imagem(1920, 1080, c =>
+        /// <summary>Papel de fundo claro com ondas e bolhas: azul (Wii U) ou vermelho (3DS).</summary>
+        public static ImageSource Fundo(bool vermelho = false) => Imagem(1920, 1080, c =>
         {
-            c.DrawRectangle(V(("#FFFFFF", 0), ("#F1FAFD", 0.45), ("#CFEFF8", 0.8), ("#9FDFF0", 1)), null, new Rect(0, 0, 1920, 1080));
+            c.DrawRectangle(vermelho ? V(("#FFFFFF", 0), ("#FEF3F2", 0.4), ("#F7BDBB", 0.78), ("#E8706F", 1)) : V(("#FFFFFF", 0), ("#F1FAFD", 0.45), ("#CFEFF8", 0.8), ("#9FDFF0", 1)), null, new Rect(0, 0, 1920, 1080));
             c.PushClip(new RectangleGeometry(new Rect(0, 0, 1920, 1080)));
-            c.DrawGeometry(B("#3000A8D0"), null, G("M 0,900 C 400,780 760,1000 1180,880 C 1480,794 1700,830 1920,770 L 1920,1080 L 0,1080 Z"));
+            c.DrawGeometry(B(vermelho ? "#66D3141B" : "#3000A8D0"), null, G("M 0,900 C 400,780 760,1000 1180,880 C 1480,794 1700,830 1920,770 L 1920,1080 L 0,1080 Z"));
             c.DrawGeometry(B("#2AFFFFFF"), null, G("M 0,830 C 380,930 780,760 1200,850 C 1500,914 1720,860 1920,900 L 1920,1080 L 0,1080 Z"));
             var sorteio = new Random(7);
             for (int i = 0; i < 34; i++)
             {
                 double r = 14 + sorteio.NextDouble() * 74, x = sorteio.NextDouble() * 1920, y = 120 + sorteio.NextDouble() * 960;
                 c.PushOpacity(0.12 + sorteio.NextDouble() * 0.22);
-                c.DrawEllipse(R("#FFFFFF", "#B5E6F3", 0.2), null, new Point(x, y), r, r);
+                c.DrawEllipse(R("#FFFFFF", vermelho ? "#F3A5A3" : "#B5E6F3", 0.2), null, new Point(x, y), r, r);
                 c.Pop();
             }
             c.Pop();

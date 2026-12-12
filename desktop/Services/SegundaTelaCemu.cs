@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Windows.Media;
 using GameModeHub.Core;
 using GameModeHub.Views;
 
@@ -29,6 +30,10 @@ namespace GameModeHub.Services
         public override CartaoTela Uma => new("Pro Controller", "Só a TV", Cfg.IconePro, SegundaTelaDesenhos.ProController, "Preparando o Pro Controller…");
         public override CartaoTela Duas => new("GamePad", "TV + segunda tela no Switch", Cfg.IconeGamepad, SegundaTelaDesenhos.GamePad, "Preparando o GamePad…");
         public override string NomeSegunda => "a tela do GamePad";
+        public override string Fundo { get => Cfg.Fundo; set => Cfg.Fundo = value; }
+        public override string Musica { get => Cfg.Musica; set => Cfg.Musica = value; }
+        public override int Volume { get => Cfg.Volume; set => Cfg.Volume = value; }
+        public override TemaTela Tema { get; } = new(Color.FromRgb(0x00, 0x9A, 0xC7), Color.FromRgb(0x4F, 0xD3, 0xF2), Color.FromRgb(0x2A, 0x6F, 0x86), Color.FromRgb(0xE6, 0xF3, 0xF8), () => SegundaTelaDesenhos.Fundo());
         public override void GuardarExe(string exe) { if (Cfg.CemuExe != exe) { Cfg.CemuExe = exe; ConfigService.Salvar(); } }
 
         static readonly Regex RxJogo = new(@"\[TitleId:\s*([0-9a-fA-F]{8})-([0-9a-fA-F]{8})\]\s*(.*)$", RegexOptions.Compiled);
