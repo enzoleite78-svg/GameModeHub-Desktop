@@ -1,8 +1,8 @@
 // ======================================================================================================
 //  ARQUIVO: Services/SegundaTelaService.cs
-//  SEGUNDA TELA (3.4.34; nasceu na 3.4.33 como addon "GamePad do Cemu"): vigia os emuladores de consoles com duas telas. Quando um jogo abre, PAUSA o emulador, silencia o PC e
+//  SEGUNDA TELA (3.4.34; nasceu na 3.4.33 como addon "GamePad do Cemu"): vigia os emuladores de consoles com duas telas. Quando um jogo abre, PAUSA o emulador (so ele fica mudo) e
 //  mostra a tela de escolha (Views/SegundaTelaWindow.cs): uma tela so, ou a segunda tela no monitor que o Moonlight leva ao Switch.
-//  Este arquivo e a parte comum: vigia, pausa, som, monitor, reabrir, teste de conexao e o que precisa ser DESFEITO. Cada emulador e uma classe que herda de EmuDuasTelas:
+//  Este arquivo e a parte comum: vigia, pausa, monitor, reabrir, teste de conexao e o que precisa ser DESFEITO. Cada emulador e uma classe que herda de EmuDuasTelas:
 //    SegundaTelaCemu.cs (Wii U) e SegundaTelaAzahar.cs (3DS). Para por o DS (melonDS): criar outra classe e somar em Emuladores.
 //  Os emuladores so leem controles e telas quando abrem; por isso, quando algo precisa mudar, o jogo (que acabou de abrir) e fechado e aberto de novo com o mesmo comando.
 //  TUDO e desfeito quando o emulador fecha. O que falta desfazer fica em <dados>\gamepad-cemu\estado.json: se o app cair, desfaz ao abrir de novo.
@@ -42,6 +42,7 @@ namespace GameModeHub.Services
         public string Emulador { get; set; } = "wiiu";
         public int PidPausado { get; set; }
         public DateTime InicioPausado { get; set; }
+        /// <summary>Sessões de som do EMULADOR que nós deixamos mudas durante a escolha (só ele; o resto do PC continua tocando).</summary>
         public List<string> Mudos { get; set; } = new();
         // Cemu
         public string Settings { get; set; } = "";
@@ -153,7 +154,6 @@ namespace GameModeHub.Services
 
         public static void Iniciar()
         {
-            SilencioService.AoMudar = l => { Estado.Mudos = l; Guardar(); };
             Ajustar();
         }
 
@@ -170,7 +170,7 @@ namespace GameModeHub.Services
 
         public static void DefinirAtivo(EmuDuasTelas e, bool v) { e.Ativo = v; ConfigService.Salvar(true); Ajustar(); Mudou?.Invoke(); }
 
-        /// <summary>Ao fechar o app: solta o jogo e o som na hora. Arquivos e telas: só se o emulador já fechou (senão ficam anotados).</summary>
+        /// <summary>Ao fechar o app: solta o jogo na hora. Arquivos e telas: só se o emulador já fechou (senão ficam anotados).</summary>
         public static void Parar()
         {
             _parar = true;
@@ -201,7 +201,11 @@ namespace GameModeHub.Services
             Log.Info("Segunda Tela: desfazendo o que sobrou da última vez");
             if (Estado.PidPausado != 0)
                 try { using var p = Process.GetProcessById(Estado.PidPausado); if (Math.Abs((p.StartTime - Estado.InicioPausado).TotalSeconds) < 2) Pausar(Estado.PidPausado, false); } catch { }
-            if (Estado.Mudos.Count > 0) SilencioService.Recuperar(Estado.Mudos);
+            if (Estado.Mudos.Count > 0)
+            {
+                SilencioService.Recuperar(Estado.Mudos);
+                NaTela(() => Cfg.SomDevolvido.Clear());   // o emulador pode ter fechado ainda mudo: confere de novo no próximo jogo
+            }
             Estado.PidPausado = 0; Estado.Mudos = new(); Guardar();
         }
 
@@ -300,11 +304,26 @@ namespace GameModeHub.Services
             }
         }
 
-        /// <summary>Solta o jogo, devolve o som e fecha as telas. Seguro chamar a qualquer momento.</summary>
+        /// <summary>Só o emulador (o jogo toca dentro dele) fica mudo. O emulador que reabre depois da escolha já nasce com som.</summary>
+        static void MutarJogo(int pid)
+        {
+            if (_parar) return;
+            Estado.Mudos = SilencioService.Mutar(pid); Guardar();
+        }
+
+        /// <summary>Sempre antes de fechar o emulador: o Windows lembra do mudo de um programa que fecha mudo.</summary>
+        static void SomDeVolta()
+        {
+            if (Estado.Mudos.Count == 0) return;
+            SilencioService.Recuperar(Estado.Mudos);
+            Estado.Mudos = new(); Guardar();
+        }
+
+        /// <summary>Solta o jogo, devolve o som dele e fecha as telas. Seguro chamar a qualquer momento.</summary>
         static void Soltar()
         {
+            try { SomDeVolta(); } catch { }
             try { SoltarJogo(); } catch { }
-            try { SilencioService.Desligar(); Estado.Mudos = new(); Guardar(); } catch { }
             FecharJanelas();
         }
 
@@ -330,7 +349,6 @@ namespace GameModeHub.Services
             var lembrada = NaTela(() => Cfg.Escolhas.TryGetValue(chave, out var l) ? l : null);
             try
             {
-                SilencioService.Ligar();
                 // a janela abre ANTES de pausar: com o emulador já pausado o Windows poderia demorar para passar o foco
                 NaTela(() =>
                 {
@@ -338,6 +356,7 @@ namespace GameModeHub.Services
                     _janela.Abrir(lembrada == null || lembrada.Duas);
                 });
                 Thread.Sleep(120);
+                MutarJogo(pid);
                 PausarJogo(pid);
 
                 EscolhaTela escolha;
@@ -360,12 +379,38 @@ namespace GameModeHub.Services
             finally
             {
                 // foco para o jogo enquanto a nossa janela ainda está na frente (o pid muda se o emulador foi reaberto)
+                SomDeVolta();
                 SoltarJogo();
                 foreach (var p in Pids(emu, Abertos()))
                     if (emu.Jogo(p) is { } j) { emu.Tratado = p + "|" + j.Id; Native.SetForegroundWindow(j.Janela); }
                 Soltar();
+                DevolverSom(emu);
                 Dizer("Jogando: " + jogo.Nome);
             }
+        }
+
+        /// <summary>
+        /// Uma vez só por emulador (e de novo se o app cair no meio de uma escolha): o Windows LEMBRA do mudo de um programa que fecha mudo, e a 3.4.33/34 deixava isso acontecer.
+        /// O mixer só mostra o emulador depois que ele toca algo, por isso confere por uns segundos. Depois disso, o som é só da pessoa.
+        /// </summary>
+        static void DevolverSom(EmuDuasTelas emu)
+        {
+            if (NaTela(() => Cfg.SomDevolvido.Contains(emu.Id))) return;
+            Task.Run(() =>
+            {
+                try
+                {
+                    for (int i = 0; i < 20 && !_parar; i++, Thread.Sleep(1000))
+                    {
+                        var r = SilencioService.Conferir(Pids(emu, Abertos()));
+                        if (!r.achou) continue;
+                        if (r.estavaMudo) Log.Info($"Segunda Tela: o {emu.Nome} tinha ficado mudo de uma outra vez; som devolvido");
+                        NaTela(() => { if (!Cfg.SomDevolvido.Contains(emu.Id)) Cfg.SomDevolvido.Add(emu.Id); ConfigService.Salvar(true); });
+                        return;
+                    }
+                }
+                catch (Exception ex) { Log.Warn("Segunda Tela: devolver som: " + ex.Message); }
+            });
         }
 
         static void Aplicar(EmuDuasTelas emu, bool duas, int pid, string exe, JogoAberto jogo)
@@ -418,7 +463,7 @@ namespace GameModeHub.Services
         static bool Reabrir(EmuDuasTelas emu, int pid, string exe, JogoAberto jogo, PlanoTela plano)
         {
             if (exe.Length == 0) { Log.Warn("Segunda Tela: não descobri onde está o programa do " + emu.Nome); return false; }
-            SilencioService.Liberar(pid);
+            SomDeVolta();
             try { using var p = Process.GetProcessById(pid); p.Kill(); p.WaitForExit(8000); }
             catch (Exception ex) { Log.Warn("Segunda Tela: fechar: " + ex.Message); return false; }
             lock (_travaPausa) { Estado.PidPausado = 0; Guardar(); }
@@ -522,8 +567,10 @@ namespace GameModeHub.Services
             var agora = DisplayService.Listar().Where(t => t.Ativa).Select(t => t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (Cfg.ApagarMonitorDepois && agora.SetEquals(Estado.TelasDepois))
             {
+                var som = AudioService.LerPadroes();
                 var r = DisplayService.AplicarLayout(new LayoutTelas { Nome = "Antes da Segunda Tela", TelasAtivas = Estado.TelasAntes });
                 if (r.ok && Estado.PrincipalAntes != "") DisplayService.TornarPrincipal(Estado.PrincipalAntes);
+                AudioService.ManterPadroes(som);
                 Log.Info("Segunda Tela: telas devolvidas: " + r.msg);
             }
             Estado.TelasAntes = new(); Estado.TelasDepois = new(); Estado.PrincipalAntes = "";
@@ -549,9 +596,11 @@ namespace GameModeHub.Services
             var principal = telas.FirstOrDefault(t => t.Principal)?.Path ?? "";
             var depois = ativas.Append(path).ToList();
             Estado.TelasAntes = ativas; Estado.TelasDepois = depois; Estado.PrincipalAntes = principal; Guardar();
+            var som = AudioService.LerPadroes();
             var r = DisplayService.AplicarLayout(new LayoutTelas { Nome = "Segunda Tela", TelasAtivas = depois });
             if (!r.ok) { Estado.TelasAntes = new(); Estado.TelasDepois = new(); Guardar(); return r; }
             if (principal != "") DisplayService.TornarPrincipal(principal);   // a TV continua sendo a tela do jogo
+            AudioService.ManterPadroes(som);
             return r;
         }
 

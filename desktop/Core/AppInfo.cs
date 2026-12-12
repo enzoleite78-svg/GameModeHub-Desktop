@@ -9,7 +9,7 @@ namespace GameModeHub.Core
     /// <summary>VersÃ£o e dados do app num lugar sÃ³ (antes estava espalhado como "4.0.0" em vÃ¡rios arquivos).</summary>
     public static class AppInfo
     {
-        public const string Versao = "3.4.34";
+        public const string Versao = "3.4.35";
 #if LITE
         /// <summary>NOVO 3.4.12: ediÃ§Ã£o Lite = sem addons, loja de temas, HDR por jogo e EmuSync (build com -p:Lite=true).</summary>
         public const bool Lite = true;

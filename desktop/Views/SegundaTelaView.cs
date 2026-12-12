@@ -2,6 +2,7 @@
 //  ARQUIVO: Views/SegundaTelaView.cs
 //  Tela "Segunda Tela" da lateral (3.4.34; na 3.4.33 era o addon "GamePad do Cemu"). Abas: Switch e monitor (situacao, teste, monitor, Moonlight) · Wii U (Cemu) · 3DS (Azahar) · Aparencia e musica.
 //  As imagens e a musica sao COPIADAS para <dados>\gamepad-cemu: apagar ou mover o original nao estraga nada. O motor fica em Services/SegundaTelaService.cs.
+//  Botoes no estilo dos menus da Nintendo: Views/EstiloNintendo.xaml (vale so nesta tela).
 //  Aparece so com a chave "Segunda Tela" ligada em Geral -> Opcoes de instalacao. IrPara("segundatela") abre esta tela.
 // ======================================================================================================
 using System;
@@ -36,6 +37,7 @@ namespace GameModeHub.Views
         public SegundaTelaView(Window dono)
         {
             _dono = dono;
+            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Views/EstiloNintendo.xaml") });   // botões brancos e azuis só aqui
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             var topo = new StackPanel { Margin = new Thickness(34, 28, 34, 6) };
@@ -43,7 +45,7 @@ namespace GameModeHub.Views
             topo.Children.Add(Sub("Jogue Wii U e 3DS com duas telas: uma na TV e a outra no Switch.", new Thickness(0, 4, 0, 10)));
             topo.Children.Add(new Explicacao("segundatela", "O que esta aba faz",
                 "O Wii U e o 3DS têm duas telas. Aqui a tela principal fica na TV e a segunda vai para o Switch (pelo Moonlight) ou para outro monitor.",
-                "Quando um jogo abre no Cemu (Wii U) ou no Azahar (3DS), o app pausa o jogo, silencia o PC e pergunta: jogar com uma tela ou com duas? Depois ele arruma o controle e as telas sozinho, e devolve tudo quando o jogo fecha.",
+                "Quando um jogo abre no Cemu (Wii U) ou no Azahar (3DS), o app pausa o jogo e pergunta: jogar com uma tela ou com duas? Depois ele arruma o controle e as telas sozinho, e devolve tudo quando o jogo fecha.",
                 "Para começar: confira a aba “Switch e monitor” e clique em “Testar conexão com o Switch”. O Nintendo DS vem numa próxima versão."));
             var barra = new WrapPanel();
             topo.Children.Add(barra);
@@ -170,7 +172,7 @@ namespace GameModeHub.Views
         {
             var p = new StackPanel();
             p.Children.Add(Chave(pergunta, emu.Ativo, v => SegundaTelaService.DefinirAtivo(emu, v), true));
-            p.Children.Add(Sub("O jogo fica pausado e todo o som do PC fica mudo (menos a sua música) até você escolher.", new Thickness(0, 6, 0, 10)));
+            p.Children.Add(Sub("O jogo fica pausado e mudo até você escolher. O som do resto do PC continua normal.", new Thickness(0, 6, 0, 10)));
             p.Children.Add(situacao);
             var b = Botao("▶  Ver como fica", "BtnPrimario", () => Previa(emu)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0);
             p.Children.Add(b);
@@ -271,12 +273,11 @@ namespace GameModeHub.Views
             onde.Children.Add(Cartao(p));
         }
 
-        /// <summary>Mostra a tela de verdade (com música e silêncio), sem mexer no emulador nem nas telas.</summary>
+        /// <summary>Mostra a tela de verdade (com a música, se houver), sem mexer no emulador nem nas telas.</summary>
         async void Previa(EmuDuasTelas emu)
         {
             var b = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(_dono).Handle).Bounds;
             var w = new SegundaTelaWindow(emu, "Prévia (nenhum jogo é pausado)", (b.X, b.Y, b.Width, b.Height), true);
-            await Task.Run(SilencioService.Ligar);
             try
             {
                 w.Abrir();
@@ -284,7 +285,7 @@ namespace GameModeHub.Views
                 if (e == EscolhaTela.Duas && Cfg.EsperarSwitch) await w.EsperarControle(() => "Prévia: aperte A ou Enter para terminar");
                 else if (e != EscolhaTela.SemMudar) { w.Carregar((e == EscolhaTela.Uma ? emu.Uma : emu.Duas).Preparando); await Task.Delay(1600); }
             }
-            finally { w.Encerrar(); await Task.Run(SilencioService.Desligar); }
+            finally { w.Encerrar(); }
         }
 
         // ---------- peças ----------

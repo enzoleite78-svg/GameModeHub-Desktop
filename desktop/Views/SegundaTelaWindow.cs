@@ -192,7 +192,7 @@ namespace GameModeHub.Views
         void Limpar() { _aoBotao = null; _palco.Children.Clear(); }
 
         /// <summary>Faixa de cima e de baixo, brancas e translúcidas: o texto continua legível com qualquer papel de fundo.</summary>
-        void Faixas(string titulo, string sub, string rodape)
+        void Faixas(string titulo, string sub, params (string simbolo, string texto, Action acao)[] rodape)
         {
             var cima = new Border { VerticalAlignment = VerticalAlignment.Top, Height = 190, Background = Cor("#D9FFFFFF") };
             var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -201,9 +201,38 @@ namespace GameModeHub.Views
             cima.Child = t;
             _palco.Children.Add(cima);
             _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Top, Height = 6, Margin = new Thickness(0, 190, 0, 0), Background = new SolidColorBrush(Ciano) });
-            if (rodape.Length > 0)
-                _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Bottom, Height = 92, Background = Cor("#D9FFFFFF"), Child = new Border { VerticalAlignment = VerticalAlignment.Center, Child = T(rodape, 28, Escuro, FontWeights.Normal) } });
+            if (rodape.Length == 0) return;
+            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var (simbolo, texto, acao) in rodape) linha.Children.Add(Comando(simbolo, texto, acao));
+            _palco.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Bottom, Height = 104, Background = Cor("#D9FFFFFF"), Child = linha });
         }
+
+        /// <summary>O botão do controle desenhado: bolinha escura com a letra branca, como nos menus da Nintendo.</summary>
+        static Border Bolinha(string simbolo, double tam = 44)
+        {
+            var t = T(simbolo, tam * (simbolo.Length > 1 ? 0.42 : 0.62), Brushes.White, FontWeights.Bold);
+            t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(0, -2, 0, 0);
+            return new Border { Height = tam, MinWidth = tam, Padding = new Thickness(simbolo.Length > 1 ? 14 : 0, 0, simbolo.Length > 1 ? 14 : 0, 0), CornerRadius = new CornerRadius(tam / 2), Background = Escuro, Child = t, VerticalAlignment = VerticalAlignment.Center };
+        }
+
+        /// <summary>Botão branco do rodapé: bolinha + texto. Também funciona com o mouse e com o toque do Moonlight.</summary>
+        static FrameworkElement Comando(string simbolo, string texto, Action acao)
+        {
+            var l = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 28, 0) };
+            l.Children.Add(Bolinha(simbolo));
+            var t = T(texto, 27, Escuro, FontWeights.SemiBold); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(16, -2, 0, 0); t.TextWrapping = TextWrapping.NoWrap;
+            l.Children.Add(t);
+            var borda = new SolidColorBrush(Color.FromRgb(0xC3, 0xD3, 0xDB));
+            var chapa = new Border { Height = 66, CornerRadius = new CornerRadius(33), BorderThickness = new Thickness(3), BorderBrush = borda, Background = new LinearGradientBrush(Colors.White, Color.FromRgb(0xE6, 0xF0, 0xF5), 90), Child = l };
+            var b = new Button { Content = chapa, Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }, Margin = new Thickness(13, 0, 13, 0), Focusable = false, Cursor = Cursors.Hand };
+            AutomationProperties.SetName(b, texto);
+            b.MouseEnter += (s, e) => chapa.BorderBrush = new SolidColorBrush(CianoClaro);
+            b.MouseLeave += (s, e) => chapa.BorderBrush = borda;
+            b.Click += (s, e) => acao();
+            return b;
+        }
+
+        (string, string, Action) Comando(Botao b, string texto) => (AtalhosControle.Nome(b), texto, () => _aoBotao?.Invoke(-1, b));
 
         // ---------- 1) escolha ----------
         readonly List<(Button botao, Border anel, ScaleTransform escala, EscolhaTela escolha)> _cartoes = new();
@@ -212,13 +241,14 @@ namespace GameModeHub.Views
         void MontarEscolha()
         {
             Limpar(); _cartoes.Clear();
-            Faixas("Como você quer jogar?", _jogo, AtalhosControle.Rotular("◀ ▶  Mudar          {A}  Escolher          {Y}  Lembrar          {B}  Continuar como está"));
-            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 70, 0, 0) };
+            Faixas("Como você quer jogar?", _jogo, 
+                ("◀ ▶", "Mudar", () => _aoBotao?.Invoke(-1, _foco == 0 ? Botao.Dir : Botao.Esq)), Comando(Botao.A, "Escolher"), Comando(Botao.Y, "Lembrar"), Comando(Botao.B, "Continuar como está"));
+            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 26, 0, 0) };
             linha.Children.Add(Cartao(EscolhaTela.Uma, _emu.Uma));
             linha.Children.Add(Cartao(EscolhaTela.Duas, _emu.Duas));
             _palco.Children.Add(linha);
             _palco.Children.Add(MontarLembrar());
-            _foco = 0; Destacar();
+            _foco = 0; _mouseAntes = System.Windows.Forms.Cursor.Position; Destacar();
             _aoBotao = (slot, b) =>
             {
                 if (b == Botao.Esq) { _foco = 0; Destacar(); }
@@ -230,21 +260,28 @@ namespace GameModeHub.Views
         }
 
         // ---- "sempre assim neste jogo" ----
-        TextBlock _marca;
+        TextBlock _marca; Border _chapaLembrar;
         FrameworkElement MontarLembrar()
         {
             _marca = T("", 27, Escuro, FontWeights.SemiBold);
-            var chapa = new Border { Background = Cor("#E6FFFFFF"), CornerRadius = new CornerRadius(26), Height = 52, Padding = new Thickness(30, 0, 30, 0), Child = _marca };
+            var dentro = new StackPanel { Orientation = Orientation.Horizontal };
+            dentro.Children.Add(Bolinha(AtalhosControle.Nome(Botao.Y), 38)); dentro.Children.Add(_marca); _marca.Margin = new Thickness(14, -2, 0, 0);
+            var chapa = _chapaLembrar = new Border { Background = Cor("#F2FFFFFF"), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(29), Height = 58, Padding = new Thickness(8, 0, 26, 0), Child = dentro };
             _marca.VerticalAlignment = VerticalAlignment.Center;
             var b = new Button { Content = chapa, Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }, Focusable = false, Cursor = Cursors.Hand,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 102) };
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 120) };
             AutomationProperties.SetName(b, "Sempre assim neste jogo");
             b.Click += (s, e) => AlternarLembrar();
             MostrarLembrar();
             return b;
         }
         void AlternarLembrar() { if (_escolhido) return; LembrarEscolha = !LembrarEscolha; MostrarLembrar(); }
-        void MostrarLembrar() { _marca.Text = (LembrarEscolha ? "☑" : "☐") + AtalhosControle.Rotular("  Sempre assim neste jogo, sem perguntar  ({Y})"); _marca.Foreground = LembrarEscolha ? new SolidColorBrush(Ciano) : Escuro; }
+        void MostrarLembrar()
+        {
+            _marca.Text = (LembrarEscolha ? "☑" : "☐") + "  Sempre assim neste jogo, sem perguntar";
+            _marca.Foreground = LembrarEscolha ? new SolidColorBrush(Ciano) : Escuro;
+            _chapaLembrar.BorderBrush = LembrarEscolha ? new SolidColorBrush(CianoClaro) : Cor("#C3D3DB");
+        }
 
         FrameworkElement Cartao(EscolhaTela e, CartaoTela dados)
         {
@@ -275,10 +312,20 @@ namespace GameModeHub.Views
             var b = new Button { Content = conteudo, Template = molde, Margin = new Thickness(50, 0, 50, 0), RenderTransform = escala, RenderTransformOrigin = new Point(0.5, 0.5), Focusable = false, Cursor = Cursors.Hand };
             AutomationProperties.SetName(b, nome);
             int i = _cartoes.Count;
-            b.MouseEnter += (s, a) => { if (_aoBotao != null) { _foco = i; Destacar(); } };
+            // só conta se o mouse ANDOU: parado em cima do cartão quando a tela abre, ele não pode mudar a escolha de quem usa o controle
+            b.MouseMove += (s, a) => { if (MouseAndou() && _aoBotao != null && _foco != i) { _foco = i; Destacar(); } };
             b.Click += (s, a) => { if (_aoBotao != null) { _foco = i; Destacar(); Escolher(e); } };
             _cartoes.Add((b, anel, escala, e));
             return b;
+        }
+
+        System.Drawing.Point? _mouseAntes;
+        bool MouseAndou()
+        {
+            var p = System.Windows.Forms.Cursor.Position;
+            var antes = _mouseAntes ??= p;
+            if (Math.Abs(p.X - antes.X) + Math.Abs(p.Y - antes.Y) < 6) return false;
+            _mouseAntes = p; return true;
         }
 
         void Destacar()
@@ -319,7 +366,7 @@ namespace GameModeHub.Views
             Dispatcher.Invoke(() =>
             {
                 Limpar();
-                Faixas("Conecte o Switch", _jogo, AtalhosControle.Rotular("{A}  Começar (aperte no Switch)          {B}  Continuar como está"));
+                Faixas("Conecte o Switch", _jogo, Comando(Botao.A, "Começar (aperte no Switch)"), Comando(Botao.B, "Continuar como está"));
                 var chapa = Chapa(1240, 620);
                 var dp = new DockPanel { Margin = new Thickness(60, 46, 60, 40) };
                 var estado = T("", 30, new SolidColorBrush(Ciano), FontWeights.SemiBold); estado.Margin = new Thickness(0, 26, 0, 0);

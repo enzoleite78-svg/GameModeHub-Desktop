@@ -161,6 +161,8 @@ namespace GameModeHub.Core
         public string AzaharExe { get; set; } = "";
         /// <summary>"emulador:jogo" → escolha lembrada (botão Y na tela de escolha).</summary>
         public Dictionary<string, EscolhaDeJogo> Escolhas { get; set; } = new();
+        /// <summary>Emuladores que já tiveram o som conferido uma vez (a 3.4.33/34 podia deixá-los mudos no Windows).</summary>
+        public List<string> SomDevolvido { get; set; } = new();
         /// <summary>Tela (monitorDevicePath) que recebe a segunda tela. "" = a que o Sunshine transmite ou a segunda tela.</summary>
         public string Monitor { get; set; } = "";
         /// <summary>Nome do perfil de controle do Cemu. "" = achar sozinho; "-" = não trocar.</summary>

@@ -80,6 +80,48 @@ namespace GameModeHub.Services
             catch (Exception ex) { Log.Error("DefinirPadrao áudio", ex); return false; }
         }
 
+        private static readonly Role[] Papeis = { Role.Console, Role.Multimedia, Role.Communications };
+
+        /// <summary>As saídas em uso agora (normal, multimídia, comunicações), para devolver depois.</summary>
+        public static string[] LerPadroes()
+        {
+            var l = new[] { "", "", "" };
+            try
+            {
+                using var en = new MMDeviceEnumerator();
+                for (int i = 0; i < 3; i++) try { using var d = en.GetDefaultAudioEndpoint(DataFlow.Render, Papeis[i]); l[i] = d.ID; } catch { }
+            }
+            catch (Exception ex) { Log.Error("Saídas em uso", ex); }
+            return l;
+        }
+
+        /// <summary>
+        /// Ligar ou apagar um monitor pode fazer o Windows mudar o som para ele. Vigia por alguns segundos, em segundo plano, e devolve a saída de antes.
+        /// Não briga com o Moonlight/Sunshine ("Steam Streaming…") e não devolve uma saída que sumiu junto com a tela.
+        /// </summary>
+        public static void ManterPadroes(string[] antes, int segundos = 5)
+        {
+            if (antes.All(a => a == "")) return;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                for (var fim = DateTime.UtcNow.AddSeconds(segundos); DateTime.UtcNow < fim; Thread.Sleep(400))
+                    try
+                    {
+                        var agora = LerPadroes();
+                        if (agora.SequenceEqual(antes)) continue;
+                        var ligadas = ListarSaidas();
+                        var cfg = (IPolicyConfig)new PolicyConfigClient();
+                        for (int i = 0; i < 3; i++)
+                        {
+                            if (agora[i] == antes[i] || ligadas.All(s => s.Id != antes[i])) continue;
+                            if (ligadas.FirstOrDefault(s => s.Id == agora[i])?.Nome.Contains("Steam Streaming", StringComparison.OrdinalIgnoreCase) == true) continue;
+                            if (cfg.SetDefaultEndpoint(antes[i], i) == 0) Log.Info("Áudio: a troca de tela mudou a saída; voltou para a de antes");
+                        }
+                    }
+                    catch (Exception ex) { Log.Warn("Manter áudio: " + ex.Message); return; }
+            });
+        }
+
         /// <summary>Acha o dispositivo pelo id salvo; se mudou, tenta pelo nome. NÃO sobrescreve a config.</summary>
         public static SaidaAudio Resolver(string id, string nome) => Resolver(id, nome, ListarSaidas());
 

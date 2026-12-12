@@ -1,0 +1,94 @@
+<!--
+  ARQUIVO: Views/EstiloNintendo.xaml
+  Visual da tela "Segunda Tela" (3.4.35): botoes redondinhos brancos e azuis, com anel claro em volta, no jeito dos menus do Wii U e do Switch. Desenho nosso, sem arquivos da Nintendo.
+  Como funciona: usa as MESMAS chaves do Theme.xaml (BtnPrimario, BtnSecundario, Segmento, AccentBrush...). Views/SegundaTelaView.cs junta este arquivo nos recursos dela, entao so ela muda; o resto do app segue o tema escolhido.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#0093C4"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="NinAnel" Color="#5AD7F5"/>
+    <SolidColorBrush x:Key="NinTexto" Color="#3C4A52"/>
+    <LinearGradientBrush x:Key="NinAzul" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#0FA3D3" Offset="0"/><GradientStop Color="#0080AD" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="NinBranco" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFFFF" Offset="0"/><GradientStop Color="#E4EEF3" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="NinBaseAzul" Color="#005F82"/>
+    <SolidColorBrush x:Key="NinBaseBranca" Color="#A9BCC6"/>
+
+    <!-- anel de foco (teclado e controle) -->
+    <Style x:Key="NinFoco">
+        <Setter Property="Control.Template">
+            <Setter.Value><ControlTemplate><Border Margin="-5" CornerRadius="24" BorderThickness="3" BorderBrush="{StaticResource NinAnel}"/></ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- BorderBrush = cor da beirada de baixo (a "altura" do botao; some quando aperta) -->
+    <Style x:Key="BtnPrimario" TargetType="Button">
+        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="Background" Value="{StaticResource NinAzul}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NinBaseAzul}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="Padding" Value="20,9"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource NinFoco}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="anel" Margin="-3,-3,-3,-3" CornerRadius="22" BorderThickness="3" BorderBrush="{StaticResource NinAnel}" Opacity="0"/>
+                        <Border CornerRadius="19" Background="{TemplateBinding BorderBrush}"/>
+                        <Border x:Name="b" CornerRadius="19" Margin="0,0,0,3" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="anel" Property="Opacity" Value="1"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Margin" Value="0,3,0,0"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="BtnSecundario" TargetType="Button" BasedOn="{StaticResource BtnPrimario}">
+        <Setter Property="Foreground" Value="{StaticResource NinTexto}"/>
+        <Setter Property="Background" Value="{StaticResource NinBranco}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NinBaseBranca}"/>
+    </Style>
+
+    <!-- abas de cima: branca = fechada, azul com anel = aberta -->
+    <Style x:Key="Segmento" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource NinTexto}"/>
+        <Setter Property="Background" Value="{StaticResource NinBranco}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource NinBaseBranca}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Margin" Value="3,4,9,8"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource NinFoco}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid>
+                        <Border x:Name="anel" Margin="-3" CornerRadius="22" BorderThickness="3" BorderBrush="{StaticResource NinAnel}" Opacity="0"/>
+                        <Border x:Name="baixo" CornerRadius="19" Background="{TemplateBinding BorderBrush}"/>
+                        <Border x:Name="b" CornerRadius="19" Margin="0,0,0,3" Padding="18,8" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="anel" Property="Opacity" Value="0.7"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="anel" Property="Opacity" Value="1"/>
+                            <Setter TargetName="b" Property="Background" Value="{StaticResource NinAzul}"/>
+                            <Setter TargetName="baixo" Property="Background" Value="{StaticResource NinBaseAzul}"/>
+                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

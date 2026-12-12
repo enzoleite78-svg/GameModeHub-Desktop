@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeHub</RootNamespace>
     <AssemblyName>GameModeHub</AssemblyName>
-    <Version>3.4.34</Version>
+    <Version>3.4.35</Version>
     <Product>GameModeHub</Product>
     <Description>GameModeHub Remaster â€” modos de jogo para PC + controle pelo celular</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -71,6 +71,7 @@
   <ItemGroup Condition="'$(Lite)' == 'true'">
     <Compile Remove="Services\MediaService.cs;Services\AddonService.cs;Services\ComponenteService.cs;Services\LimpezaService.cs;Services\TemaPacoteService.cs;Core\ChaveOficial.cs;MainWindow.Addons.cs" />
     <Compile Remove="Views\AddonPageView.cs;Views\AjustarVidroWindow.cs;Views\CobrinhaWindow.cs;Views\ComponentePageView.cs;Views\CriarTemaWindow.cs;Views\LimpezaPainel.cs;Views\SaudeSavesView.cs;Services\SaudeSavesService.cs;Views\EmuladoresView.cs;Services\EmuladoresService.cs;Views\NuvemView.cs;Views\NuvemJogosView.cs;Services\NuvemService.cs;Views\Saves3dsView.cs;Services\Saves3dsService.cs;Views\RetroArchView.cs;Services\RetroArchNuvemService.cs;Server\RetroArchDav.cs;Views\TemasPainel.cs;Services\SegundaTelaService.cs;Services\SegundaTelaCemu.cs;Services\SegundaTelaAzahar.cs;Services\SunshineInfo.cs;Services\SilencioService.cs;Services\RecursosService.cs;Views\SegundaTelaWindow.cs;Views\SegundaTelaView.cs;Views\SegundaTelaDesenhos.cs;Views\OpcoesInstalacaoView.cs;Views\InstalarMotorView.cs;Views\PecasTela.cs" />
+    <Page Remove="Views\EstiloNintendo.xaml" />
     <PackageReference Remove="Microsoft.Web.WebView2" />
   </ItemGroup>
   <ItemGroup Condition="'$(Lite)' != 'true'">
