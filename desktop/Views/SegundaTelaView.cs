@@ -121,6 +121,18 @@ namespace GameModeHub.Views
             _cbMonitor.SelectionChanged += (s, e) => Salvar(() => Cfg.Monitor = Valor(_cbMonitor));
             tela.Children.Add(Cartao(c3));
 
+            tela.Children.Add(Rotulo("BOTÃO HOME"));
+            var c4 = new StackPanel();
+            c4.Children.Add(Sub("O HOME do Switch abre o menu do próprio Switch e não chega ao PC. Durante um jogo, use este jeito no lugar dele: o jogo pausa e aparece na TV um menu com “Continuar” e “Fechar o jogo”.", new Thickness(0, 0, 0, 10)));
+            var cbHome = Lista("Como apertar o HOME");
+            Encher(cbHome, new List<Op> { new(HomeControle.Menos, "Segurar o − (menos) por 1 segundo"), new(HomeControle.Analogicos, "Segurar os dois analógicos por 1 segundo"), new("", "Desligado") }, Cfg.Home);
+            cbHome.SelectionChanged += (s, e) => Salvar(() => Cfg.Home = Valor(cbHome));
+            c4.Children.Add(Linha("Como apertar", cbHome));
+            c4.Children.Add(Sub("Funciona em qualquer controle ligado ao PC. O botão HOME (ou Guia) de um controle do PC também abre, com um toque curto.", new Thickness(0, 6, 0, 0)));
+            var bh = Botao("▶  Ver o menu HOME", "BtnSecundario", () => Previa(SegundaTelaService.Cemu, true)); bh.HorizontalAlignment = HorizontalAlignment.Left; bh.Margin = new Thickness(0, 12, 0, 0);
+            c4.Children.Add(bh);
+            tela.Children.Add(Cartao(c4));
+
             tela.Children.Add(Rotulo("MOONLIGHT E SUNSHINE (UMA VEZ SÓ)"));
             var c5 = new StackPanel();
             foreach (var t in new[]
@@ -286,14 +298,15 @@ namespace GameModeHub.Views
         }
 
         /// <summary>Mostra a tela de verdade (com a música, se houver), sem mexer no emulador nem nas telas.</summary>
-        async void Previa(EmuDuasTelas emu)
+        async void Previa(EmuDuasTelas emu, bool home = false)
         {
             var b = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(_dono).Handle).Bounds;
-            var w = new SegundaTelaWindow(emu, "Prévia (nenhum jogo é pausado)", (b.X, b.Y, b.Width, b.Height), true);
+            var w = new SegundaTelaWindow(emu, "Prévia (nenhum jogo é pausado)", (b.X, b.Y, b.Width, b.Height), true, true, home);
             try
             {
-                w.Abrir();
+                w.Abrir(!home);
                 var e = await w.EsperarEscolha();
+                if (home) return;
                 if (e == EscolhaTela.Duas && Cfg.EsperarSwitch) await w.EsperarControle(() => "Prévia: aperte A ou Enter para terminar");
                 else if (e != EscolhaTela.SemMudar) { w.Carregar((e == EscolhaTela.Uma ? emu.Uma : emu.Duas).Preparando); await Task.Delay(1600); }
             }

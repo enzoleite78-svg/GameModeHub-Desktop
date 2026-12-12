@@ -171,6 +171,8 @@ namespace GameModeHub.Core
         /// <summary>Espera a pessoa apertar A no Switch antes de começar.</summary>
         public bool EsperarSwitch { get; set; } = true;
         public bool ApagarMonitorDepois { get; set; } = true;
+        /// <summary>Como apertar o HOME no controle: "menos" (segurar o −), "analogicos" (segurar L3 + R3) ou "" = desligado.</summary>
+        public string Home { get; set; } = "menos";
         public string Fundo { get; set; } = "";
         public string Musica { get; set; } = "";
         public int Volume { get; set; } = 70;

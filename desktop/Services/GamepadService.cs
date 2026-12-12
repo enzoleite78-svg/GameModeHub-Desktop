@@ -69,6 +69,9 @@ namespace GameModeHub.Services
             catch (EntryPointNotFoundException) { return XInputGetState(slot, out s); }
         }
 
+        /// <summary>Botões apertados agora num controle qualquer (0 a 3), com o Guia. false = não tem controle ali.</summary>
+        public static bool Botoes(int slot, out ushort b) { bool ok = Ler(slot, out var s) == 0; b = ok ? s.Pad.Buttons : (ushort)0; return ok; }
+
         /// <summary>NOVO 4.1: vibração curta de confirmação (como na v3).</summary>
         public void Vibrar(int ms = 180, ushort forca = 30000)
         {

@@ -289,6 +289,25 @@ namespace GameModeHub.Views
             c.DrawEllipse(B("#FF5A55"), null, new Point(600, 696), 5, 5);
         });
 
+        /// <summary>Menu HOME: voltar ao jogo (triângulo de tocar).</summary>
+        public static ImageSource Continuar(bool vermelho) => Simbolo(vermelho ? V("#EE4A4C", "#B4141B") : V("#35C3E8", "#0089B3"), vermelho ? "#8C0D13" : "#00708F",
+            c => c.DrawGeometry(B("#FFFFFF"), P("#FFFFFF", 26), G("M 256,210 L 256,390 L 404,300 Z")));
+
+        /// <summary>Menu HOME: fechar o jogo (símbolo de desligar).</summary>
+        public static ImageSource Fechar() => Simbolo(V("#6B7A84", "#38444C"), "#2A343B", c =>
+        {
+            c.DrawGeometry(null, P("#FFFFFF", 34), G("M 222,222 A 110,110 0 1 0 378,222"));
+            c.DrawLine(P("#FFFFFF", 34), new Point(300, 176), new Point(300, 290));
+        });
+
+        static ImageSource Simbolo(Brush cor, string borda, Action<DrawingContext> dentro) => Imagem(600, 600, c =>
+        {
+            c.DrawEllipse(R("#38000000", "#00000000", 0.5), null, new Point(300, 566), 190, 20);
+            c.DrawEllipse(cor, P(borda, 4), new Point(300, 300), 232, 232);
+            c.DrawEllipse(null, P("#55FFFFFF", 4), new Point(300, 300), 222, 222);
+            dentro(c);
+        });
+
         /// <summary>Papel de fundo claro com ondas e bolhas: azul (Wii U) ou vermelho (3DS).</summary>
         public static ImageSource Fundo(bool vermelho = false) => Imagem(1920, 1080, c =>
         {

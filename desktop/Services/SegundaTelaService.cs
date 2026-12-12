@@ -5,8 +5,10 @@
 //  Este arquivo e a parte comum: vigia, pausa, monitor, reabrir, teste de conexao e o que precisa ser DESFEITO. Cada emulador e uma classe que herda de EmuDuasTelas:
 //    SegundaTelaCemu.cs (Wii U) e SegundaTelaAzahar.cs (3DS). Para por o DS (melonDS): criar outra classe e somar em Emuladores.
 //  Os emuladores so leem controles e telas quando abrem; por isso, quando algo precisa mudar, o jogo (que acabou de abrir) e fechado e aberto de novo com o mesmo comando.
+//  Depois de reabrir, SegurarNaFrente mantem o jogo em tela cheia na TV por uns segundos: lancadores (Boxshelf, Playnite...) acham que o jogo fechou e voltam para a frente.
+//  MENU HOME (3.4.37): HomeControle.cs le os controles durante o jogo; MenuHome pausa e mostra Continuar / Fechar o jogo.
 //  TUDO e desfeito quando o emulador fecha. O que falta desfazer fica em <dados>\gamepad-cemu\estado.json: se o app cair, desfaz ao abrir de novo.
-//  Teste sem tocar nos emuladores de verdade: GMH_CEMU_TESTE=<pasta> e GMH_AZAHAR_TESTE=<pasta> (so olham o .exe dentro dessas pastas).
+//  Teste sem tocar nos emuladores de verdade: GMH_CEMU_TESTE=<pasta> e GMH_AZAHAR_TESTE=<pasta> (so olham o .exe dentro dessas pastas). Renomeie o .exe para teste-cemu.exe ou teste-azahar.exe: assim o app de verdade, se estiver aberto, nao pausa o emulador de teste.
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
@@ -20,13 +22,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media;
 using GameModeHub.Core;
 using GameModeHub.Views;
 
 namespace GameModeHub.Services
 {
-    public enum EscolhaTela { SemMudar, Uma, Duas }
+    public enum EscolhaTela { SemMudar, Uma, Duas, Fechar }
 
     /// <summary>Um jogo rodando num emulador. Id = código que não muda (serve para lembrar a escolha).</summary>
     public sealed record JogoAberto(IntPtr Janela, string Id, string Nome);
@@ -64,10 +65,10 @@ namespace GameModeHub.Services
         internal bool Vazio => PidPausado == 0 && Mudos.Count == 0 && Settings == "" && Controle == "" && Ini == "" && TelasAntes.Count == 0;
     }
 
-    /// <summary>Um emulador de console com duas telas.</summary>
     /// <summary>Cores da tela de escolha: Wii U azul, 3DS vermelho.</summary>
     public sealed record TemaTela(Color Cor, Color Clara, Color Sombra, Color Papel, Func<ImageSource> Fundo);
 
+    /// <summary>Um emulador de console com duas telas.</summary>
     public abstract class EmuDuasTelas
     {
         protected static SegundaTelaConfig Cfg => ConfigService.Atual.SegundaTela;
@@ -114,6 +115,8 @@ namespace GameModeHub.Services
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr depois, int x, int y, int w, int a, uint flags);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("kernel32.dll")] static extern bool DuplicateHandle(IntPtr pDe, IntPtr h, IntPtr pPara, out IntPtr novo, uint acesso, bool herda, uint op);
@@ -197,7 +200,10 @@ namespace GameModeHub.Services
                 try { Olhar(); } catch (Exception ex) { if (_parar) break; Log.Error("Segunda Tela", ex); Soltar(); }
                 if (!Vigiar && Estado.Vazio) break;
                 // emulador aberto esperando um jogo: olha rápido (o jogo pausa logo no começo); sem emulador: devagar
-                Thread.Sleep(Emuladores.Any(e => e.Aberto && e.Tratado == "") ? 300 : 900);
+                var jogando = HomeControle.Ligado && RecursosService.SegundaTelaLigada ? Emuladores.FirstOrDefault(e => e.Aberto && e.Ativo && e.Tratado != "") : null;
+                if (jogando == null) Thread.Sleep(Emuladores.Any(e => e.Aberto && e.Tratado == "") ? 300 : 900);
+                else if (HomeControle.Esperar(900) && !_parar && !_testando)
+                    try { MenuHome(jogando); } catch (Exception ex) { if (_parar) break; Log.Error("Segunda Tela: menu HOME", ex); Soltar(); }
             }
             _vigia = null;
             Dizer("");
@@ -227,7 +233,7 @@ namespace GameModeHub.Services
         }
 
         static List<int> Pids(EmuDuasTelas e, List<(string nome, int pid)> abertos) =>
-            abertos.Where(a => e.Processos.Contains(a.nome) && (e.PastaTeste.Length == 0 || ProcessService.CaminhoDoProcesso(a.pid).StartsWith(e.PastaTeste, StringComparison.OrdinalIgnoreCase))).Select(a => a.pid).ToList();
+            abertos.Where(a => e.Processos.Contains(e.PastaTeste.Length > 0 && a.nome.StartsWith("teste-") ? a.nome.Substring(6) : a.nome) && (e.PastaTeste.Length == 0 || ProcessService.CaminhoDoProcesso(a.pid).StartsWith(e.PastaTeste, StringComparison.OrdinalIgnoreCase))).Select(a => a.pid).ToList();
 
         internal static List<JanelaWin> Janelas(int pid)
         {
@@ -351,7 +357,7 @@ namespace GameModeHub.Services
         {
             Log.Info($"Segunda Tela: jogo aberto no {emu.Nome}: {jogo.Nome}");
             Dizer("Escolhendo: " + jogo.Nome);
-            Estado.Emulador = emu.Id;
+            Estado.Emulador = emu.Id; _quemAbriu = IntPtr.Zero; _reabriu = false;
             var exe = ProcessService.CaminhoDoProcesso(pid);
             if (exe.Length > 0) emu.GuardarExe(exe);
             var chave = emu.Id + ":" + jogo.Id;
@@ -391,8 +397,9 @@ namespace GameModeHub.Services
                 SomDeVolta();
                 SoltarJogo();
                 foreach (var p in Pids(emu, Abertos()))
-                    if (emu.Jogo(p) is { } j) { emu.Tratado = p + "|" + j.Id; Native.SetForegroundWindow(j.Janela); }
+                    if (emu.Jogo(p) is { } j) { emu.Tratado = p + "|" + j.Id; Anotar(Native.GetForegroundWindow(), p); Frente(j.Janela); if (_reabriu) SegurarNaFrente(emu, p); }
                 Soltar();
+                HomeControle.Reiniciar();
                 DevolverSom(emu);
                 Dizer("Jogando: " + jogo.Nome);
             }
@@ -485,7 +492,7 @@ namespace GameModeHub.Services
             foreach (var a in plano.Args) psi.ArgumentList.Add(a);
             using var novo = Process.Start(psi);
             Log.Info($"Segunda Tela: {emu.Nome} reaberto");
-            emu.Tratado = novo.Id + "|" + jogo.Id;
+            emu.Tratado = novo.Id + "|" + jogo.Id; _reabriu = true;
 
             // espera o jogo aparecer (jogos grandes demoram para carregar)
             for (int i = 0; i < 180 && !_parar; i++)
@@ -642,6 +649,153 @@ namespace GameModeHub.Services
             if (_parar) return;
             Log.Warn("Segunda Tela: a segunda janela do " + emu.Nome + " não apareceu");
             ToastWindow.Mostrar("A segunda tela não abriu", $"O {emu.Nome} não abriu a segunda janela neste jogo.", "⚠");
+        }
+
+        // ---------- o jogo na frente, na TV ----------
+        static volatile bool _reabriu;
+        static int _guarda;
+        static IntPtr _quemAbriu;   // a estante de jogos que ficou atrás (Boxshelf, Playnite…): volta para a frente quando o jogo é fechado pelo menu HOME
+
+        static bool Cobre(IntPtr h, (int x, int y, int w, int h) t) => GetWindowRect(h, out var r) && r.L <= t.x && r.T <= t.y && r.R >= t.x + t.w && r.B >= t.y + t.h;
+
+        /// <summary>Lembra de uma janela de outro programa que ocupa a tela toda.</summary>
+        static void Anotar(IntPtr h, int pidJogo)
+        {
+            if (h == IntPtr.Zero) return;
+            Native.GetWindowThreadProcessId(h, out uint dono);
+            if (dono == pidJogo || dono == Environment.ProcessId) return;
+            if (RetanguloDaJanela(h) is { } t && Cobre(h, t)) { try { using var p = Process.GetProcessById((int)dono); if (!p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase)) _quemAbriu = h; } catch { } }
+        }
+
+        /// <summary>Passa o foco. O Windows recusa o pedido de um programa que está atrás, a não ser que ele tenha mandado a última tecla: por isso o "toque" vazio antes.</summary>
+        static bool Frente(IntPtr h)
+        {
+            if (h == IntPtr.Zero || !IsWindow(h)) return false;
+            if (Native.IsIconic(h)) Native.ShowWindow(h, Native.SW_RESTORE);
+            for (int i = 0; i < 3; i++)
+            {
+                keybd_event(0, 0, 0, IntPtr.Zero); keybd_event(0, 0, 2, IntPtr.Zero);
+                Native.SetForegroundWindow(h);
+                Thread.Sleep(30);
+                if (Native.GetForegroundWindow() == h) return true;
+            }
+            // sem o foco, pelo menos por cima das outras: sobe e sai do "sempre na frente"   (NOSIZE | NOMOVE | NOACTIVATE)
+            SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x0013); SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x0013);
+            return false;
+        }
+
+        /// <summary>
+        /// Depois de reabrir: por até 20 s, o jogo volta para a frente se outro programa tomar a tela, e fica em tela cheia.
+        /// Para quando ele passa 4 s seguidos na frente (e nunca antes de 6 s: a estante pode demorar para reagir). Depois disso a pessoa manda: Alt+Tab funciona normal.
+        /// </summary>
+        static void SegurarNaFrente(EmuDuasTelas emu, int pid)
+        {
+            int vez = Interlocked.Increment(ref _guarda);
+            Task.Run(() =>
+            {
+                try
+                {
+                    var telas = DisplayService.Listar();
+                    var principal = DisplayService.Retangulo(telas.FirstOrDefault(t => t.Principal)?.Path ?? "");
+                    DateTime inicio = DateTime.UtcNow, bom = inicio; int puxou = 0, fora = 0, ajustou = 0;
+                    while (!_parar && vez == _guarda && (DateTime.UtcNow - inicio).TotalSeconds < 20)
+                    {
+                        Thread.Sleep(150);
+                        if (emu.Jogo(pid) is not { } j) { try { using var p = Process.GetProcessById(pid); if (p.HasExited) return; } catch { return; } bom = DateTime.UtcNow; continue; }
+                        if (_janela != null) { bom = DateTime.UtcNow; continue; }   // a nossa tela ainda está na frente
+                        if (Native.IsIconic(j.Janela)) Native.ShowWindow(j.Janela, Native.SW_RESTORE);
+                        // com duas telas o jogo é da tela principal; com uma, da tela onde ele já está
+                        var alvo = emu.JanelaDois(pid) != null ? principal : RetanguloDaJanela(j.Janela);
+                        fora = alvo == null || Cobre(j.Janela, alvo.Value) ? 0 : fora + 1;
+                        if (fora >= 5 && ajustou < 4)   // deu tempo de o emulador fazer isso sozinho (-f)
+                        {
+                            var (x, y, w, h) = alvo.Value; fora = 0; ajustou++;
+                            Native.SetWindowLong(j.Janela, GWL_STYLE, Native.GetWindowLong(j.Janela, GWL_STYLE) & ~(WS_CAPTION | WS_THICKFRAME));
+                            SetWindowPos(j.Janela, IntPtr.Zero, x, y, w, h, 0x0020 | 0x0040);
+                        }
+                        var frente = Native.GetForegroundWindow();
+                        Native.GetWindowThreadProcessId(frente, out uint dono);
+                        if (dono == pid)
+                        {
+                            if ((DateTime.UtcNow - inicio).TotalSeconds > 6 && (DateTime.UtcNow - bom).TotalSeconds > 4) break;
+                            continue;
+                        }
+                        bom = DateTime.UtcNow;
+                        Anotar(frente, pid);
+                        if (++puxou > 15) break;
+                        Frente(j.Janela);
+                    }
+                    if (puxou + ajustou > 0) Log.Info($"Segunda Tela: jogo de volta para a frente {puxou}x, tela cheia arrumada {ajustou}x");
+                }
+                catch (Exception ex) { Log.Warn("Segunda Tela: manter na frente: " + ex.Message); }
+            });
+        }
+
+        // ---------- menu HOME ----------
+        /// <summary>O programa que abriu o emulador ("" = já fechou ou fomos nós).</summary>
+        static string QuemAbriu(int pid)
+        {
+            var h = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+            if (h == IntPtr.Zero) return "";
+            var buf = Marshal.AllocHGlobal(48);
+            try
+            {
+                if (NtQueryInformationProcess(h, 0, buf, 48, out _) != 0) return "";   // 0 = ProcessBasicInformation; o "pai" é o último campo
+                using var pai = Process.GetProcessById((int)Marshal.ReadInt64(buf, 40));
+                using var eu = Process.GetProcessById(pid);
+                return pai.StartTime <= eu.StartTime ? pai.ProcessName.ToLowerInvariant() : "";   // número reaproveitado por outro programa não vale
+            }
+            catch { return ""; }
+            finally { Marshal.FreeHGlobal(buf); Native.CloseHandle(h); }
+        }
+
+        static void MenuHome(EmuDuasTelas emu)
+        {
+            // só com o jogo na frente: segurar o − em outro programa não abre nada
+            Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out uint dono);
+            int pid = (int)dono;
+            if (!Pids(emu, Abertos()).Contains(pid) || emu.Jogo(pid) is not { } jogo) return;
+            // o Boxshelf já tem um menu HOME com o mesmo botão; ele só some quando o jogo precisou reabrir
+            if (QuemAbriu(pid).StartsWith("boxshelf")) return;
+            Interlocked.Increment(ref _guarda);
+            if (Estado.Vazio) Estado.Emulador = emu.Id;
+            Log.Info("Segunda Tela: menu HOME");
+            bool fechar = false;
+            try
+            {
+                NaTela(() => { _janela = new SegundaTelaWindow(emu, jogo.Nome, RetanguloDaJanela(jogo.Janela), true, true, true); _janela.Abrir(false); });
+                Thread.Sleep(120);
+                MutarJogo(pid);
+                PausarJogo(pid);
+                fechar = _janela.EsperarEscolha().GetAwaiter().GetResult() == EscolhaTela.Fechar && !_parar;
+                if (!fechar) { HomeControle.EsperarSoltar(); return; }
+                NaTela(() => _janela.Carregar("Fechando o jogo…"));
+                SomDeVolta(); SoltarJogo();
+                FecharEmulador(pid, jogo.Janela);
+            }
+            finally
+            {
+                SomDeVolta(); SoltarJogo();
+                Frente(fechar ? _quemAbriu : jogo.Janela);
+                Soltar();
+                HomeControle.Reiniciar();
+            }
+        }
+
+        /// <summary>Pede para fechar, como no X da janela; se em 8 s ele não fechou (uma pergunta na tela, por exemplo), encerra.</summary>
+        static void FecharEmulador(int pid, IntPtr janela)
+        {
+            try
+            {
+                using var p = Process.GetProcessById(pid);
+                // ele acabou de sair da pausa: ganha a frente (a nossa tela continua por cima) e um instante para voltar a responder
+                Frente(janela); Thread.Sleep(500);
+                Native.PostMessage(janela, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                if (p.WaitForExit(8000)) { Log.Info("Segunda Tela: jogo fechado pelo menu HOME"); return; }
+                Log.Info("Segunda Tela: o emulador não fechou sozinho; encerrado pelo menu HOME");
+                p.Kill(); p.WaitForExit(4000);
+            }
+            catch (Exception ex) { Log.Warn("Segunda Tela: fechar o jogo: " + ex.Message); }
         }
 
         // ---------- testar a conexão (sem jogo nenhum) ----------
