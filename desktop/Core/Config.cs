@@ -94,8 +94,13 @@ namespace GameModeHub.Core
         public Dictionary<string, bool> LimpezaOpcoes { get; set; } = new();
         /// <summary>NOVO 4.8: HDR automático quando um jogo abre.</summary>
         public HdrJogosConfig HdrJogos { get; set; } = new();
-        /// <summary>3.4.33: addon "GamePad do Cemu" (Services/CemuPadService.cs).</summary>
-        public CemuPadConfig CemuPad { get; set; } = new();
+        /// <summary>3.4.34: Segunda Tela (Services/SegundaTelaService.cs). No arquivo continua "CemuPad", o nome da 3.4.33.</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("CemuPad")] public SegundaTelaConfig SegundaTela { get; set; } = new();
+        /// <summary>3.4.34, Geral → Opções de instalação (Services/RecursosService.cs). null = ainda não decidido: liga sozinho para quem tinha o addon "GamePad do Cemu".</summary>
+        public bool? SegundaTelaLigada { get; set; }
+        public bool NuvemLigada { get; set; } = true;
+        /// <summary>Explicações de telas que a pessoa já fechou no "Entendi".</summary>
+        public List<string> ExplicacoesVistas { get; set; } = new();
         public Dictionary<string, string> TelasConhecidas { get; set; } = new();
         public Dictionary<string, PerfilModel> Perfis { get; set; } = new();
     }
@@ -140,11 +145,23 @@ namespace GameModeHub.Core
         public List<string> TelasLigadas { get; set; } = new();
     }
 
-    /// <summary>3.4.33: addon "GamePad do Cemu": tela de escolha Pro Controller / GamePad quando um jogo abre no Cemu.</summary>
-    public class CemuPadConfig
+    /// <summary>3.4.34: tela de escolha (uma ou duas telas) quando um jogo abre no Cemu (Wii U) ou no Azahar (3DS).</summary>
+    public class SegundaTelaConfig
     {
+        /// <summary>Wii U (Cemu).</summary>
         public bool Ativo { get; set; } = true;
-        /// <summary>Tela (monitorDevicePath) que recebe a imagem do GamePad. "" = a que o Sunshine transmite ou a segunda tela.</summary>
+        public bool Ativo3ds { get; set; } = true;
+        /// <summary>Layout do Azahar para "Só na TV" (número do layout_option). "" = o que a pessoa já usa.</summary>
+        public string Layout3ds { get; set; } = "";
+        /// <summary>Durante o jogo em duas telas, o Azahar aceita qualquer controle (o do Switch é outro aparelho para ele).</summary>
+        public bool Controle3ds { get; set; } = true;
+        public string Icone3dsUma { get; set; } = "";
+        public string Icone3dsDuas { get; set; } = "";
+        /// <summary>azahar.exe (guardado sozinho quando ele é visto aberto).</summary>
+        public string AzaharExe { get; set; } = "";
+        /// <summary>"emulador:jogo" → escolha lembrada (botão Y na tela de escolha).</summary>
+        public Dictionary<string, EscolhaDeJogo> Escolhas { get; set; } = new();
+        /// <summary>Tela (monitorDevicePath) que recebe a segunda tela. "" = a que o Sunshine transmite ou a segunda tela.</summary>
         public string Monitor { get; set; } = "";
         /// <summary>Nome do perfil de controle do Cemu. "" = achar sozinho; "-" = não trocar.</summary>
         public string PerfilPro { get; set; } = "";
@@ -159,6 +176,12 @@ namespace GameModeHub.Core
         public string IconeGamepad { get; set; } = "";
         /// <summary>Cemu.exe (guardado sozinho quando o Cemu é visto aberto; serve para achar a pasta portátil).</summary>
         public string CemuExe { get; set; } = "";
+    }
+
+    public class EscolhaDeJogo
+    {
+        public string Nome { get; set; } = "";
+        public bool Duas { get; set; }
     }
 
     public class DispositivoPareado

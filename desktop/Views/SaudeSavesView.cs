@@ -75,9 +75,9 @@ namespace GameModeHub.Views
         {
             var p = new StackPanel();
             p.Children.Add(new TextBlock { Text = "O EmuSync não está ligado.", FontWeight = FontWeights.SemiBold });
-            p.Children.Add(Sub("Esta tela usa a lista de jogos do EmuSync. Instale o addon EmuSync (ou abra a aba dele) e volte aqui.", new Thickness(0, 4, 0, 10)));
+            p.Children.Add(Sub("Esta tela usa a lista de jogos do EmuSync. Abra a aba EmuSync (ela liga o motor) e volte aqui.", new Thickness(0, 4, 0, 10)));
             var botoes = new WrapPanel();
-            botoes.Children.Add(Botao("🛒  Ir para Addons", "BtnSecundario", () => _irPara?.Invoke("addons")));
+            botoes.Children.Add(Botao("🔄  Abrir a aba EmuSync", "BtnSecundario", () => _irPara?.Invoke("emusync")));
             botoes.Children.Add(Botao("↻  Tentar de novo", "BtnSecundario", Atualizar));
             p.Children.Add(botoes);
             var c = Cartao(p); c.Margin = new Thickness(0, 16, 0, 0);

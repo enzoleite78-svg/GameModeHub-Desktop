@@ -1,7 +1,7 @@
 // ======================================================================================================
-//  ARQUIVO: Views/CemuPadDesenhos.cs
-//  Desenhos vetoriais do addon "GamePad do Cemu": o GamePad (com a tela), o Pro Controller e o papel de fundo claro. Feitos por nos, sem logotipos e sem imagens de terceiros.
-//  Medidas do GamePad: 4 unidades = 1 mm do aparelho real (255 x 134 mm). Quem quiser outra imagem escolhe um PNG na configuracao do addon.
+//  ARQUIVO: Views/SegundaTelaDesenhos.cs
+//  Desenhos vetoriais da Segunda Tela: GamePad do Wii U, Pro Controller, portatil de duas telas (3DS), TV com as duas telas juntas e o papel de fundo claro. Feitos por nos, sem logotipos e sem imagens de terceiros.
+//  Medidas do GamePad: 4 unidades = 1 mm do aparelho real (255 x 134 mm). Quem quiser outra imagem escolhe um PNG na tela Segunda Tela (Aparencia e musica).
 // ======================================================================================================
 using System;
 using System.Windows;
@@ -9,7 +9,7 @@ using System.Windows.Media;
 
 namespace GameModeHub.Views
 {
-    public static class CemuPadDesenhos
+    public static class SegundaTelaDesenhos
     {
         static Color C(string h) => (Color)ColorConverter.ConvertFromString(h);
         static Brush B(string h) { var b = new SolidColorBrush(C(h)); b.Freeze(); return b; }
@@ -215,6 +215,80 @@ namespace GameModeHub.Views
         });
 
         // ---------- fundo padrão: claro, com luz azul e bolhas ----------
+        // ---------- 3.4.34: portátil de duas telas (3DS) e TV ----------
+        /// <summary>Paisagem simples, só para as telas não ficarem vazias.</summary>
+        static void Cena(DrawingContext c, Rect r, double canto)
+        {
+            c.PushClip(new RectangleGeometry(r, canto, canto));
+            c.DrawRectangle(V("#5EC9F5", "#D8F3FD"), null, r);
+            c.DrawEllipse(B("#FFF3B0"), null, new Point(r.X + r.Width * 0.80, r.Y + r.Height * 0.24), r.Height * 0.11, r.Height * 0.11);
+            c.DrawEllipse(B("#8FD3A0"), null, new Point(r.X + r.Width * 0.24, r.Bottom + r.Height * 0.18), r.Width * 0.42, r.Height * 0.62);
+            c.DrawEllipse(B("#4FB477"), null, new Point(r.X + r.Width * 0.74, r.Bottom + r.Height * 0.30), r.Width * 0.50, r.Height * 0.66);
+            c.DrawEllipse(B("#CCFFFFFF"), null, new Point(r.X + r.Width * 0.30, r.Y + r.Height * 0.26), r.Width * 0.09, r.Height * 0.07);
+            c.DrawEllipse(B("#CCFFFFFF"), null, new Point(r.X + r.Width * 0.37, r.Y + r.Height * 0.22), r.Width * 0.07, r.Height * 0.08);
+            c.Pop();
+        }
+
+        /// <summary>Tela de toque: um mapa quadriculado com um ponto.</summary>
+        static void Mapa(DrawingContext c, Rect r, double canto)
+        {
+            c.PushClip(new RectangleGeometry(r, canto, canto));
+            c.DrawRectangle(V("#F4E9C8", "#E6D6A4"), null, r);
+            var l = P("#40927B45", 2);
+            for (int i = 1; i < 6; i++) c.DrawLine(l, new Point(r.X + r.Width * i / 6, r.Y), new Point(r.X + r.Width * i / 6, r.Bottom));
+            for (int i = 1; i < 4; i++) c.DrawLine(l, new Point(r.X, r.Y + r.Height * i / 4), new Point(r.Right, r.Y + r.Height * i / 4));
+            var rota = new StreamGeometry();
+            using (var s = rota.Open())
+            {
+                s.BeginFigure(new Point(r.X + r.Width * 0.12, r.Y + r.Height * 0.80), false, false);
+                s.BezierTo(new Point(r.X + r.Width * 0.34, r.Y + r.Height * 0.20), new Point(r.X + r.Width * 0.46, r.Y + r.Height * 0.95), new Point(r.X + r.Width * 0.70, r.Y + r.Height * 0.40), true, false);
+            }
+            c.DrawGeometry(null, P("#C9803A", 6), rota);
+            c.DrawEllipse(B("#E5484D"), P("#FFFFFF", 3), new Point(r.X + r.Width * 0.70, r.Y + r.Height * 0.40), r.Height * 0.075, r.Height * 0.075);
+            c.Pop();
+        }
+
+        /// <summary>Portátil aberto com duas telas: a de cima larga, a de baixo de toque.</summary>
+        public static ImageSource Portatil3ds() => Imagem(1000, 1000, c =>
+        {
+            // sombra no chão
+            c.DrawEllipse(R("#38000000", "#00000000", 0.5), null, new Point(500, 962), 430, 34);
+            // parte de cima
+            c.DrawRoundedRectangle(V(("#2FB6D6", 0), ("#1391B4", 0.5), ("#0C7897", 1)), P("#0A5E77", 3), new Rect(90, 40, 820, 440), 46, 46);
+            c.DrawRoundedRectangle(null, P("#55FFFFFF", 3), new Rect(97, 47, 806, 426), 40, 40);
+            c.DrawRoundedRectangle(V("#101214", "#22262A"), null, new Rect(120, 70, 760, 384), 26, 26);
+            Cena(c, new Rect(200, 94, 600, 336), 6);
+            foreach (var x in new[] { 160.0, 840.0 }) for (int i = 0; i < 4; i++) c.DrawEllipse(B("#3A4047"), null, new Point(x, 230 + i * 22), 6, 6);   // alto-falantes
+            // dobradiça
+            c.DrawRoundedRectangle(V("#0E7D9C", "#085268"), null, new Rect(150, 474, 700, 46), 14, 14);
+            c.DrawRoundedRectangle(V("#1AA0C2", "#0C6C88"), null, new Rect(290, 470, 420, 54), 14, 14);
+            // parte de baixo
+            c.DrawRoundedRectangle(V(("#2FB6D6", 0), ("#1391B4", 0.45), ("#0B708D", 1)), P("#0A5E77", 3), new Rect(90, 512, 820, 440), 46, 46);
+            c.DrawRoundedRectangle(null, P("#55FFFFFF", 3), new Rect(97, 519, 806, 426), 40, 40);
+            c.DrawRoundedRectangle(V("#101214", "#22262A"), null, new Rect(276, 544, 448, 338), 20, 20);
+            Mapa(c, new Rect(296, 562, 408, 302), 4);
+            Analogico(c, 184, 628, 40);
+            Direcional(c, 184, 792, 56, 20);
+            Botao(c, 816, 602, 27, "X"); Botao(c, 762, 656, 27, "Y"); Botao(c, 870, 656, 27, "A"); Botao(c, 816, 710, 27, "B");
+            c.DrawRoundedRectangle(V("#4B4D52", "#26282A"), P("#101011", 1.2), new Rect(786, 778, 60, 20), 10, 10);
+            c.DrawRoundedRectangle(V("#4B4D52", "#26282A"), P("#101011", 1.2), new Rect(786, 816, 60, 20), 10, 10);
+            c.DrawRoundedRectangle(V("#0E7D9C", "#0A6681"), null, new Rect(452, 900, 96, 20), 10, 10);
+        });
+
+        /// <summary>Uma TV com as duas telas do portátil lado a lado.</summary>
+        public static ImageSource TvDuasTelas() => Imagem(1200, 860, c =>
+        {
+            c.DrawEllipse(R("#38000000", "#00000000", 0.5), null, new Point(600, 826), 420, 28);
+            c.DrawRoundedRectangle(V("#3B4046", "#1B1E21"), null, new Rect(330, 776, 540, 34), 14, 14);
+            c.DrawRectangle(V("#1B1E21", "#33383D"), null, new Rect(540, 700, 120, 84));
+            c.DrawRoundedRectangle(V("#34393E", "#131517"), P("#0A0B0C", 2), new Rect(30, 40, 1140, 674), 30, 30);
+            c.DrawRoundedRectangle(null, P("#33FFFFFF", 3), new Rect(37, 47, 1126, 660), 25, 25);
+            c.DrawRectangle(B("#07090A"), null, new Rect(58, 68, 1084, 610));
+            Cena(c, new Rect(78, 178, 690, 390), 4);
+            Mapa(c, new Rect(788, 310, 334, 258), 4);
+            c.DrawEllipse(B("#4FD3F2"), null, new Point(600, 696), 5, 5);
+        });
+
         public static ImageSource Fundo() => Imagem(1920, 1080, c =>
         {
             c.DrawRectangle(V(("#FFFFFF", 0), ("#F1FAFD", 0.45), ("#CFEFF8", 0.8), ("#9FDFF0", 1)), null, new Rect(0, 0, 1920, 1080));

@@ -53,7 +53,8 @@ Views/                   telas e janelas montadas em código ou XAML
 | `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
 | `NuvemService` | aba "Jogos" da tela **Sincronizar na nuvem** (`Views/NuvemView.cs`): lista os jogos e aparelhos do EmuSync, sincronizar agora (recusa enviar pasta vazia/em branco por cima de save na nuvem), automático e nome (PUT sempre com o jogo inteiro) |
 | `RetroArchNuvemService` + `Server/RetroArchDav.cs` | aba **RetroArch** da nuvem: servidor WebDAV mínimo em `/retroarch/` (mesma porta do servidor do celular) para a *Cloud Sync* do RetroArch (Switch, Steam Deck, outros PCs). Login Basic ou Digest; cópia antes de trocar/apagar em `backups-retroarch`; recusa save em branco por cima de save com conteúdo. Desde a 3.4.31, `saves/` e `states/` podem apontar para as pastas do RetroArch do PC, e o `manifest.server` é montado na hora (MD5 dos arquivos reais; arquivo sumido nunca vira apagar no aparelho) |
-| `CemuPadService` + `SilencioService` + `Views/CemuPad*` | addon **GamePad do Cemu** (3.4.33): pausa o jogo que abriu no Cemu, silencia os outros programas e pergunta Pro Controller ou GamePad; no GamePad acende o monitor, reabre o Cemu com a segunda tela e a deixa em tela cheia. Tudo é desfeito quando o Cemu fecha (pendências em `gamepad-cemu/estado.json`) |
+| `SegundaTelaService` + `SegundaTelaCemu` / `SegundaTelaAzahar` + `Views/SegundaTela*` | **Segunda Tela** (3.4.34; era o addon GamePad do Cemu): quando um jogo abre no Cemu (Wii U) ou no Azahar (3DS), pausa, silencia os outros programas (`SilencioService`) e pergunta uma ou duas telas; arruma controle, configuração e monitor, reabre o emulador se preciso e desfaz tudo ao fechar (`gamepad-cemu\\estado.json`). Emulador novo = classe que herda de `EmuDuasTelas` |
+| `RecursosService` + `Views/OpcoesInstalacaoView` | Geral → **Opções de instalação**: liga/desliga as Sincronizações e a Segunda Tela (apaga só o que foi baixado; nunca saves). `Views/InstalarMotorView` baixa o EmuSync dentro da tela da nuvem |
 | `EmuladoresService` | aba "Emuladores": acha as pastas de save (lista em `Recursos/emuladores.json` + `emuladores-extra.json` do usuário) e liga cada uma ao **EmuSync** pela API local (`POST /Game` cria; `PUT /Game/{id}` junta, sempre lendo o jogo inteiro antes) |
 | `TimerService`, `IconeService` | temporizador de energia; ícone do atalho "Voltar ao Modo Jogo" |
 
@@ -74,7 +75,7 @@ Views/                   telas e janelas montadas em código ou XAML
 * **Addon** = `.gmhaddon` (zip) com `manifest.json` (declarativo: páginas, botões, links, temas; sem código do PC). Formato completo e
   exemplo: comentário no início de `Services/AddonService.cs`. Ações sempre pedem confirmação do usuário.
 * **Selo ✔ Oficial** = assinatura digital ECDSA P-256 (chave pública em `Core/ChaveOficial.cs`; a **privada nunca** vai ao GitHub).
-  Só oficiais podem ter `componente` (programa externo) e os itens `limpeza` e `cemupad`. Se a chave privada se perder, é preciso lançar app novo.
+  Só oficiais podem ter `componente` (programa externo) e o item `limpeza`. `appMinimo` no catálogo = versão mínima do app. Se a chave privada se perder, é preciso lançar app novo.
 * **Publicar um addon:** editar `fontes/<id>/manifest.json` → subir `versao` → `AssinarAddon empacotar` → `assinar` o `.gmhaddon` →
   `sha256` → atualizar `catalogo.json` (UTF-8 sem BOM, LF) → **assinar o `catalogo.json` de novo** → commit.
 * **Temas em pacote** (`.gmhtema`: `tema.json` + imagem): `TemaPacoteService`; loja em `temas/` do repo da loja, com automação
@@ -107,7 +108,7 @@ export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; make
 **Cuidado em testes do desktop:** uma cópia portátil (pasta `data` ao lado) importa o `config.json` do usuário; se ele tem
 `IniciarComWindows=true` a cópia de teste reescreve a chave `Run` do Windows. Sempre crie `data\config.json` com
 `{"Porta":50xx,"IniciarComWindows":false}` antes de abrir e confira a chave depois. Variáveis de teste: `GMH_INSTANCIA_TESTE`,
-`GMH_SAVES3DS_TESTE`, `GMH_VERSAO_TESTE`, `GMH_COMPONENTE_TESTE`, `GMH_LIMPEZA_TESTE`, `GMH_CEMU_TESTE`, `GMH_LOJA_TEMAS_LOCAL`.
+`GMH_SAVES3DS_TESTE`, `GMH_VERSAO_TESTE`, `GMH_COMPONENTE_TESTE`, `GMH_LIMPEZA_TESTE`, `GMH_CEMU_TESTE`, `GMH_AZAHAR_TESTE`, `GMH_EMUSYNC_DADOS_TESTE`, `GMH_LOJA_TEMAS_LOCAL`.
 
 **Versões:** app WPF = `3.4.N` (`Core/AppInfo.cs` + `<Version>` do `.csproj`). A tag da release é `v4.N.0` (de propósito: versões antigas
 comparam a tag). Assets da release com nomes exatos: `GameModeHub.exe`, `GameModeHub-Lite.exe`, `GameModeHub-Setup.exe`,

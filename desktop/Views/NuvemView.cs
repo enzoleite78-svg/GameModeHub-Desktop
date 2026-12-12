@@ -2,13 +2,17 @@
 //  ARQUIVO: Views/NuvemView.cs
 //  Tela "Sincronizar na nuvem" da lateral (3.4.27): junta num lugar so tudo o que e de saves:
 //    Jogos (NuvemJogosView, lista nativa do EmuSync) · Emuladores (EmuladoresView) · Saude (SaudeSavesView) ·
-//    RetroArch (RetroArchView, 3.4.30) · Saves do 3DS (Saves3dsView) · EmuSync (a pagina original do addon, para login na nuvem e opcoes avancadas).
+//    RetroArch (RetroArchView, 3.4.30) · Saves do 3DS (Saves3dsView) · EmuSync (a pagina original dele, para login na nuvem e opcoes avancadas).
+//  3.4.34: o motor (EmuSync) e instalado AQUI (Views/InstalarMotorView.cs), nao mais pela loja de addons: as abas que precisam dele mostram o cartao de instalar.
+//  A tela toda some quando "Sincronizacoes" esta desligada em Geral -> Opcoes de instalacao (Services/RecursosService.cs).
 //  Montada em codigo, dentro de PgNuvem (MainWindow.xaml). IrPara("nuvem:<aba>") abre direto numa aba. So na edicao Padrao.
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Threading.Tasks;
+using GameModeHub.Services;
 
 namespace GameModeHub.Views
 {
@@ -20,6 +24,7 @@ namespace GameModeHub.Views
         private readonly ContentControl _conteudo = new() { Focusable = false };
         private readonly Dictionary<string, RadioButton> _abas = new();
         private readonly Dictionary<string, FrameworkElement> _telas = new();
+        private readonly Explicacao _explica;
         private string _aba = "jogos";
         private bool _trocando;
 
@@ -45,6 +50,10 @@ namespace GameModeHub.Views
             var sub = new TextBlock { Text = "Seus saves de emuladores e do 3DS num lugar só, indo junto para o Steam Deck, o celular e os outros PCs.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
             sub.SetResourceReference(StyleProperty, "Sub");
             topo.Children.Add(sub);
+            topo.Children.Add(_explica = new Explicacao("nuvem", "O que esta aba faz",
+                "Ela guarda os saves dos seus jogos na sua nuvem (Google Drive, Dropbox ou OneDrive) e leva para os outros aparelhos. Você joga no PC, continua no Steam Deck, no celular ou no Switch.",
+                "Quem faz o envio é o EmuSync, um programa livre que roda escondido aqui dentro. Cada aba cuida de uma parte: Jogos (a lista e o estado), Emuladores (achar as pastas), Saúde (avisos), RetroArch (Switch e Deck), Saves do 3DS e EmuSync (a conta da nuvem).",
+                "Para começar: instale o EmuSync, entre na sua conta na aba EmuSync e ligue os emuladores na aba Emuladores."));
             var barra = new WrapPanel();
             foreach (var (id, texto, dica) in Abas)
             {
@@ -74,6 +83,7 @@ namespace GameModeHub.Views
         /// <summary>O addon EmuSync foi instalado, atualizado ou removido: a aba dele precisa ser montada de novo.</summary>
         public void AoMudarMotor()
         {
+            if (InstalarMotorView.Baixando) return;   // o próprio cartão de instalar avisa quando terminar
             _telas.Remove("emusync");
             if (_aba == "emusync" && IsVisible) Mostrar("emusync");
         }
@@ -84,7 +94,16 @@ namespace GameModeHub.Views
             _trocando = true;
             try { _abas[aba].IsChecked = true; } finally { _trocando = false; }
 
-            if (aba == "emusync") { _conteudo.Content = TelaMotor(); return; }
+            _explica.Encolher(aba == "emusync" && RecursosService.MotorPronto);   // a página do EmuSync precisa do espaço
+
+            // abas que não funcionam sem o motor: mostra o cartão de instalar (a não ser que outro EmuSync já esteja respondendo)
+            if (aba is "jogos" or "emuladores" or "saude" or "emusync" && !RecursosService.MotorPronto && !_outroMotor)
+            {
+                _conteudo.Content = TelaInstalar();
+                _ = ProcurarOutroMotor(aba);
+                return;
+            }
+            if (aba == "emusync") { _conteudo.Content = (FrameworkElement)_motor?.Invoke() ?? TelaInstalar(); return; }
 
             if (!_telas.TryGetValue(aba, out var tela))
             {
@@ -98,7 +117,7 @@ namespace GameModeHub.Views
                 };
                 var pilha = new StackPanel { MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
                 pilha.Children.Add(v);
-                tela = new ScrollViewer { Content = pilha, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(34, 0, 34, 28), Tag = v };
+                tela = new ScrollViewer { Focusable = false, Content = pilha, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(34, 0, 34, 28), Tag = v };
                 _telas[aba] = tela;
             }
             _conteudo.Content = tela;
@@ -112,23 +131,23 @@ namespace GameModeHub.Views
             }
         }
 
-        /// <summary>A página original do addon EmuSync (com a interface dele) ou um convite para instalar.</summary>
-        private FrameworkElement TelaMotor()
+        private bool _outroMotor;
+        private FrameworkElement _instalar;   // um só para todas as abas: trocar de aba não perde o progresso do download
+
+        private FrameworkElement TelaInstalar()
         {
-            var pg = _motor?.Invoke();
-            if (pg != null) return pg;
-            var p = new StackPanel();
-            p.Children.Add(new TextBlock { Text = "O EmuSync ainda não está instalado.", FontWeight = FontWeights.SemiBold, FontSize = 15 });
-            var t = new TextBlock { Text = "Quem leva os saves para a nuvem é o EmuSync, um programa livre de outra pessoa. Baixe o addon dele na loja (é gratuito); depois as abas Jogos, Emuladores e Saúde passam a funcionar.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
-            t.SetResourceReference(StyleProperty, "Sub");
-            p.Children.Add(t);
-            var b = new Button { Content = "🛒  Ir para Addons", HorizontalAlignment = HorizontalAlignment.Left };
-            b.SetResourceReference(StyleProperty, "BtnPrimario");
-            b.Click += (s, e) => _irPara?.Invoke("addons");
-            p.Children.Add(b);
-            var c = new Border { Child = p, MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(34, 10, 34, 0) };
-            c.SetResourceReference(StyleProperty, "Card");
-            return c;
+            if (_instalar != null) return _instalar;
+            var v = new InstalarMotorView(() => { _instalar = null; Mostrar(_aba); }) { MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
+            return _instalar = new ScrollViewer { Focusable = false, Content = v, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(34, 6, 34, 28) };
+        }
+
+        /// <summary>O EmuSync original pode estar instalado no Windows: aí as abas funcionam sem baixar nada.</summary>
+        private async Task ProcurarOutroMotor(string aba)
+        {
+            var porta = new Uri(NuvemService.Api).Port;
+            if (!await Task.Run(() => ComponenteService.PortaAberta(porta))) return;
+            _outroMotor = true;
+            if (_aba == aba && aba != "emusync") Mostrar(aba);
         }
     }
 }

@@ -21,7 +21,7 @@ namespace GameModeHub
         {
             // 3.4.28: a Lite não tem nada de saves/nuvem (nem EmuSync, nem Saves do 3DS): é para ser simples.
             // 3.4.29: "HDR nos jogos" voltou (coisa de videogame, combina com o GameModeOn)
-            foreach (var el in new UIElement[] { NavNuvem, NavSaves3ds, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
+            foreach (var el in new UIElement[] { NavNuvem, NavSegundaTela, TxtOpcoes, ConteudoOpcoes, NavSaves3ds, NavAddons, NavAparencia, TxtNavAddons, PainelNavAddons, PainelCores })
                 el.Visibility = Visibility.Collapsed;
             // 3.4.28: na tela a Lite se chama "GameModeOn" (AppInfo.Nome)
             Title = AppInfo.Nome;

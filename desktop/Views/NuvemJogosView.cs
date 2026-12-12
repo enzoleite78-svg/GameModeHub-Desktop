@@ -56,7 +56,7 @@ namespace GameModeHub.Views
         {
             var p = new StackPanel();
             p.Children.Add(new TextBlock { Text = "O EmuSync não está ligado.", FontWeight = FontWeights.SemiBold, FontSize = 15 });
-            p.Children.Add(Sub("Abra a aba EmuSync (ela liga o motor) ou instale o addon na loja, e volte aqui.", new Thickness(0, 4, 0, 10)));
+            p.Children.Add(Sub("Abra a aba EmuSync (ela liga o motor) e volte aqui.", new Thickness(0, 4, 0, 10)));
             var b = new WrapPanel();
             b.Children.Add(Botao("🔄  Abrir a aba EmuSync", "BtnPrimario", () => _irPara?.Invoke("emusync")));
             b.Children.Add(Botao("↻  Tentar de novo", "BtnSecundario", Atualizar));

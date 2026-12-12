@@ -117,6 +117,7 @@ namespace GameModeHub
             AddonService.Mudou += () => Dispatcher.BeginInvoke(new Action(AoMudarAddons));
             TemaPacoteService.Mudou += () => Dispatcher.BeginInvoke(new Action(CarregarAparencia));   // NOVO 4.4: tema usado/desativado/removido
             MontarNavAddons(); MontarAddonsAparencia();
+            PrepararRecursos();   // 3.4.34
 #endif
             _carregando = false;
         }
@@ -188,6 +189,7 @@ namespace GameModeHub
             PgSaves3ds.Visibility = nome == "saves3ds" ? Visibility.Visible : Visibility.Collapsed;
             PgHdr.Visibility = nome == "hdr" ? Visibility.Visible : Visibility.Collapsed;
             PgNuvem.Visibility = nome == "nuvem" ? Visibility.Visible : Visibility.Collapsed;
+            PgSegundaTela.Visibility = nome == "segundatela" ? Visibility.Visible : Visibility.Collapsed;
             PgAparencia.Visibility = nome == "aparencia" ? Visibility.Visible : Visibility.Collapsed;
             PgGeral.Visibility = nome == "geral" ? Visibility.Visible : Visibility.Collapsed;
             PgAddons.Visibility = nome == "addons" ? Visibility.Visible : Visibility.Collapsed;
@@ -210,6 +212,10 @@ namespace GameModeHub
                     if (PgNuvem.Content is not NuvemView nuvem) PgNuvem.Content = nuvem = new NuvemView(this, IrPara, PaginaMotorNuvem);
                     nuvem.Atualizar();
                     break;
+                case "segundatela":   // 3.4.34
+                    if (PgSegundaTela.Content is not SegundaTelaView st) PgSegundaTela.Content = st = new SegundaTelaView(this);
+                    st.Atualizar();
+                    break;
 #endif
                 case "hdr":   // 3.4.29: também na Lite (GameModeOn)
                     if (ConteudoHdr.Content is not HdrJogosView hdr) ConteudoHdr.Content = hdr = new HdrJogosView(this);
@@ -227,13 +233,14 @@ namespace GameModeHub
             // 3.4.27: as telas antigas viraram abas de "Sincronizar na nuvem" ("nuvem:<aba>" abre direto numa aba)
             if (nome is "saude" or "emuladores" or "saves3ds" or "emusync" || nome.StartsWith("nuvem:"))
             {
+                if (!RecursosService.NuvemLigada) { IrPara("geral"); return; }   // 3.4.34: desligada em Opções de instalação
                 var aba = nome.StartsWith("nuvem:") ? nome.Substring(6) : nome;
                 if (NavNuvem.IsChecked != true) NavNuvem.IsChecked = true; else MostrarPagina("nuvem");
                 (PgNuvem.Content as NuvemView)?.Abrir(aba);
                 return;
             }
 #endif
-            var rb = nome switch { "celular" => NavCelular, "programas" => NavProgramas, "controles" => NavControles, "saves3ds" => NavSaves3ds, "hdr" => NavHdr, "nuvem" => NavNuvem, "aparencia" => NavAparencia, "geral" => NavGeral, "addons" => NavAddons, _ => NavInicio };
+            var rb = nome switch { "celular" => NavCelular, "programas" => NavProgramas, "controles" => NavControles, "saves3ds" => NavSaves3ds, "hdr" => NavHdr, "nuvem" => NavNuvem, "segundatela" => NavSegundaTela, "aparencia" => NavAparencia, "geral" => NavGeral, "addons" => NavAddons, _ => NavInicio };
             if (rb.IsChecked == true) MostrarPagina(nome); else rb.IsChecked = true;
         }
 
@@ -1379,6 +1386,9 @@ namespace GameModeHub
         private void CarregarGeral()
         {
             _carregando = true;
+#if !LITE
+            AtualizarOpcoesInstalacao();   // 3.4.34
+#endif
             TxtCreditosVersao.Text = (AppInfo.Lite ? $"v{AppInfo.Versao}" : $"v{AppInfo.Versao} · {AppInfo.Edicao}") + "  ·  Obrigado por usar!";
             var c = ConfigService.Atual;
             var perfil = ConfigService.Perfil;
@@ -1648,6 +1658,12 @@ namespace GameModeHub
         {
             var r = _updateAchado;
             if (r == null || !r.PodeInstalar || _atualizando) return;
+            // 3.4.34: o app pode ter achado a versão horas atrás; confere de novo para não baixar uma que já ficou velha
+            BtnBaixarUpdate.IsEnabled = false; TxtUpdate.Text = "Conferindo qual é a versão mais nova…";
+            var novo = await UpdateService.Verificar();
+            BtnBaixarUpdate.IsEnabled = true;
+            if (novo.Ok && novo.TemNova && novo.PodeInstalar) r = novo;
+            MostrarResultadoUpdate(r, false);
             var pergunta = $"Atualizar o {AppInfo.Nome} para a versão {r.Versao}?\n\nO app vai baixar o arquivo, conferir se ele está íntegro, guardar uma cópia da versão atual em “backup-atualizacao” (ao lado do programa), trocar e abrir de novo.\n\nSuas configurações e modos não mudam.";
             if (MessageBox.Show(this, pergunta, "" + AppInfo.Nome + " — Atualizar", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _atualizando = true; BtnBaixarUpdate.IsEnabled = false; BtnVerificarUpdate.IsEnabled = false;

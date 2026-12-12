@@ -58,6 +58,8 @@
                          NavSaves3ds só aparece na Lite (MainWindow.Lite.cs). -->
                     <RadioButton x:Name="NavNuvem" Style="{StaticResource NavItem}" GroupName="nav" Tag="nuvem" Content="☁   Sincronizar na nuvem" Checked="Nav_Checked"
                                  ToolTip="Saves na nuvem (EmuSync), emuladores, saúde dos saves e saves do 3DS num lugar só"/>
+                    <RadioButton x:Name="NavSegundaTela" Style="{StaticResource NavItem}" GroupName="nav" Tag="segundatela" Content="📺   Segunda Tela" Checked="Nav_Checked" Visibility="Collapsed"
+                                 ToolTip="Wii U e 3DS com duas telas: uma na TV e a outra no Switch"/>
                     <RadioButton x:Name="NavSaves3ds" Style="{StaticResource NavItem}" GroupName="nav" Tag="saves3ds" Content="🎮   Saves do 3DS" Checked="Nav_Checked" Visibility="Collapsed"
                                  ToolTip="Leva os backups do Checkpoint do Nintendo 3DS para o emulador do PC e de volta"/>
                     <RadioButton x:Name="NavAparencia" Style="{StaticResource NavItem}" GroupName="nav" Tag="aparencia" Content="🎨   Aparência" Checked="Nav_Checked"/>
@@ -388,6 +390,9 @@
                  Substitui as telas soltas "Saúde dos saves" e "Emuladores". Só na Padrão. ===== -->
             <ContentControl x:Name="PgNuvem" Visibility="Collapsed" Focusable="False"/>
 
+            <!-- ===== SEGUNDA TELA (3.4.34: Views/SegundaTelaView.cs). Só na Padrão e só com a chave ligada em Geral ===== -->
+            <ContentControl x:Name="PgSegundaTela" Visibility="Collapsed" Focusable="False"/>
+
             <!-- ===== CONTROLE E ATALHOS ===== -->
             <ScrollViewer x:Name="PgControles" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
                 <StackPanel MaxWidth="780" HorizontalAlignment="Left">
@@ -523,6 +528,10 @@
                             </WrapPanel>
                         </StackPanel>
                     </Border>
+
+                    <!-- 3.4.34: liga/desliga Sincronizações e Segunda Tela (Views/OpcoesInstalacaoView.cs). Escondido na Lite -->
+                    <TextBlock x:Name="TxtOpcoes" Text="OPÇÕES DE INSTALAÇÃO" Style="{StaticResource Rotulo}"/>
+                    <ContentControl x:Name="ConteudoOpcoes" Focusable="False"/>
 
                     <TextBlock Text="INICIALIZAÇÃO E AVISOS" Style="{StaticResource Rotulo}"/>
                     <Border Style="{StaticResource Card}">

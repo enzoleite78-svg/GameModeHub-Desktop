@@ -160,6 +160,7 @@ namespace GameModeHub
             CarregarAparencia();
             (PgNuvem.Content as NuvemView)?.AoMudarMotor();   // 3.4.27: EmuSync instalado/removido
             if (_pagina == "addons") CarregarAddons();
+            else if (_pagina == "addon:" + RecursosService.IdAddonCemu) IrPara("segundatela");
             else if (_pagina.StartsWith("addon:"))
             {
                 if (AddonService.Achar(_pagina.Substring(6)) == null) IrPara("addons");
@@ -182,8 +183,10 @@ namespace GameModeHub
         private void MontarInstalados()
         {
             ListaAddonsInstalados.Children.Clear();
-            TxtSemAddons.Visibility = AddonService.Instalados.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            foreach (var a in AddonService.Instalados)
+            // 3.4.34: o EmuSync mora em "Sincronizar na nuvem" e não aparece mais aqui
+            var instalados = AddonService.Instalados.Where(a => !RecursosService.VirouParteDoApp(a.Id)).ToList();
+            TxtSemAddons.Visibility = instalados.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var a in instalados)
             {
                 var botoes = new List<Button>();
                 if (a.TemAba)
@@ -212,7 +215,7 @@ namespace GameModeHub
         {
             ListaLoja.Children.Clear();
             var itens = new Dictionary<string, ItemLoja>();
-            foreach (var i in _lojaRemota ?? new List<ItemLoja>()) itens[i.Id] = i;
+            foreach (var i in _lojaRemota ?? new List<ItemLoja>()) if (!RecursosService.VirouParteDoApp(i.Id)) itens[i.Id] = i;
 
             if (_lendoLoja) TxtLojaStatus.Text = "Procurando addons na loja online…";
             else if (_erroLoja != null) TxtLojaStatus.Text = "A loja online não respondeu agora (" + _erroLoja + "). Os addons ficam no GitHub: é preciso internet para baixar. Os que você já instalou continuam funcionando.";
@@ -237,7 +240,14 @@ namespace GameModeHub
             if (inst == null) b = BotaoLinha("⬇  Instalar", "BtnPrimario");
             else if (AddonService.CompararVersao(i.Versao, inst.Versao) > 0) b = BotaoLinha($"↑  Atualizar para v{i.Versao}", "BtnPrimario");
             else { b = BotaoLinha("✔ Instalado", "BtnSecundario"); b.IsEnabled = false; }
-            b.Click += async (s, e) => await InstalarDaLoja(i, b);
+            if (b.IsEnabled && !string.IsNullOrWhiteSpace(i.AppMinimo) && AddonService.CompararVersao(i.AppMinimo, AppInfo.Versao) > 0)
+            {
+                // 3.4.34: addon feito para um app mais novo: leva para a atualização em vez de instalar algo que não funciona
+                b = BotaoLinha("↑  Atualize o app primeiro", "BtnSecundario");
+                b.ToolTip = "Este addon precisa do GameModeHub " + i.AppMinimo + " ou mais novo. O seu é o " + AppInfo.Versao + ".";
+                b.Click += (s, e) => IrPara("geral");
+            }
+            else b.Click += async (s, e) => await InstalarDaLoja(i, b);
             string detalhe = $"v{i.Versao}  ·  por {(string.IsNullOrWhiteSpace(i.Autor) ? "autor desconhecido" : i.Autor)}";
             if (!string.IsNullOrWhiteSpace(i.AppOriginal)) detalhe += $"  ·  traz o app “{i.AppOriginal}”";
             return LinhaAddon(i.Icone, i.Nome, detalhe, i.Descricao, i.Oficial ? "✔ Oficial" : null, true, new List<Button> { b });
@@ -402,6 +412,32 @@ namespace GameModeHub
             dp.Children.Add(info);
             card.Child = dp;
             return card;
+        }
+
+        // ================= SEGUNDA TELA E OPÇÕES DE INSTALAÇÃO (3.4.34) =================
+        private void PrepararRecursos()
+        {
+            RecursosService.Mudou += AplicarRecursos;
+            AplicarRecursos();
+        }
+
+        /// <summary>Mostra na lateral só as partes ligadas em Geral → Opções de instalação.</summary>
+        private void AplicarRecursos()
+        {
+            NavNuvem.Visibility = RecursosService.NuvemLigada ? Visibility.Visible : Visibility.Collapsed;
+            NavSegundaTela.Visibility = RecursosService.SegundaTelaLigada ? Visibility.Visible : Visibility.Collapsed;
+            if (!RecursosService.NuvemLigada)
+            {
+                if (_paginasAddon.Remove(RecursosService.IdMotor, out var pg)) pg.Liberar();   // solta os arquivos da página do EmuSync
+                PgNuvem.Content = null;
+            }
+            if ((_pagina == "nuvem" && !RecursosService.NuvemLigada) || (_pagina == "segundatela" && !RecursosService.SegundaTelaLigada)) IrPara("geral");
+        }
+
+        private void AtualizarOpcoesInstalacao()
+        {
+            if (ConteudoOpcoes.Content is not OpcoesInstalacaoView v) ConteudoOpcoes.Content = v = new OpcoesInstalacaoView(this, IrPara);
+            v.Atualizar();
         }
     }
 }

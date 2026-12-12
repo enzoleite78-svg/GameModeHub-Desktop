@@ -1,8 +1,8 @@
 // ======================================================================================================
-//  ARQUIVO: Views/CemuPadWindow.cs
-//  Tela cheia do addon "GamePad do Cemu": escolher Pro Controller ou GamePad, esperar o Switch conectar e "carregando". Toca a musica escolhida (MP3) em repeticao.
-//  A mesma classe serve para a janela do monitor do GamePad (principal = false): so mostra avisos, sem musica nem botoes.
-//  Le os 4 controles direto (XInput) para saber QUAL controle apertou A: assim o Switch e reconhecido mesmo se nao for o "Controller 1". Quem usa: CemuPadService e CemuPadPainel (previa).
+//  ARQUIVO: Views/SegundaTelaWindow.cs
+//  Tela cheia da SEGUNDA TELA: escolher uma ou duas telas (os cartoes vem do emulador: Wii U = Pro Controller/GamePad, 3DS = so na TV/segunda tela), esperar o Switch conectar e "carregando". Toca a musica escolhida (MP3) em repeticao.
+//  A mesma classe serve para a janela do monitor da segunda tela (principal = false): so mostra avisos, sem musica nem botoes.
+//  Le os 4 controles direto (XInput) para saber QUAL controle apertou A: assim o Switch e reconhecido mesmo se nao for o "Controller 1". Botao Y (tecla Y) = lembrar a escolha deste jogo. Quem usa: SegundaTelaService e SegundaTelaView (previa).
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
@@ -24,7 +24,7 @@ using GameModeHub.Services;
 
 namespace GameModeHub.Views
 {
-    public sealed class CemuPadWindow : Window
+    public sealed class SegundaTelaWindow : Window
     {
         #region Windows
         [StructLayout(LayoutKind.Sequential)] struct GAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
@@ -38,7 +38,8 @@ namespace GameModeHub.Views
         static readonly Brush Escuro = Cor("#3C4A52"), Suave = Cor("#6F8490");
         static Brush Cor(string h) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)); b.Freeze(); return b; }
 
-        static CemuPadConfig Cfg => ConfigService.Atual.CemuPad;
+        static SegundaTelaConfig Cfg => ConfigService.Atual.SegundaTela;
+        readonly EmuDuasTelas _emu;
         readonly bool _principal;
         readonly string _jogo;
         (int x, int y, int w, int h)? _ret;
@@ -48,20 +49,24 @@ namespace GameModeHub.Views
         readonly ushort[] _antes = new ushort[4]; readonly bool[] _solto = new bool[4];
         Action<int, Botao> _aoBotao;                   // (número do controle, botão); -1 = teclado
         bool _encerrando, _escolhido;
-        TaskCompletionSource<EscolhaCemu> _escolha = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<EscolhaTela> _escolha = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<(bool ok, int slot)> _espera = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public CemuPadWindow(string jogo, (int x, int y, int w, int h)? retangulo, bool principal)
+        /// <summary>A pessoa marcou "sempre assim neste jogo" (botão Y).</summary>
+        public bool LembrarEscolha { get; private set; }
+
+        /// <param name="perguntar">false = já abre em "carregando" (a escolha deste jogo está lembrada, ou é um teste de conexão).</param>
+        public SegundaTelaWindow(EmuDuasTelas emu, string jogo, (int x, int y, int w, int h)? retangulo, bool principal, bool perguntar = true)
         {
-            _jogo = jogo; _ret = retangulo; _principal = principal;
-            Title = principal ? "Escolha o controle" : "Tela do GamePad";
+            _emu = emu; _jogo = jogo; _ret = retangulo; _principal = principal;
+            Title = principal ? "Escolha como jogar" : "Segunda Tela";
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
             ShowActivated = principal; Background = Brushes.White; Cursor = Cursors.Arrow;
             WindowStartupLocation = WindowStartupLocation.Manual;
             FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"); Foreground = Escuro;
             UseLayoutRounding = true; Opacity = 0;
 
-            var fundo = new Image { Stretch = Stretch.UniformToFill, Source = Figura(Cfg.Fundo, CemuPadDesenhos.Fundo, 2560) };
+            var fundo = new Image { Stretch = Stretch.UniformToFill, Source = Figura(Cfg.Fundo, SegundaTelaDesenhos.Fundo, 2560) };
             var raiz = new Grid();
             raiz.Children.Add(fundo);
             raiz.Children.Add(new Viewbox { Child = _palco, Stretch = Stretch.Uniform });
@@ -71,18 +76,18 @@ namespace GameModeHub.Views
             PreviewKeyDown += AoTeclar;
             Closing += (s, e) => { if (!_encerrando) { e.Cancel = true; Desistir(); } };   // Alt+F4 = seguir sem mudar nada
             _leitor.Tick += (s, e) => LerControles();
-            if (principal) MontarEscolha(); else MostrarPronto();
+            if (!principal) MostrarPronto(); else if (perguntar) MontarEscolha(); else Carregar("Abrindo…");
         }
 
         // ---------- abrir, posicionar, fechar ----------
-        public void Abrir()
+        public void Abrir(bool comMusica = true)
         {
             Show();
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
             if (!_principal) return;
             TrazerParaFrente();
             _leitor.Start();
-            Tocar();
+            if (comMusica) Tocar();
         }
 
         /// <summary>Ocupa uma tela inteira (coordenadas em pixels do Windows). null = fica onde está.</summary>
@@ -111,7 +116,7 @@ namespace GameModeHub.Views
             if (_encerrando) return;
             _encerrando = true; _aoBotao = null;
             _leitor.Stop();
-            _escolha.TrySetResult(EscolhaCemu.SemMudar); _espera.TrySetResult((false, -1));
+            _escolha.TrySetResult(EscolhaTela.SemMudar); _espera.TrySetResult((false, -1));
             try { _musica?.Stop(); _musica?.Close(); } catch { }
             _musica = null;
             var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220));
@@ -122,7 +127,7 @@ namespace GameModeHub.Views
         void Desistir()
         {
             _aoBotao = null;
-            _escolha.TrySetResult(EscolhaCemu.SemMudar);
+            _escolha.TrySetResult(EscolhaTela.SemMudar);
             _espera.TrySetResult((false, -1));
         }
 
@@ -134,11 +139,11 @@ namespace GameModeHub.Views
             {
                 _musica = new MediaPlayer { Volume = Math.Clamp(Cfg.Volume, 0, 100) / 100.0 };
                 _musica.MediaEnded += (s, e) => { _musica.Position = TimeSpan.Zero; _musica.Play(); };
-                _musica.MediaFailed += (s, e) => Log.Warn("GamePad do Cemu: música: " + e.ErrorException?.Message);
+                _musica.MediaFailed += (s, e) => Log.Warn("Segunda Tela: música: " + e.ErrorException?.Message);
                 _musica.Open(new Uri(Cfg.Musica));
                 _musica.Play();
             }
-            catch (Exception ex) { Log.Warn("GamePad do Cemu: música: " + ex.Message); }
+            catch (Exception ex) { Log.Warn("Segunda Tela: música: " + ex.Message); }
         }
 
         // ---------- entrada ----------
@@ -152,13 +157,13 @@ namespace GameModeHub.Views
                 if (!_solto[i]) { if (b == 0) _solto[i] = true; _antes[i] = b; continue; }   // só conta o que for apertado DEPOIS de soltar
                 int novos = b & ~_antes[i];
                 _antes[i] = b;
-                foreach (var bt in new[] { Botao.Esq, Botao.Dir, Botao.A, Botao.Start, Botao.B }) if ((novos & (ushort)bt) != 0) _aoBotao?.Invoke(i, bt);
+                foreach (var bt in new[] { Botao.Esq, Botao.Dir, Botao.A, Botao.Start, Botao.B, Botao.Y }) if ((novos & (ushort)bt) != 0) _aoBotao?.Invoke(i, bt);
             }
         }
 
         void AoTeclar(object s, KeyEventArgs e)
         {
-            Botao? b = e.Key switch { Key.Left => Botao.Esq, Key.Right => Botao.Dir, Key.Enter or Key.Space => Botao.A, Key.Escape or Key.Back => Botao.B, _ => null };
+            Botao? b = e.Key switch { Key.Left => Botao.Esq, Key.Right => Botao.Dir, Key.Enter or Key.Space => Botao.A, Key.Escape or Key.Back => Botao.B, Key.Y => Botao.Y, _ => null };
             if (b == null || e.IsRepeat) return;
             e.Handled = true;
             _aoBotao?.Invoke(-1, b.Value);
@@ -180,7 +185,7 @@ namespace GameModeHub.Views
                     b.UriSource = new Uri(arquivo); b.DecodePixelWidth = largura; b.EndInit(); b.Freeze();
                     return b;
                 }
-                catch (Exception ex) { Log.Warn("GamePad do Cemu: imagem: " + ex.Message); }
+                catch (Exception ex) { Log.Warn("Segunda Tela: imagem: " + ex.Message); }
             return padrao();
         }
 
@@ -201,29 +206,50 @@ namespace GameModeHub.Views
         }
 
         // ---------- 1) escolha ----------
-        readonly List<(Button botao, Border anel, ScaleTransform escala, EscolhaCemu escolha)> _cartoes = new();
+        readonly List<(Button botao, Border anel, ScaleTransform escala, EscolhaTela escolha)> _cartoes = new();
         int _foco;
 
         void MontarEscolha()
         {
             Limpar(); _cartoes.Clear();
-            Faixas("Como você quer jogar?", _jogo, AtalhosControle.Rotular("◀ ▶  Mudar          {A}  Escolher          {B}  Continuar como está"));
-            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 105, 0, 0) };
-            linha.Children.Add(Cartao(EscolhaCemu.Pro, "Pro Controller", "Só a TV", Figura(Cfg.IconePro, CemuPadDesenhos.ProController, 900)));
-            linha.Children.Add(Cartao(EscolhaCemu.Gamepad, "GamePad", "TV + segunda tela no Switch", Figura(Cfg.IconeGamepad, CemuPadDesenhos.GamePad, 900)));
+            Faixas("Como você quer jogar?", _jogo, AtalhosControle.Rotular("◀ ▶  Mudar          {A}  Escolher          {Y}  Lembrar          {B}  Continuar como está"));
+            var linha = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 70, 0, 0) };
+            linha.Children.Add(Cartao(EscolhaTela.Uma, _emu.Uma));
+            linha.Children.Add(Cartao(EscolhaTela.Duas, _emu.Duas));
             _palco.Children.Add(linha);
+            _palco.Children.Add(MontarLembrar());
             _foco = 0; Destacar();
             _aoBotao = (slot, b) =>
             {
                 if (b == Botao.Esq) { _foco = 0; Destacar(); }
                 else if (b == Botao.Dir) { _foco = 1; Destacar(); }
+                else if (b == Botao.Y) AlternarLembrar();
                 else if (b is Botao.A or Botao.Start) Escolher(_cartoes[_foco].escolha);
-                else if (b == Botao.B) { _aoBotao = null; _escolha.TrySetResult(EscolhaCemu.SemMudar); }
+                else if (b == Botao.B) { _aoBotao = null; _escolha.TrySetResult(EscolhaTela.SemMudar); }
             };
         }
 
-        FrameworkElement Cartao(EscolhaCemu e, string nome, string sub, ImageSource figura)
+        // ---- "sempre assim neste jogo" ----
+        TextBlock _marca;
+        FrameworkElement MontarLembrar()
         {
+            _marca = T("", 27, Escuro, FontWeights.SemiBold);
+            var chapa = new Border { Background = Cor("#E6FFFFFF"), CornerRadius = new CornerRadius(26), Height = 52, Padding = new Thickness(30, 0, 30, 0), Child = _marca };
+            _marca.VerticalAlignment = VerticalAlignment.Center;
+            var b = new Button { Content = chapa, Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) }, Focusable = false, Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 102) };
+            AutomationProperties.SetName(b, "Sempre assim neste jogo");
+            b.Click += (s, e) => AlternarLembrar();
+            MostrarLembrar();
+            return b;
+        }
+        void AlternarLembrar() { if (_escolhido) return; LembrarEscolha = !LembrarEscolha; MostrarLembrar(); }
+        void MostrarLembrar() { _marca.Text = (LembrarEscolha ? "☑" : "☐") + AtalhosControle.Rotular("  Sempre assim neste jogo, sem perguntar  ({Y})"); _marca.Foreground = LembrarEscolha ? new SolidColorBrush(Ciano) : Escuro; }
+
+        FrameworkElement Cartao(EscolhaTela e, CartaoTela dados)
+        {
+            var (nome, sub) = (dados.Nome, dados.Sub);
+            var figura = Figura(dados.ImagemPropria, dados.Desenho, 900);
             var conteudo = new Grid { Width = 700, Height = 600 };
             var escala = new ScaleTransform(1, 1);
             var anel = new Border { CornerRadius = new CornerRadius(54), BorderThickness = new Thickness(10), BorderBrush = new SolidColorBrush(CianoClaro), Margin = new Thickness(-16), Opacity = 0, Effect = new DropShadowEffect { Color = CianoClaro, BlurRadius = 46, ShadowDepth = 0, Opacity = 1 } };
@@ -269,7 +295,7 @@ namespace GameModeHub.Views
             }
         }
 
-        void Escolher(EscolhaCemu e)
+        void Escolher(EscolhaTela e)
         {
             if (_escolhido) return;
             _escolhido = true; _aoBotao = null;
@@ -284,7 +310,7 @@ namespace GameModeHub.Views
             escala.BeginAnimation(ScaleTransform.ScaleYProperty, pulo.Clone());
         }
 
-        public Task<EscolhaCemu> EsperarEscolha() => _escolha.Task;
+        public Task<EscolhaTela> EsperarEscolha() => _escolha.Task;
 
         // ---------- 2) esperar o Switch ----------
         /// <summary>Espera alguém apertar A e diz em qual controle (-1 = teclado). ok = false: apertou B.</summary>
@@ -293,12 +319,12 @@ namespace GameModeHub.Views
             Dispatcher.Invoke(() =>
             {
                 Limpar();
-                Faixas("Conecte o GamePad", _jogo, AtalhosControle.Rotular("{A}  Começar (aperte no Switch)          {B}  Continuar como está"));
+                Faixas("Conecte o Switch", _jogo, AtalhosControle.Rotular("{A}  Começar (aperte no Switch)          {B}  Continuar como está"));
                 var chapa = Chapa(1240, 620);
                 var dp = new DockPanel { Margin = new Thickness(60, 46, 60, 40) };
                 var estado = T("", 30, new SolidColorBrush(Ciano), FontWeights.SemiBold); estado.Margin = new Thickness(0, 26, 0, 0);
                 DockPanel.SetDock(estado, Dock.Bottom); dp.Children.Add(estado);
-                var fig = new Image { Source = Figura(Cfg.IconeGamepad, CemuPadDesenhos.GamePad, 900), Width = 480, Margin = new Thickness(0, 0, 50, 0), VerticalAlignment = VerticalAlignment.Center };
+                var fig = new Image { Source = Figura(_emu.Duas.ImagemPropria, _emu.Duas.Desenho, 900), Width = 480, Margin = new Thickness(0, 0, 50, 0), VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(fig, Dock.Left); dp.Children.Add(fig);
                 var passos = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 int n = 1;
@@ -343,7 +369,7 @@ namespace GameModeHub.Views
             Effect = new DropShadowEffect { Color = Color.FromRgb(0x2A, 0x6F, 0x86), BlurRadius = 34, ShadowDepth = 8, Direction = 270, Opacity = 0.35 }
         };
 
-        // ---------- 3) carregando / avisos / monitor do GamePad ----------
+        // ---------- 3) carregando / avisos / monitor da segunda tela ----------
         public void Carregar(string texto)
         {
             Limpar();
@@ -375,11 +401,11 @@ namespace GameModeHub.Views
         {
             Limpar();
             var p = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            p.Children.Add(new Image { Source = Figura(Cfg.IconeGamepad, CemuPadDesenhos.GamePad, 900), Width = 760 });
+            p.Children.Add(new Image { Source = Figura(_emu.Duas.ImagemPropria, _emu.Duas.Desenho, 900), Width = 760 });
             var faixa = new Border { Background = Cor("#E6FFFFFF"), CornerRadius = new CornerRadius(36), Padding = new Thickness(60, 26, 60, 30), Margin = new Thickness(0, 50, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
             var t = new StackPanel();
-            t.Children.Add(T("Esta é a tela do GamePad", 52, Escuro, FontWeights.SemiBold));
-            t.Children.Add(T("Está vendo isto no Switch? Aperte A para começar", 34, new SolidColorBrush(Ciano), FontWeights.SemiBold));
+            t.Children.Add(T("Esta é " + _emu.NomeSegunda, 52, Escuro, FontWeights.SemiBold));
+            t.Children.Add(T(Cfg.EsperarSwitch ? "Está vendo isto no Switch? Aperte A para começar" : "Começando…", 34, new SolidColorBrush(Ciano), FontWeights.SemiBold));
             faixa.Child = t;
             p.Children.Add(faixa);
             _palco.Children.Add(p);

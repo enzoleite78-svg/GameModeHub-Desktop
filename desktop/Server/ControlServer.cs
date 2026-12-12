@@ -460,6 +460,8 @@ namespace GameModeHub.Server
 
 #if !LITE
                 // ---- 3.4.21: saves do Nintendo 3DS (app GameModeHub-3DS). 3.4.28: não existe na Lite ----
+                case var p3 when p3.StartsWith("/3ds/") && !RecursosService.NuvemLigada:   // 3.4.34
+                    return new Resp(403, Json(new { ok = false, erro = "As Sincronizações estão desligadas no PC (Geral > Opções de instalação)" }));
                 case "/3ds/jogos": return Ok(Saves3dsService.Listar());
                 case "/3ds/baixar":
                     {

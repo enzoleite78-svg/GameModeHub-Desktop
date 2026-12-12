@@ -194,7 +194,8 @@ namespace GameModeHub.Services
         public string Arquivo { get; set; } = "";
         public string Sha256 { get; set; } = "";
         public string AppOriginal { get; set; } = "";
-
+        /// <summary>3.4.34: versão mínima do app ("3.4.33"). Vazio = qualquer uma. A loja avisa em vez de instalar um addon que não funcionaria.</summary>
+        public string AppMinimo { get; set; } = "";
     }
 
     public static class AddonService

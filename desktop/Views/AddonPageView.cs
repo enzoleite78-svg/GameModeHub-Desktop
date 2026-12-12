@@ -131,7 +131,7 @@ namespace GameModeHub.Views
         UIElement CriarSecao(SecaoAddon s)
         {
             // NOVO 4.8: a Limpeza já monta os próprios cartões (sem cartão dentro de cartão)
-            if (Addon.Oficial && s.Itens.Count == 1 && s.Itens[0].Tipo is "limpeza" or "cemupad") return CriarItem(s.Itens[0]);
+            if (Addon.Oficial && s.Itens.Count == 1 && s.Itens[0].Tipo is "limpeza") return CriarItem(s.Itens[0]);
             var box = new StackPanel();
             if (!string.IsNullOrWhiteSpace(s.Titulo))
                 box.Children.Add(new TextBlock { Text = s.Titulo.ToUpperInvariant(), Style = (Style)FindResource("Rotulo") });
@@ -189,8 +189,9 @@ namespace GameModeHub.Views
                 case "editorcores": return new EditorCores();
                 case "temaspacotes": return new TemasPainel(_dono);   // NOVO 4.4
                 case "limpeza": return Addon.Oficial ? new LimpezaPainel(_dono) : null;   // NOVO 4.8 (só addons oficiais)
-                case "cemupad": return Addon.Oficial ? new CemuPadPainel(_dono) : null;   // 3.4.33 (só addons oficiais)
-                default: return null;
+                case "cemupad": return Sub("Este addon virou parte do app: ligue “Segunda Tela” em Geral → Opções de instalação. Pode remover o addon.", new Thickness(0, 2, 0, 4));   // 3.4.34
+                // 3.4.34: antes a página ficava vazia e parecia travada
+                default: return Sub("⚠  Este addon precisa de uma versão mais nova do GameModeHub. Atualize em Geral → Atualizações.", new Thickness(0, 2, 0, 4));
             }
         }
 

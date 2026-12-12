@@ -81,9 +81,9 @@ namespace GameModeHub.Views
             if (_emu == null)
             {
                 topo.Children.Add(new TextBlock { Text = "O EmuSync não está ligado.", FontWeight = FontWeights.SemiBold, FontSize = 15 });
-                topo.Children.Add(Sub("Dá para ver as pastas e os tutoriais, mas para ligar uma pasta à nuvem o addon EmuSync precisa estar instalado e aberto.", new Thickness(0, 4, 0, 10)));
+                topo.Children.Add(Sub("Dá para ver as pastas e os tutoriais, mas para ligar uma pasta à nuvem o motor (EmuSync) precisa estar instalado e ligado.", new Thickness(0, 4, 0, 10)));
                 var b = new WrapPanel();
-                b.Children.Add(Botao("🛒  Ir para Addons", "BtnSecundario", () => _irPara?.Invoke("addons")));
+                b.Children.Add(Botao("🔄  Abrir a aba EmuSync", "BtnSecundario", () => _irPara?.Invoke("emusync")));
                 b.Children.Add(Botao("↻  Procurar de novo", "BtnSecundario", Atualizar));
                 topo.Children.Add(b);
             }

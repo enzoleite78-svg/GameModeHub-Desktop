@@ -1,7 +1,7 @@
 // ======================================================================================================
 //  ARQUIVO: Services/SilencioService.cs
-//  Deixa MUDOS todos os programas do PC (menos o GameModeHub) enquanto a tela de escolha do addon "GamePad do Cemu" aparece, e devolve o som depois.
-//  Usa o mudo por programa do mixer do Windows, nao o mudo geral (a musica da tela precisa tocar). So mexe em quem NAO estava mudo. Quem usa: CemuPadService.
+//  Deixa MUDOS todos os programas do PC (menos o GameModeHub) enquanto a tela de escolha do Segunda Tela aparece, e devolve o som depois.
+//  Usa o mudo por programa do mixer do Windows, nao o mudo geral (a musica da tela precisa tocar). So mexe em quem NAO estava mudo. Quem usa: SegundaTelaService.
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ namespace GameModeHub.Services
         private static readonly HashSet<string> _mudos = new();   // ids das sessões de som que NÓS deixamos mudas
         private static Thread _vigia;
         private static volatile bool _ligado;
-        /// <summary>Chamado quando a lista de mudos cresce (o CemuPadService guarda em disco, para desfazer se o app cair).</summary>
+        /// <summary>Chamado quando a lista de mudos cresce (o SegundaTelaService guarda em disco, para desfazer se o app cair).</summary>
         public static Action<List<string>> AoMudar;
 
         public static void Ligar()

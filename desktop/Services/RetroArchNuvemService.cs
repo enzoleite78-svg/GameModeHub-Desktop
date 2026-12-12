@@ -30,7 +30,7 @@ namespace GameModeHub.Services
         public static string Pasta => string.IsNullOrWhiteSpace(ConfigService.Atual.RetroArchPasta) ? PastaPadrao : ConfigService.Atual.RetroArchPasta;
         public static string PastaBackups => Path.Combine(Paths.DataDir, "backups-retroarch");
         public static string PastaTemp => Path.Combine(Paths.DataDir, "retroarch-tmp");
-        public static bool Ligado => ConfigService.Atual.RetroArchServidor;
+        public static bool Ligado => ConfigService.Atual.RetroArchServidor && RecursosService.NuvemLigada;   // 3.4.34: some junto com as Sincronizações
 
         public static string Senha
         {
