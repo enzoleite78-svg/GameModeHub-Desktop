@@ -20,6 +20,8 @@ namespace GameModeSync
     {
         public string Pasta { get; }
         public string Programa { get; }
+        /// <summary>Versão deste programa (ex.: 0.5.1). Com ela o motor não sincroniza se outro aparelho tiver versão mais nova. null = não confere (testes).</summary>
+        public Version VersaoApp { get; set; }
         public Registro Registro { get; }
         readonly object _lock = new();
         EstadoLocal _estado;

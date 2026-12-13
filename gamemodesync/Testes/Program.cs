@@ -48,6 +48,7 @@ static class Program
             await CaminhosECopias();
             ProcurarJogosTeste();
             await DetalhesTeste();
+            await VersaoTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -276,6 +277,40 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[14] App desatualizado: aparelho com versão mais velha não sincroniza.</summary>
+    static async Task VersaoTeste()
+    {
+        Console.WriteLine("\n[14] App desatualizado (0.5.1)");
+        var (pc, deck, nuvemV) = Montar();
+        pc.M.Ambiente.VersaoApp = new Version(0, 5, 1); deck.M.Ambiente.VersaoApp = new Version(0, 5, 1);
+        Escrever(pc.Saves, "s.sav", "v1");
+        var (id, _) = await pc.M.CriarJogoAsync("Versões", pc.Saves); await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        await pc.M.AnunciarAparelhoAsync(); await deck.M.AnunciarAparelhoAsync();
+        Conferir(await pc.M.BloqueioAsync(true) == null, "Mesma versão nos dois: sincroniza normal");
+        deck.M.Ambiente.VersaoApp = new Version(0, 6, 0); await deck.M.AnunciarAparelhoAsync();
+        Escrever(deck.Saves, "s.sav", "do deck novo"); var rd = await deck.M.SincronizarAsync(id);
+        Escrever(pc.Saves, "s.sav", "do pc velho");
+        var b = await pc.M.BloqueioAsync(true);
+        var r = await pc.M.SincronizarAsync(id);
+        Conferir(b != null && b.Contains("0.6.0") && b.Contains("0.5.1") && !r.Ok && Ler(pc.Saves, "s.sav") == "do pc velho", "Outro aparelho na 0.6: o da 0.5.1 NÃO sincroniza e diz por quê");
+        Conferir(await pc.M.CicloAutomaticoAsync() == 0 && !(await pc.M.RestaurarAsync(id, 1)).Ok, "Nem o automático nem \"voltar versão\" mexem enquanto estiver desatualizado");
+        var aps = await pc.M.AparelhosAsync();
+        Conferir(pc.M.EhMaisNovo(aps.Single(a => a.Nome == "Deck")) && deck.M.EstaDesatualizado(aps.Single(a => a.Nome == "PC")), "Lista de aparelhos sabe quem está mais novo e quem precisa atualizar");
+        // mesmo sem a lista de aparelhos (ex.: apagada), o jogo gravado pela 0.6 é recusado pela 0.5.1
+        var j = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id);
+        Conferir(rd.Ok && j.VersaoApp == "0.6.0", "O jogo guarda a versão de quem gravou por último");
+        pc.M.Ambiente.VersaoApp = new Version(0, 6, 0);
+        Conferir(await pc.M.BloqueioAsync(true) == null && (await pc.M.SincronizarAsync(id, Escolha.FicarComNuvem)).Ok && Ler(pc.Saves, "s.sav") == "do deck novo", "Depois de atualizar, volta a sincronizar");
+
+        // vistoria: confere se o arquivo da versão está mesmo na nuvem
+        var jn = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id);
+        Conferir(await pc.M.ConferirNaNuvemAsync(jn) == null, "Vistoria: arquivos da versão atual estão na nuvem");
+        var zip = Directory.GetFiles(Path.Combine(nuvemV, "GameModeSync", "jogos", id), jn.Atual.Zip).Single(); File.Delete(zip);
+        var falta = await pc.M.ConferirNaNuvemAsync(jn);
+        Conferir(falta != null && falta.Contains(jn.Atual.Numero.ToString()), "Vistoria: percebe quando falta o arquivo de uma versão na nuvem");
     }
 
     /// <summary>[13] Detalhes: o que mudou, guardar para sempre, nota, histórico, pasta anotada para outro aparelho, voltar cópia.</summary>

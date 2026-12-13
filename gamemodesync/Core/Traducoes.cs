@@ -505,6 +505,31 @@ namespace GameModeSync
             A("antes de voltar uma versão", "before going back to a version", "antes de volver a una versión");
             A("antes de voltar uma cópia", "before restoring a backup", "antes de restaurar una copia");
 
+            // ---------- 0.5.1: app desatualizado ----------
+            A("App desatualizado", "App out of date", "App desactualizada");
+            A("App desatualizado: a sincronização está parada", "App out of date: syncing is paused", "App desactualizada: la sincronización está detenida");
+            A("Este app está desatualizado: já saiu a versão {0}", "This app is out of date: version {0} is out", "Esta app está desactualizada: ya salió la versión {0}");
+            A("Não dá para sincronizar: o aparelho \"{0}\" usa o GameModeSync {1} e este está no {2}. Atualize este aparelho (Configurações → Procurar atualização).",
+              "Can't sync: the device \"{0}\" uses GameModeSync {1} and this one is on {2}. Update this device (Settings → Check for updates).",
+              "No se puede sincronizar: el dispositivo \"{0}\" usa GameModeSync {1} y este está en la {2}. Actualiza este dispositivo (Configuración → Buscar actualización).");
+            A("Não dá para sincronizar \"{0}\": ele foi gravado pelo GameModeSync {1} e este aparelho está no {2}. Atualize este aparelho.",
+              "Can't sync \"{0}\": it was saved by GameModeSync {1} and this device is on {2}. Update this device.",
+              "No se puede sincronizar \"{0}\": lo guardó GameModeSync {1} y este dispositivo está en la {2}. Actualiza este dispositivo.");
+            A("Este aparelho está com o GameModeSync mais velho: ele não sincroniza até atualizar.", "This device has an older GameModeSync: it won't sync until it's updated.", "Este dispositivo tiene un GameModeSync más antiguo: no sincroniza hasta actualizarse.");
+            A("Este aparelho tem o GameModeSync mais novo: atualize ESTE aparelho para voltar a sincronizar.", "This device has a newer GameModeSync: update THIS device to sync again.", "Este dispositivo tiene un GameModeSync más nuevo: actualiza ESTE dispositivo para volver a sincronizar.");
+
+            // ---------- 0.5.1: vistoria geral ----------
+            A("Vistoria geral", "Full check", "Revisión general");
+            A("Vistoria geral: conferindo todos os jogos…", "Full check: checking every game…", "Revisión general: revisando todos los juegos…");
+            A("Vistoria geral: {0} em dia, {1} enviado(s), {2} baixado(s), {3} com problema.", "Full check: {0} up to date, {1} uploaded, {2} downloaded, {3} with problems.", "Revisión general: {0} al día, {1} subido(s), {2} descargado(s), {3} con problemas.");
+            A("Conferi de novo todos os jogos deste aparelho (inclusive os com automático): reli a nuvem e as pastas, confirmei que os arquivos estão na nuvem e sincronizei o que estava pendente.",
+              "I checked every game on this device again (including the automatic ones): I re-read the cloud and the folders, confirmed the files are in the cloud and synced whatever was pending.",
+              "Revisé de nuevo todos los juegos de este dispositivo (incluidos los automáticos): releí la nube y las carpetas, confirmé que los archivos están en la nube y sincronicé lo que estaba pendiente.");
+            A("Em dia e conferido: os {0} arquivo(s) daqui são iguais aos da nuvem (versão {1}).", "Up to date and checked: the {0} file(s) here match the cloud (version {1}).", "Al día y revisado: los {0} archivo(s) de aquí son iguales a los de la nube (versión {1}).");
+            A("Falta na nuvem o arquivo da(s) versão(ões) {0}. Sincronize de um aparelho que tenha o save certo para enviar de novo.", "The cloud is missing the file of version(s) {0}. Sync from a device that has the right save to upload it again.", "Falta en la nube el archivo de la(s) versión(es) {0}. Sincroniza desde un dispositivo que tenga la partida correcta para subirla de nuevo.");
+            A("Não está neste aparelho (nada a conferir aqui).", "Not on this device (nothing to check here).", "No está en este dispositivo (nada que revisar aquí).");
+            A("Sincronizado agora", "Synced now", "Sincronizado ahora");
+
             // ---------- login do Google ----------
             A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
             A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");

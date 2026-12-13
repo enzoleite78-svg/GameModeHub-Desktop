@@ -54,6 +54,8 @@ namespace GameModeSync
         public bool Automatico { get; set; }
         public DateTime CriadoUtc { get; set; }
         public Versao Atual { get; set; }
+        /// <summary>Versão do GameModeSync que gravou este jogo por último: aparelho com versão mais velha não mexe.</summary>
+        public string VersaoApp { get; set; }
         /// <summary>Versões antigas, a mais nova primeiro (junto com a Atual, no máximo Motor.VersoesGuardadas).</summary>
         public List<Versao> Anteriores { get; set; } = new();
     }
@@ -76,6 +78,8 @@ namespace GameModeSync
         public string Nome { get; set; }
         public string Sistema { get; set; }
         public string Programa { get; set; }
+        /// <summary>Versão do GameModeSync neste aparelho (ex.: "0.5.1").</summary>
+        public string Versao { get; set; }
         public DateTime VistoUtc { get; set; }
     }
 

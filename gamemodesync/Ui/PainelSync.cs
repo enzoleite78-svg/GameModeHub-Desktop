@@ -37,6 +37,7 @@ namespace GameModeSync.Ui
         ListBox _registro;
         Border _conteudo;
         StackPanel _abas;
+        StackPanel _faixaVersao;
 
         readonly DispatcherTimer _relogio = new(), _segundos = new();
         readonly HashSet<string> _ocupados = new();
@@ -47,6 +48,7 @@ namespace GameModeSync.Ui
         Atualizacao _nova;
         /// <summary>A última lista de jogos lida (para a procura saber quais já estão na nuvem).</summary>
         List<EstadoJogo> _ultimos;
+        bool _procurouPorBloqueio;
         /// <summary>Problemas já avisados por notificação (chave -> texto): o mesmo problema só avisa uma vez.</summary>
         readonly Dictionary<string, string> _avisados = new();
 
@@ -98,6 +100,9 @@ namespace GameModeSync.Ui
             var topo = new StackPanel { Margin = new Thickness(20, 14, 20, 6) };
             topo.Children.Add(Estilo.Txt("GameModeSync", 22, Estilo.Texto, true));
             topo.Children.Add(Estilo.Txt(L.T("Os seus saves iguais em todos os aparelhos, com cópia antes de trocar e pergunta quando muda dos dois lados."), 12, Estilo.Fraco));
+            _faixaVersao = new StackPanel();
+            topo.Children.Add(_faixaVersao);
+            MostrarFaixaVersao();
             SetRow(topo, 0); Children.Add(topo);
 
             _abas = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 4, 20, 0) };
@@ -154,19 +159,11 @@ namespace GameModeSync.Ui
             cab.Children.Add(_auto);
             cab.Children.Add(Estilo.Linha(
                 Estilo.Botao("+ " + L.T("Adicionar jogo"), AdicionarJogo, true),
-                Estilo.Botao("⟳ " + L.T("Sincronizar tudo"), () => _ = SincronizarTudo()),
+                Estilo.Botao("🔎 " + L.T("Vistoria geral"), () => _ = SincronizarTudo()),
                 Estilo.Botao("🔍 " + L.T("Procurar jogos neste PC"), ProcurarJogos)));
             if (Ambiente.Estado.UltimaProcuraUtc is { } up)
                 cab.Children.Add(Estilo.Txt(L.F("Última procura: {0}, achou {1}.", L.Ha(up), Ambiente.Estado.AchadosNaUltimaProcura), 12, Estilo.Fraco));
-            if (_nova != null && Host?.Atualizar != null)
-            {
-                var faixa = new DockPanel();
-                var b = Estilo.Botao(L.T("Atualizar agora"), () => _ = AtualizarApp(_nova), true);
-                DockPanel.SetDock(b, Dock.Right); faixa.Children.Add(b);
-                faixa.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { Estilo.Selo("", Estilo.Azul, L.F("Versão nova: {0}", _nova.Versao)) } });
-                var caixa = Estilo.Caixa(faixa, 0); caixa.Margin = new Thickness(0, 10, 0, 0); caixa.Padding = new Thickness(10, 6, 10, 0);
-                cab.Children.Add(caixa);
-            }
+
             DockPanel.SetDock(cab, Dock.Top); g.Children.Add(cab);
             g.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(20, 4, 20, 8), Content = _lista });
             return g;
@@ -214,6 +211,8 @@ namespace GameModeSync.Ui
                 var este = a.Id == Ambiente.Estado.Aparelho;
                 info.Children.Add(Estilo.Txt((a.Nome ?? a.Id) + (este ? "  " + L.T("(este aparelho)") : ""), 15, Estilo.Texto, true));
                 info.Children.Add(Estilo.Txt($"{a.Sistema} · {a.Programa} · " + L.F("visto pela última vez {0}", L.Ha(a.VistoUtc)) + $" ({L.Data(a.VistoUtc.ToLocalTime())})", 12, Estilo.Fraco));
+                if (Motor.EstaDesatualizado(a)) info.Children.Add(Estilo.Txt("⚠ " + L.T("Este aparelho está com o GameModeSync mais velho: ele não sincroniza até atualizar."), 12, Estilo.Amarelo));
+                else if (Motor.EhMaisNovo(a)) info.Children.Add(Estilo.Txt("⚠ " + L.T("Este aparelho tem o GameModeSync mais novo: atualize ESTE aparelho para voltar a sincronizar."), 12, Estilo.Vermelho));
                 linha.Children.Add(info);
                 lista.Children.Add(Estilo.Caixa(linha));
             }
@@ -498,6 +497,14 @@ namespace GameModeSync.Ui
                 }
                 Esquecer("__login"); Esquecer("__nuvem");
                 _ultimos = jogos;
+                var bloq = await Motor.BloqueioAsync();
+                if (bloq != null)
+                {
+                    AvisarUma("__versao", "GameModeSync", bloq);
+                    if (_nova == null && Host?.ProcurarAtualizacao != null && !_procurouPorBloqueio) { _procurouPorBloqueio = true; try { _nova = await Host.ProcurarAtualizacao(); } catch { } }
+                }
+                else Esquecer("__versao");
+                MostrarFaixaVersao();
                 ConferirProblemas(jogos);
                 _lista.Children.Clear();
                 if (jogos.Count == 0)
@@ -531,6 +538,35 @@ namespace GameModeSync.Ui
 
         void Esquecer(string chave) => _avisados.Remove(chave);
 
+        // =============================== APP DESATUALIZADO (faixa no topo, em todas as abas) ===============================
+        /// <summary>
+        /// Vermelha: outro aparelho tem GameModeSync mais novo, e por isso este NÃO sincroniza até atualizar.
+        /// Amarela: tem versão nova no GitHub (ainda sincroniza). Nada: em dia.
+        /// </summary>
+        void MostrarFaixaVersao()
+        {
+            if (_faixaVersao == null) return;
+            _faixaVersao.Children.Clear();
+            var bloq = Motor?.Bloqueio;
+            if (bloq == null && _nova == null) return;
+            var faixa = new DockPanel();
+            if (Host?.Atualizar != null)
+            {
+                var b = Estilo.Botao(_nova != null ? L.F("Atualizar para a {0}", _nova.Versao) : L.T("Procurar atualização"), () => _ = ProcurarAtualizacaoAgora(), true);
+                b.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(b, Dock.Right); faixa.Children.Add(b);
+            }
+            var texto = new StackPanel();
+            texto.Children.Add(Estilo.Selo(IAviso, bloq != null ? Estilo.Vermelho : Estilo.Amarelo,
+                bloq != null ? L.T("App desatualizado: a sincronização está parada") : L.F("Este app está desatualizado: já saiu a versão {0}", _nova.Versao)));
+            if (bloq != null) { var t = Estilo.Txt(bloq, 12, Estilo.Texto); t.Margin = new Thickness(36, 2, 0, 0); texto.Children.Add(t); }
+            faixa.Children.Add(texto);
+            var caixa = Estilo.Caixa(faixa, 0);
+            caixa.Margin = new Thickness(0, 10, 0, 0); caixa.Padding = new Thickness(10, 8, 10, 8);
+            caixa.BorderBrush = bloq != null ? Estilo.Vermelho : Estilo.Amarelo;
+            _faixaVersao.Children.Add(caixa);
+        }
+
         // =============================== ATUALIZAÇÃO DO APP ===============================
         async Task ProcurarAtualizacaoSozinho()
         {
@@ -539,7 +575,8 @@ namespace GameModeSync.Ui
             try { _nova = await Host.ProcurarAtualizacao(); } catch { _nova = null; }
             if (_nova == null) return;
             Ambiente.Registro.Info(L.F("Versão nova do GameModeSync disponível: {0}", _nova.Versao));
-            if (_aba is Aba.Jogos or Aba.Configuracoes) AbrirAba(_aba);
+            MostrarFaixaVersao();
+            if (_aba == Aba.Configuracoes) AbrirAba(_aba);
         }
 
         async Task ProcurarAtualizacaoAgora()
@@ -580,6 +617,8 @@ namespace GameModeSync.Ui
         (string icone, Brush cor, string texto, bool gira) Selo(EstadoJogo j)
         {
             if (_ocupados.Contains(j.Id)) return (IGira, Estilo.Azul, L.T("Sincronizando…"), true);
+            if (Motor?.Bloqueio != null && j.Local != null && j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Conflito)
+                return (IAviso, Estilo.Vermelho, L.T("App desatualizado"), false);
             var falhou = Motor?.FalhaDe(j.Id);
             bool auto = j.Nuvem?.Automatico ?? true;
             switch (j.Situacao)
@@ -610,6 +649,7 @@ namespace GameModeSync.Ui
             var falhou = Motor?.FalhaDe(j.Id);
             bool ruim = j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.Erro or Situacao.SemPasta;
             var detalhe = falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar ? falhou : j.Detalhe;
+            if (st == L.T("App desatualizado")) { detalhe = Motor.Bloqueio; ruim = true; }
             p.Children.Add(Estilo.Txt(detalhe, 12, ruim || (falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar) ? cor : Estilo.Fraco));
 
             var a = j.Nuvem?.Atual;
@@ -678,27 +718,88 @@ namespace GameModeSync.Ui
         }
 
         /// <summary>Envia/baixa todos os jogos que precisam. semJanela = resultado por notificação (menu perto do relógio).</summary>
+        bool _vistoriando;
+
+        /// <summary>
+        /// VISTORIA GERAL (botão manual, para tirar a dúvida): confere de novo TODOS os jogos — inclusive os com automático —,
+        /// relendo a nuvem e as pastas, conferindo se os arquivos de cada versão estão mesmo na nuvem, e sincroniza o que estiver
+        /// pendente. No fim mostra um relatório jogo a jogo. semJanela = resumo por notificação (menu perto do relógio).
+        /// </summary>
         public async Task SincronizarTudo(bool semJanela = false)
         {
             if (Motor == null) { if (!semJanela) EscolherNuvem(); return; }
-            var jogos = await Motor.VerTodosAsync();
-            int feitos = 0, parados = 0;
-            foreach (var j in jogos.Where(x => x.Local != null))
+            if (_vistoriando) return;
+            _vistoriando = true;
+            var linhas = new List<(string nome, string icone, Brush cor, string texto)>();
+            int enviados = 0, baixados = 0, emDia = 0, problemas = 0;
+            try
             {
-                if (j.Situacao is Situacao.Enviar or Situacao.Baixar)
+                MostrarNuvem(L.T("Vistoria geral: conferindo todos os jogos…"));
+                var bloq = await Motor.BloqueioAsync(true);
+                MostrarFaixaVersao();
+                List<EstadoJogo> jogos;
+                try { jogos = await Motor.VerTodosAsync(); }
+                catch (Exception ex) { linhas.Add(("GameModeSync", IErro, Estilo.Vermelho, L.F("Não consegui ler a nuvem: {0}", ex.Message))); problemas++; jogos = new(); }
+                foreach (var j in jogos.OrderBy(x => x.Local == null).ThenBy(x => x.Nome, StringComparer.CurrentCultureIgnoreCase))
                 {
-                    _ocupados.Add(j.Id); await Atualizar();
-                    try { var r = await Motor.SincronizarAsync(j.Id); if (r.Ok) feitos++; else parados++; }
-                    finally { _ocupados.Remove(j.Id); }
+                    if (j.Local == null) { linhas.Add((j.Nome, IPasta, Estilo.Fraco, L.T("Não está neste aparelho (nada a conferir aqui)."))); continue; }
+                    if (bloq != null && j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Conflito)
+                    { linhas.Add((j.Nome, IAviso, Estilo.Vermelho, L.T("App desatualizado") + ": " + bloq)); problemas++; continue; }
+                    switch (j.Situacao)
+                    {
+                        case Situacao.Enviar or Situacao.Baixar:
+                            _ocupados.Add(j.Id); await Atualizar();
+                            Resultado r;
+                            try { r = await Motor.SincronizarAsync(j.Id); }
+                            finally { _ocupados.Remove(j.Id); }
+                            if (r.Ok) { if (j.Situacao == Situacao.Enviar) enviados++; else baixados++; linhas.Add((j.Nome, j.Situacao == Situacao.Enviar ? ISobe : IDesce, Estilo.Verde, L.T("Sincronizado agora") + ": " + r.Mensagem)); }
+                            else { problemas++; linhas.Add((j.Nome, IErro, Estilo.Vermelho, L.T("Não sincronizou") + ": " + r.Mensagem)); }
+                            break;
+                        case Situacao.EmDia:
+                            var falta = await Motor.ConferirNaNuvemAsync(j.Nuvem);
+                            if (falta == null) { emDia++; linhas.Add((j.Nome, ICerto, Estilo.Verde, L.F("Em dia e conferido: os {0} arquivo(s) daqui são iguais aos da nuvem (versão {1}).", j.Retrato?.Arquivos.Count ?? 0, j.Nuvem?.Atual?.Numero ?? 0))); }
+                            else { problemas++; linhas.Add((j.Nome, IErro, Estilo.Vermelho, falta)); }
+                            break;
+                        case Situacao.Conflito:
+                            problemas++; linhas.Add((j.Nome, IAviso, Estilo.Amarelo, L.T("Conflito: escolha") + ". " + j.Detalhe)); break;
+                        case Situacao.SemSave:
+                            linhas.Add((j.Nome, IInfo, Estilo.Fraco, j.Detalhe)); break;
+                        default:
+                            problemas++; linhas.Add((j.Nome, IErro, Estilo.Vermelho, L.T("Não sincronizou") + ": " + j.Detalhe)); break;
+                    }
                 }
-                else if (j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.SemPasta or Situacao.Erro) parados++;
             }
-            await Atualizar();
-            var texto = (feitos == 0 ? L.T("Nada precisava mudar.") : L.F("{0} jogo(s) sincronizado(s).", feitos))
-                + (parados > 0 ? "\n" + L.F("{0} jogo(s) esperando você (veja os avisos amarelos e vermelhos).", parados) : "");
-            if (semJanela) Host?.Notificar?.Invoke(L.T("Sincronizar tudo"), texto);
-            else Estilo.Avisar(Dono, L.T("Sincronizar tudo"), texto, parados > 0);
+            finally { _vistoriando = false; MontarMotorTexto(); await Atualizar(); }
+
+            var resumo = L.F("Vistoria geral: {0} em dia, {1} enviado(s), {2} baixado(s), {3} com problema.", emDia, enviados, baixados, problemas);
+            Ambiente.Registro.Info(resumo);
+            if (semJanela) { Host?.Notificar?.Invoke(L.T("Vistoria geral"), resumo); return; }
+
+            var p = new StackPanel();
+            Window w = null;
+            p.Children.Add(Estilo.Txt(L.T("Vistoria geral"), 18, Estilo.Texto, true));
+            p.Children.Add(Estilo.Txt("\n" + L.T("Conferi de novo todos os jogos deste aparelho (inclusive os com automático): reli a nuvem e as pastas, confirmei que os arquivos estão na nuvem e sincronizei o que estava pendente."), 13, Estilo.Fraco));
+            var sel = Estilo.Selo(problemas == 0 ? ICerto : IAviso, problemas == 0 ? Estilo.Verde : Estilo.Amarelo, resumo);
+            sel.Margin = new Thickness(0, 10, 0, 6);
+            p.Children.Add(sel);
+            foreach (var (nome, icone, cor, texto) in linhas)
+            {
+                var c = new DockPanel();
+                var s = Estilo.Selo(icone, cor, ""); s.VerticalAlignment = VerticalAlignment.Top; s.Margin = new Thickness(0, 0, 6, 0);
+                DockPanel.SetDock(s, Dock.Left); c.Children.Add(s);
+                var t = new StackPanel();
+                t.Children.Add(Estilo.Txt(nome, 14, Estilo.Texto, true));
+                t.Children.Add(Estilo.Txt(texto, 12, cor == Estilo.Verde || cor == Estilo.Fraco ? Estilo.Fraco : cor));
+                c.Children.Add(t);
+                p.Children.Add(Estilo.Caixa(c, 6));
+            }
+            p.Children.Add(Estilo.Linha(Estilo.Botao(L.T("Fechar"), () => w.Close(), true)));
+            w = Estilo.Janela(Dono, L.T("Vistoria geral"), p, 700);
+            w.ShowDialog();
         }
+
+        /// <summary>Volta o texto da nuvem ao normal depois da vistoria.</summary>
+        void MontarMotorTexto() { if (Motor != null) MostrarNuvem(TextoNuvem(Motor.Provedor.Nome)); }
 
         static string EscolherPasta(Window dono, string titulo, string inicial = null)
         {

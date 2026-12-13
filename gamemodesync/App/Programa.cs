@@ -23,14 +23,15 @@ namespace GameModeSync.App
 {
     public static class Programa
     {
-        public const string Versao = "0.5 beta";
-        public static readonly Version VersaoNumero = new(0, 5, 0);
+        public const string Versao = "0.5.1 beta";
+        public static readonly Version VersaoNumero = new(0, 5, 1);
 
         [STAThread]
         public static int Main(string[] args)
         {
             bool minimizado = args.Contains("--minimizado"), reaberto = args.Contains("--reaberto");
             var amb = new Ambiente(Ambiente.PastaPadrao(), "GameModeSync " + Versao);
+            amb.VersaoApp = VersaoNumero;
             L.Usar(amb.Estado.Idioma);
             var marca = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(amb.Pasta.ToLowerInvariant())))[..16];
 
@@ -113,7 +114,7 @@ namespace GameModeSync.App
                 var m = bandeja.ContextMenuStrip.Items;
                 m.Clear();
                 m.Add(L.T("Abrir GameModeSync"), null, (_, _) => Mostrar());
-                m.Add(L.T("Sincronizar tudo"), null, (_, _) => _ = painel.SincronizarTudo(janela.Visibility != Visibility.Visible));
+                m.Add(L.T("Vistoria geral"), null, (_, _) => _ = painel.SincronizarTudo(janela.Visibility != Visibility.Visible));
                 m.Add(new Forms.ToolStripSeparator());
                 m.Add(L.T("Sair"), null, (_, _) => Sair());
             };

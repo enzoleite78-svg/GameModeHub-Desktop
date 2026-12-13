@@ -70,7 +70,7 @@ namespace GameModeSync
             var e = Ambiente.Estado;
             var info = new AparelhoInfo
             {
-                Id = e.Aparelho, Nome = e.NomeAparelho, Programa = Ambiente.Programa, VistoUtc = DateTime.UtcNow,
+                Id = e.Aparelho, Nome = e.NomeAparelho, Programa = Ambiente.Programa, Versao = Minha?.ToString(3), VistoUtc = DateTime.UtcNow,
                 Sistema = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsAndroid() ? "Android" : OperatingSystem.IsLinux() ? "Linux" : "Outro",
             };
             await Provedor.GravarAsync($"aparelhos/{e.Aparelho}.json", Json.Bytes(info), null);
@@ -342,6 +342,7 @@ namespace GameModeSync
 
         public async Task<Resultado> SincronizarAsync(string id, Escolha escolha = Escolha.Auto, CancellationToken ct = default, bool automatico = false)
         {
+            if (await BloqueioAsync() is { } bloq) { _falhas[id] = bloq; return new(false, bloq); }
             var r = await SincronizarUmAsync(id, escolha, ct, automatico);
             if (r.Ok) _falhas.TryRemove(id, out _); else _falhas[id] = r.Mensagem;
             return r;
@@ -357,6 +358,7 @@ namespace GameModeSync
             try { (n, et) = await LerJogoAsync(id); }
             catch (Exception ex) { return Falha(null, L.F("Não consegui ler a nuvem: {0}", ex.Message)); }
             if (n == null) return new(false, L.T("Este jogo não existe mais na nuvem. A pasta deste aparelho não foi mexida."));
+            if (JogoMaisNovo(n) is { } velho) return new(false, velho);
             try
             {
                 var r = await Task.Run(() => Pastas.Olhar(l.Pasta), ct);
@@ -427,6 +429,7 @@ namespace GameModeSync
                     Numero = num, Aparelho = EsteAparelho, NomeAparelho = Ambiente.Estado.NomeAparelho, QuandoUtc = DateTime.UtcNow,
                     Zip = nomeZip, Bytes = bytes, EmBranco = branco, Arquivos = arquivos, Motivo = causa, Automatico = automatico,
                 };
+                if (Minha is { } vm) n.VersaoApp = vm.ToString(3);
                 try { await Provedor.GravarAsync(CJogo(n.Id), Json.Bytes(n), et, ct); gravou = true; }
                 catch (ConflitoNaNuvemException) { return Falha(n, L.T("Outro aparelho enviou este jogo ao mesmo tempo. Nada foi perdido: sincronize de novo para ver quem ficou.")); }
 
@@ -554,6 +557,7 @@ namespace GameModeSync
         /// <summary>Volta o jogo para uma versão antiga: baixa ela (com cópia do atual) e envia como versão nova para todos.</summary>
         public async Task<Resultado> RestaurarAsync(string id, int numero, CancellationToken ct = default)
         {
+            if (await BloqueioAsync() is { } bloq) return new(false, bloq);
             using var trava = await Task.Run(() => Ambiente.PegarTrava(TimeSpan.FromSeconds(30)));
             if (trava == null) return new(false, L.T("Outra sincronização está rodando. Tente de novo daqui a pouco."));
             var l = Ambiente.Jogo(id);
@@ -568,6 +572,64 @@ namespace GameModeSync
             var e = await EnviarAsync(l, n, et, true, ct, "voltou-" + numero);
             return e.Ok ? new(true, L.F("Voltou para a versão {0}; ela foi enviada como versão nova para todos os aparelhos.", numero)) : e;
         }
+
+        // =============================== VISTORIA ===============================
+        /// <summary>
+        /// Confere se os arquivos de um jogo estão mesmo na nuvem: o zip da versão atual e os das versões "para sempre".
+        /// Só lê. Devolve o problema ou null.
+        /// </summary>
+        public async Task<string> ConferirNaNuvemAsync(JogoNuvem n)
+        {
+            if (n?.Atual == null) return null;
+            List<string> tem;
+            try { tem = await Provedor.ListarAsync($"jogos/{n.Id}"); }
+            catch (Exception ex) { return L.F("Não consegui ler a nuvem: {0}", ex.Message); }
+            var faltam = new[] { n.Atual }.Concat(n.Anteriores.Where(v => v.ParaSempre))
+                .Where(v => !string.IsNullOrEmpty(v.Zip) && !tem.Contains(v.Zip, StringComparer.OrdinalIgnoreCase)).Select(v => v.Numero).ToList();
+            return faltam.Count == 0 ? null : L.F("Falta na nuvem o arquivo da(s) versão(ões) {0}. Sincronize de um aparelho que tenha o save certo para enviar de novo.", string.Join(", ", faltam));
+        }
+
+        // =============================== APP DESATUALIZADO ===============================
+        static Version Ver(string s) => Version.TryParse(s, out var v) ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : null;
+        /// <summary>A versão deste app (null nos testes = não confere).</summary>
+        Version Minha => Ambiente.VersaoApp is { } v ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : null;
+        (string msg, AparelhoInfo quem, DateTime quando) _bloqueio;
+
+        /// <summary>
+        /// Outro aparelho (visto nos últimos 60 dias) usa um GameModeSync MAIS NOVO? Então este não sincroniza até atualizar,
+        /// para um app velho nunca mexer no que um app novo gravou. Devolve a explicação, ou null. Lido no máximo a cada 2 min.
+        /// </summary>
+        public async Task<string> BloqueioAsync(bool forcar = false)
+        {
+            var minha = Minha;
+            if (minha == null) return null;
+            if (!forcar && DateTime.UtcNow - _bloqueio.quando < TimeSpan.FromMinutes(2)) return _bloqueio.msg;
+            AparelhoInfo novo = null;
+            try
+            {
+                novo = (await AparelhosAsync()).Where(a => a.Id != EsteAparelho && DateTime.UtcNow - a.VistoUtc < TimeSpan.FromDays(60) && Ver(a.Versao) is { } v && v > minha)
+                    .OrderByDescending(a => Ver(a.Versao)).FirstOrDefault();
+            }
+            catch { return _bloqueio.msg; }   // sem nuvem agora: fica como estava
+            var msg = novo == null ? null : L.F("Não dá para sincronizar: o aparelho \"{0}\" usa o GameModeSync {1} e este está no {2}. Atualize este aparelho (Configurações → Procurar atualização).", novo.Nome, Ver(novo.Versao).ToString(3), minha.ToString(3));
+            if (msg != null && _bloqueio.msg == null) Reg.Erro(msg);
+            _bloqueio = (msg, novo, DateTime.UtcNow);
+            return msg;
+        }
+
+        /// <summary>A última resposta de BloqueioAsync (para a tela, sem ir à nuvem).</summary>
+        public string Bloqueio => _bloqueio.msg;
+
+        /// <summary>Versões dos outros aparelhos que estão MAIS VELHAS que este app (para avisar "esse aparelho precisa atualizar").</summary>
+        public bool EstaDesatualizado(AparelhoInfo a) => Minha is { } m && a.Id != EsteAparelho && Ver(a.Versao) is { } v && v < m;
+        /// <summary>Esse aparelho usa um GameModeSync mais novo que este?</summary>
+        public bool EhMaisNovo(AparelhoInfo a) => Minha is { } m && a.Id != EsteAparelho && Ver(a.Versao) is { } v && v > m;
+
+        /// <summary>O jogo foi gravado por um GameModeSync mais novo? Então este não mexe (mesmo sem saber dos aparelhos).</summary>
+        string JogoMaisNovo(JogoNuvem n) =>
+            Minha is { } m && Ver(n?.VersaoApp) is { } vj && vj > m
+                ? L.F("Não dá para sincronizar \"{0}\": ele foi gravado pelo GameModeSync {1} e este aparelho está no {2}. Atualize este aparelho.", n.Nome, vj.ToString(3), m.ToString(3))
+                : null;
 
         // =============================== VERSÕES: PARA SEMPRE, NOTAS, O QUE MUDOU ===============================
         public const int ParaSempreMaximo = 20;
@@ -626,6 +688,7 @@ namespace GameModeSync
         /// </summary>
         public async Task<Resultado> VoltarCopiaAsync(string id, string pastaCopia, CancellationToken ct = default)
         {
+            if (await BloqueioAsync() is { } bloq) return new(false, bloq);
             using var trava = await Task.Run(() => Ambiente.PegarTrava(TimeSpan.FromSeconds(30)));
             if (trava == null) return new(false, L.T("Outra sincronização está rodando. Tente de novo daqui a pouco."));
             var l = Ambiente.Jogo(id);
@@ -673,6 +736,7 @@ namespace GameModeSync
         /// <summary>Roda o automático uma vez: envia/baixa os jogos com "automático" ligado. Conflitos ficam esperando. Devolve quantos mexeu.</summary>
         public async Task<int> CicloAutomaticoAsync(CancellationToken ct = default)
         {
+            if (await BloqueioAsync() != null) return 0;   // app desatualizado: o automático espera (a tela avisa)
             if (!Ambiente.Estado.AutomaticoLigado) return 0;
             int feitos = 0;
             foreach (var l in Ambiente.Estado.Jogos.ToList())
