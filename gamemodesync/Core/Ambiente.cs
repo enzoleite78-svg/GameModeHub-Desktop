@@ -58,7 +58,7 @@ namespace GameModeSync
                     catch (Exception ex)
                     {
                         // nunca apagar: guarda o arquivo estragado ao lado e começa um novo
-                        Registro.Erro("estado.json ilegível (" + ex.Message + "); guardei uma cópia em estado.json.estragado");
+                        Registro.Erro(L.F("estado.json ilegível ({0}); guardei uma cópia em estado.json.estragado", ex.Message));
                         try { File.Copy(ArquivoEstado, ArquivoEstado + ".estragado", true); } catch { }
                     }
                     _estado ??= new EstadoLocal();

@@ -39,7 +39,7 @@ namespace GameModeSync
         public ProvedorGoogle(LoginGoogle login, HttpClient http) { _login = login; _http = http; }
 
         public string Conta { get; private set; }
-        public string Nome => "Google Drive" + (string.IsNullOrEmpty(Conta) ? "" : " (" + Conta + ")") + ", pasta \"" + PastaRaiz + "\"";
+        public string Nome => "Google Drive" + (string.IsNullOrEmpty(Conta) ? "" : " (" + Conta + ")") + ", " + L.F("pasta \"{0}\"", PastaRaiz);
 
         /// <summary>Pergunta ao Drive de quem é a conta (só para mostrar na tela).</summary>
         public async Task<string> LerContaAsync(CancellationToken ct = default)
@@ -89,7 +89,7 @@ namespace GameModeSync
 
         public async Task BaixarArquivoAsync(string caminho, string destinoLocal, CancellationToken ct = default)
         {
-            var f = await AcharArquivoAsync(caminho, ct) ?? throw new FileNotFoundException("Não achei no Google Drive: " + caminho);
+            var f = await AcharArquivoAsync(caminho, ct) ?? throw new FileNotFoundException(L.F("Não achei no Google Drive: {0}", caminho));
             using var resp = await Enviar(() => new HttpRequestMessage(HttpMethod.Get, $"{Api}/files/{f.Id}?alt=media"), ct, HttpCompletionOption.ResponseHeadersRead);
             await using var para = new FileStream(destinoLocal, FileMode.Create, FileAccess.Write);
             await (await resp.Content.ReadAsStreamAsync(ct)).CopyToAsync(para, ct);
@@ -126,7 +126,7 @@ namespace GameModeSync
         static (string pasta, string nome) Separar(string caminho)
         {
             var partes = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (partes.Length == 0 || partes.Any(p => p == "." || p == "..")) throw new InvalidDataException("Caminho inválido: " + caminho);
+            if (partes.Length == 0 || partes.Any(p => p == "." || p == "..")) throw new InvalidDataException(L.F("Caminho inválido: {0}", caminho));
             return (string.Join("/", partes[..^1]), partes[^1]);
         }
 
@@ -235,7 +235,7 @@ namespace GameModeSync
                     return m;
                 }
                 Uri sessao;
-                using (var r = await Enviar(Inicio, ct)) sessao = r.Headers.Location ?? throw new HttpRequestException("O Google não abriu o envio.");
+                using (var r = await Enviar(Inicio, ct)) sessao = r.Headers.Location ?? throw new HttpRequestException(L.T("O Google não abriu o envio."));
                 using var put = new HttpRequestMessage(HttpMethod.Put, sessao) { Content = conteudo() };
                 put.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
                 using var resp = await _http.SendAsync(put, ct);
@@ -292,7 +292,7 @@ namespace GameModeSync
             }
             catch { }
             if (corpo.Length > 300) corpo = corpo[..300];
-            return $"O Google Drive respondeu {(int)r.StatusCode}: {corpo}".Trim();
+            return L.F("O Google Drive respondeu {0}: {1}", (int)r.StatusCode, corpo).Trim();
         }
 
         static string Md5(byte[] d) => Convert.ToHexString(MD5.HashData(d)).ToLowerInvariant();

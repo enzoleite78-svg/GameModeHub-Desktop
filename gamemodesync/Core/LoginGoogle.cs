@@ -51,7 +51,7 @@ namespace GameModeSync
     /// <summary>O login venceu ou foi retirado: precisa entrar de novo.</summary>
     public sealed class LoginVencidoException : Exception
     {
-        public LoginVencidoException() : base("O login do Google venceu. Clique em \"Entrar no Google\" de novo.") { }
+        public LoginVencidoException() : base(L.T("O login do Google venceu. Clique em \"Entrar no Google\" de novo.")) { }
     }
 
     public sealed class LoginGoogle
@@ -109,28 +109,28 @@ namespace GameModeSync
                 {
                     TcpClient cli;
                     try { cli = await ouvinte.AcceptTcpClientAsync(limite.Token); }
-                    catch (OperationCanceledException) { return "O Google não respondeu em 5 minutos. Tente de novo."; }
+                    catch (OperationCanceledException) { return L.T("O Google não respondeu em 5 minutos. Tente de novo."); }
                     using (cli)
                     {
                         var s = cli.GetStream();
                         var pedido = await LerLinha(s, limite.Token);
                         // "GET /?state=...&code=... HTTP/1.1"
                         var partes = pedido?.Split(' ');
-                        if (partes == null || partes.Length < 2 || !partes[1].StartsWith("/?")) { await Responder(s, 404, "Nada aqui."); continue; }
+                        if (partes == null || partes.Length < 2 || !partes[1].StartsWith("/?")) { await Responder(s, 404, L.T("Nada aqui.")); continue; }
                         var q = Query(partes[1][2..]);
-                        if (!q.TryGetValue("state", out var st) || st != estado) { await Responder(s, 400, "Pedido estranho: ignorado."); continue; }
+                        if (!q.TryGetValue("state", out var st) || st != estado) { await Responder(s, 400, L.T("Pedido estranho: ignorado.")); continue; }
                         if (q.TryGetValue("error", out var erro))
                         {
-                            await Responder(s, 200, "Você não autorizou. Pode fechar esta aba.");
-                            return erro == "access_denied" ? "Você não autorizou o GameModeSync no Google." : "O Google recusou: " + erro;
+                            await Responder(s, 200, L.T("Você não autorizou. Pode fechar esta aba."));
+                            return erro == "access_denied" ? L.T("Você não autorizou o GameModeSync no Google.") : L.F("O Google recusou: {0}", erro);
                         }
-                        if (!q.TryGetValue("code", out var codigo)) { await Responder(s, 400, "Faltou o código."); continue; }
+                        if (!q.TryGetValue("code", out var codigo)) { await Responder(s, 400, L.T("Faltou o código.")); continue; }
                         if (q.TryGetValue("scope", out var esc) && !esc.Contains(Escopo))
                         {
-                            await Responder(s, 200, "Falta a permissão do Google Drive. Volte ao GameModeSync e tente de novo, marcando a caixinha.");
-                            return "Você não marcou a permissão do Google Drive. Tente de novo e marque a caixinha.";
+                            await Responder(s, 200, L.T("Falta a permissão do Google Drive. Volte ao GameModeSync e tente de novo, marcando a caixinha."));
+                            return L.T("Você não marcou a permissão do Google Drive. Tente de novo e marque a caixinha.");
                         }
-                        await Responder(s, 200, "Pronto! O GameModeSync está conectado ao seu Google Drive. Pode fechar esta aba e voltar ao app.");
+                        await Responder(s, 200, L.T("Pronto! O GameModeSync está conectado ao seu Google Drive. Pode fechar esta aba e voltar ao app."));
                         return await TrocarCodigo(codigo, verificador, volta, ct);
                     }
                 }
@@ -148,10 +148,10 @@ namespace GameModeSync
             if (!string.IsNullOrEmpty(_chave.ClientSecret)) campos["client_secret"] = _chave.ClientSecret;
             using var resp = await _http.PostAsync(UrlToken, new FormUrlEncodedContent(campos), ct);
             var corpo = await resp.Content.ReadAsStringAsync(ct);
-            if (!resp.IsSuccessStatusCode) return "O Google recusou o login (" + (int)resp.StatusCode + " " + ErroGoogle(corpo) + ").";
+            if (!resp.IsSuccessStatusCode) return L.F("O Google recusou o login ({0}).", (int)resp.StatusCode + " " + ErroGoogle(corpo));
             using var d = JsonDocument.Parse(corpo);
             var r = d.RootElement;
-            if (!r.TryGetProperty("refresh_token", out var rt)) return "O Google não mandou o token de longa duração. Tente de novo.";
+            if (!r.TryGetProperty("refresh_token", out var rt)) return L.T("O Google não mandou o token de longa duração. Tente de novo.");
             _cofre.Gravar(Encoding.UTF8.GetBytes(rt.GetString()));
             _acesso = r.GetProperty("access_token").GetString();
             _venceUtc = DateTime.UtcNow.AddSeconds(r.TryGetProperty("expires_in", out var e) ? e.GetInt32() : 3000);
@@ -178,7 +178,7 @@ namespace GameModeSync
                 if (!resp.IsSuccessStatusCode)
                 {
                     if (corpo.Contains("invalid_grant")) { _cofre.Apagar(); _acesso = null; throw new LoginVencidoException(); }
-                    throw new HttpRequestException("O Google não renovou o login (" + (int)resp.StatusCode + " " + ErroGoogle(corpo) + ").");
+                    throw new HttpRequestException(L.F("O Google não renovou o login ({0}).", (int)resp.StatusCode + " " + ErroGoogle(corpo)));
                 }
                 using var d = JsonDocument.Parse(corpo);
                 _acesso = d.RootElement.GetProperty("access_token").GetString();
@@ -218,8 +218,8 @@ namespace GameModeSync
 
         static async Task Responder(NetworkStream s, int codigo, string texto)
         {
-            var html = "<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>GameModeSync</title></head>" +
-                       "<body style=\"font-family:Segoe UI,sans-serif;background:#16161E;color:#ECECF4;text-align:center;padding-top:15vh\">" +
+            var html = "<!DOCTYPE html><html lang=\"" + L.Cultura.Name + "\"><head><meta charset=\"utf-8\"><title>GameModeSync</title></head>" +
+                       "<body style=\"font-family:Segoe UI,sans-serif;background:#121418;color:#E8EAED;text-align:center;padding-top:15vh\">" +
                        "<h1>GameModeSync</h1><p style=\"font-size:18px\">" + WebUtility.HtmlEncode(texto) + "</p></body></html>";
             var corpo = Encoding.UTF8.GetBytes(html);
             var cab = Encoding.ASCII.GetBytes($"HTTP/1.1 {codigo} OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {corpo.Length}\r\nConnection: close\r\n\r\n");

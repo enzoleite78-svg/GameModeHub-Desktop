@@ -22,7 +22,7 @@ namespace GameModeSync
     /// <summary>Outro aparelho mudou o arquivo entre a leitura e a gravação.</summary>
     public sealed class ConflitoNaNuvemException : Exception
     {
-        public ConflitoNaNuvemException(string caminho) : base("Outro aparelho mudou " + caminho + " ao mesmo tempo.") { }
+        public ConflitoNaNuvemException(string caminho) : base(L.F("Outro aparelho mudou {0} ao mesmo tempo.", caminho)) { }
     }
 
     public interface IProvedor
@@ -50,14 +50,14 @@ namespace GameModeSync
         readonly string _raiz;
         public ProvedorPasta(string pasta)
         {
-            if (string.IsNullOrWhiteSpace(pasta)) throw new ArgumentException("Escolha a pasta da nuvem.");
+            if (string.IsNullOrWhiteSpace(pasta)) throw new ArgumentException(L.T("Escolha a pasta da nuvem."));
             _raiz = Path.Combine(Path.GetFullPath(pasta), "GameModeSync");
             Directory.CreateDirectory(_raiz);
             PastaEscolhida = Path.GetFullPath(pasta);
         }
 
         public string PastaEscolhida { get; }
-        public string Nome => "Pasta " + PastaEscolhida;
+        public string Nome => L.F("Pasta {0}", PastaEscolhida);
 
         string Local(string caminho) => Pastas.Dentro(_raiz, caminho);
 
@@ -101,7 +101,7 @@ namespace GameModeSync
         public async Task BaixarArquivoAsync(string caminho, string destinoLocal, CancellationToken ct = default)
         {
             var f = Local(caminho);
-            if (!File.Exists(f)) throw new FileNotFoundException("Não achei na nuvem: " + caminho);
+            if (!File.Exists(f)) throw new FileNotFoundException(L.F("Não achei na nuvem: {0}", caminho));
             await using var de = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             await using var para = new FileStream(destinoLocal, FileMode.Create, FileAccess.Write);
             await de.CopyToAsync(para, ct);
@@ -149,7 +149,7 @@ namespace GameModeSync
             while (true)
             {
                 try { return new FileStream(arq, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-                catch (IOException) { if (DateTime.UtcNow > fim) throw new IOException("A pasta da nuvem está ocupada por outro aparelho. Tente de novo."); Thread.Sleep(150); }
+                catch (IOException) { if (DateTime.UtcNow > fim) throw new IOException(L.T("A pasta da nuvem está ocupada por outro aparelho. Tente de novo.")); Thread.Sleep(150); }
             }
         }
     }

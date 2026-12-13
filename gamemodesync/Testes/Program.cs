@@ -36,6 +36,7 @@ static class Program
             Diversos();
             await LoginVolta();
             await ExcluirEDuploClique();
+            Idiomas();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -264,6 +265,36 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[10] Todo L.T/L.F do código tem inglês e espanhol, com as mesmas marcas {0}, {1}...</summary>
+    static void Idiomas()
+    {
+        Console.WriteLine("\n[10] Idiomas (PT-BR, EN, ES)");
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz != null && !File.Exists(Path.Combine(raiz.FullName, "Core", "Motor.cs"))) raiz = raiz.Parent;
+        if (raiz == null) { Conferir(false, "Achar o código do GameModeSync"); return; }
+        var chaves = new SortedSet<string>(StringComparer.Ordinal);
+        var re = new System.Text.RegularExpressions.Regex(@"\bL\.[TF]\(\s*""((?:[^""\\]|\\.)*)""");
+        foreach (var pasta in new[] { "Core", "Ui", "App" })
+            foreach (var arq in Directory.GetFiles(Path.Combine(raiz.FullName, pasta), "*.cs"))
+                foreach (System.Text.RegularExpressions.Match m in re.Matches(File.ReadAllText(arq)))
+                    chaves.Add(System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value));
+        var faltam = chaves.Where(k => !Traducoes.Tabela.TryGetValue(k, out var t) || string.IsNullOrWhiteSpace(t.En) || string.IsNullOrWhiteSpace(t.Es)).ToList();
+        foreach (var f in faltam.Take(10)) Console.WriteLine("     sem tradução: " + f);
+        Conferir(chaves.Count > 200 && faltam.Count == 0, $"Os {chaves.Count} textos do app têm inglês e espanhol");
+        var marca = new System.Text.RegularExpressions.Regex(@"\{\d+\}");
+        string Marcas(string s) => string.Join(",", marca.Matches(s).Select(m => m.Value).Distinct().OrderBy(x => x));
+        var tortas = Traducoes.Tabela.Where(kv => Marcas(kv.Key) != Marcas(kv.Value.En) || Marcas(kv.Key) != Marcas(kv.Value.Es)).Select(kv => kv.Key).ToList();
+        foreach (var f in tortas.Take(10)) Console.WriteLine("     marcas diferentes: " + f);
+        Conferir(tortas.Count == 0, "Traduções com as mesmas marcas {0}, {1}... do português");
+        L.Usar("en");
+        var en = Motor.Decidir(new JogoLocal { Pasta = "x", BaseNumero = 1, BaseArquivos = new() }, new Retrato { Pasta = "x", Arquivos = new() { new ArquivoInfo { Caminho = "a", Tamanho = 1, Sha256 = "1" } }, Bytes = 1 },
+            new JogoNuvem { Atual = new Versao { Numero = 1, Arquivos = new() } }).Item2;
+        L.Usar("es");
+        var es = L.F("Tem save mais novo na nuvem (de {0}).", "Deck");
+        L.Usar("pt");
+        Conferir(en == "This device's save changed." && es == "Hay una partida más nueva en la nube (de Deck).", "Motor fala inglês e espanhol: \"" + en + "\" / \"" + es + "\"");
     }
 
     static async Task ExcluirEDuploClique()

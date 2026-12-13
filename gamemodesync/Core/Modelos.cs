@@ -79,6 +79,10 @@ namespace GameModeSync
         public string ProvedorPasta { get; set; }
         public bool AutomaticoLigado { get; set; } = true;
         public int MinutosAutomatico { get; set; } = 5;
+        /// <summary>Idioma da tela: "auto" (o do Windows), "pt", "en" ou "es".</summary>
+        public string Idioma { get; set; } = "auto";
+        /// <summary>Tema: "auto" (o do Windows), "claro" ou "escuro".</summary>
+        public string Tema { get; set; } = "auto";
         public List<JogoLocal> Jogos { get; set; } = new();
     }
 
@@ -103,6 +107,7 @@ namespace GameModeSync
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         };
         public static byte[] Bytes<T>(T obj) => JsonSerializer.SerializeToUtf8Bytes(obj, Opcoes);
-        public static T Ler<T>(byte[] dados) => JsonSerializer.Deserialize<T>(dados, Opcoes);
+        /// <summary>Aceita o arquivo com ou sem BOM (o Bloco de Notas e o PowerShell às vezes põem).</summary>
+        public static T Ler<T>(byte[] dados) => JsonSerializer.Deserialize<T>(dados.Length >= 3 && dados[0] == 0xEF && dados[1] == 0xBB && dados[2] == 0xBF ? dados.AsSpan(3) : dados.AsSpan(), Opcoes);
     }
 }

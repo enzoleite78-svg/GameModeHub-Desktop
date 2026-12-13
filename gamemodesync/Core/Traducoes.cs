@@ -1,0 +1,355 @@
+// ======================================================================================================
+//  ARQUIVO: GameModeSync/Core/Traducoes.cs
+//  As TRADUÇÕES do GameModeSync: A("português", "English", "Español"). O português é exatamente o texto usado em
+//  L.T/L.F no código (com as mesmas marcas {0}, {1}...). Texto novo no código = linha nova aqui (o teste [10] confere).
+// ======================================================================================================
+namespace GameModeSync
+{
+    public static partial class Traducoes
+    {
+        static Traducoes()
+        {
+            // ---------- tempo ----------
+            A("agora mesmo", "just now", "ahora mismo");
+            A("há {0} min", "{0} min ago", "hace {0} min");
+            A("há {0} h", "{0} h ago", "hace {0} h");
+            A("há 1 dia", "1 day ago", "hace 1 día");
+            A("há {0} dias", "{0} days ago", "hace {0} días");
+            A("em instantes", "in a moment", "en un momento");
+            A("em {0} min {1} s", "in {0} min {1} s", "en {0} min {1} s");
+            A("em {0} s", "in {0} s", "en {0} s");
+
+            // ---------- abas e topo ----------
+            A("Os seus saves iguais em todos os aparelhos, com cópia antes de trocar e pergunta quando muda dos dois lados.",
+              "Your saves the same on every device, with a backup before replacing and a question when both sides change.",
+              "Tus partidas iguales en todos los dispositivos, con copia antes de reemplazar y una pregunta cuando cambian en ambos lados.");
+            A("Jogos", "Games", "Juegos");
+            A("Aparelhos", "Devices", "Dispositivos");
+            A("Atividade", "Activity", "Actividad");
+            A("Configurações", "Settings", "Configuración");
+            A("Adicionar jogo", "Add game", "Añadir juego");
+            A("Sincronizar tudo", "Sync all", "Sincronizar todo");
+
+            // ---------- selos ----------
+            A("Sincronizado", "Synced", "Sincronizado");
+            A("Sincronizando…", "Syncing…", "Sincronizando…");
+            A("Vai enviar", "Will upload", "Se subirá");
+            A("Vai baixar", "Will download", "Se descargará");
+            A("Manual: precisa enviar", "Manual: needs upload", "Manual: hay que subir");
+            A("Manual: precisa baixar", "Manual: needs download", "Manual: hay que descargar");
+            A("Conflito: escolha", "Conflict: choose", "Conflicto: elige");
+            A("Não sincronizou", "Not synced", "No se sincronizó");
+            A("Sem save ainda", "No save yet", "Aún sin partida");
+            A("Não está neste aparelho", "Not on this device", "No está en este dispositivo");
+
+            // ---------- atividade e aparelhos ----------
+            A("O que o GameModeSync fez neste aparelho (as mais novas em cima). Em amarelo: problemas e avisos.",
+              "What GameModeSync did on this device (newest on top). In yellow: problems and warnings.",
+              "Lo que GameModeSync hizo en este dispositivo (lo más nuevo arriba). En amarillo: problemas y avisos.");
+            A("Os aparelhos que já usaram esta nuvem. Cada um aparece aqui depois de abrir o GameModeSync uma vez.",
+              "Devices that have used this cloud. Each one shows up here after opening GameModeSync once.",
+              "Los dispositivos que ya usaron esta nube. Cada uno aparece aquí después de abrir GameModeSync una vez.");
+            A("Lendo a nuvem…", "Reading the cloud…", "Leyendo la nube…");
+            A("Escolha primeiro onde guardar os saves (aba Configurações).", "First choose where to keep your saves (Settings tab).", "Primero elige dónde guardar las partidas (pestaña Configuración).");
+            A("(este aparelho)", "(this device)", "(este dispositivo)");
+            A("visto pela última vez {0}", "last seen {0}", "visto por última vez {0}");
+
+            // ---------- configurações ----------
+            A("Idioma", "Language", "Idioma");
+            A("Igual ao Windows", "Same as Windows", "Igual que Windows");
+            A("Tema", "Theme", "Tema");
+            A("Claro", "Light", "Claro");
+            A("Escuro", "Dark", "Oscuro");
+            A("Onde guardar os saves", "Where to keep your saves", "Dónde guardar las partidas");
+            A("Google Drive (precisa entrar)", "Google Drive (sign-in needed)", "Google Drive (hay que iniciar sesión)");
+            A("nada escolhido", "nothing chosen", "nada elegido");
+            A("Onde guardar…", "Where to keep…", "Dónde guardar…");
+            A("Onde guardar", "Where to keep", "Dónde guardar");
+            A("Automático e cópias de segurança", "Automatic sync and backups", "Automático y copias de seguridad");
+            A("Automático: desligado neste aparelho.", "Automatic: off on this device.", "Automático: desactivado en este dispositivo.");
+            A("Automático: a cada {0} min, nos jogos com automático ligado.", "Automatic: every {0} min, for games with automatic on.", "Automático: cada {0} min, en los juegos con automático activado.");
+            A("A nuvem guarda as últimas {0} versões de cada jogo, e este aparelho guarda {1} cópias antes de trocar um save.",
+              "The cloud keeps the last {0} versions of each game, and this device keeps {1} backups before replacing a save.",
+              "La nube guarda las últimas {0} versiones de cada juego, y este dispositivo guarda {1} copias antes de reemplazar una partida.");
+            A("Automático…", "Automatic…", "Automático…");
+            A("Cópias de segurança", "Backups", "Copias de seguridad");
+            A("Sobre", "About", "Acerca de");
+            A("parte do projeto GameModeHub. Código escrito do zero.", "part of the GameModeHub project. Code written from scratch.", "parte del proyecto GameModeHub. Código escrito desde cero.");
+            A("Este aparelho: {0}", "This device: {0}", "Este dispositivo: {0}");
+            A("dados em {0}", "data in {0}", "datos en {0}");
+            A("Política de privacidade", "Privacy policy", "Política de privacidad");
+
+            // ---------- nuvem e Google ----------
+            A("Google Drive escolhido, mas esta cópia do GameModeSync foi compilada sem a chave do Google.",
+              "Google Drive is selected, but this copy of GameModeSync was built without the Google key.",
+              "Se eligió Google Drive, pero esta copia de GameModeSync se compiló sin la clave de Google.");
+            A("Google Drive: precisa entrar de novo (aba Configurações → Onde guardar).", "Google Drive: you need to sign in again (Settings tab → Where to keep).", "Google Drive: hay que iniciar sesión de nuevo (pestaña Configuración → Dónde guardar).");
+            A("Não consegui abrir a nuvem: {0}", "Couldn't open the cloud: {0}", "No pude abrir la nube: {0}");
+            A("Nuvem: ainda não escolhida.", "Cloud: not chosen yet.", "Nube: aún no elegida.");
+            A("Nuvem fora do ar: {0}", "Cloud unavailable: {0}", "Nube no disponible: {0}");
+            A("Nuvem: {0}", "Cloud: {0}", "Nube: {0}");
+            A("Trocar de nuvem", "Change cloud", "Cambiar de nube");
+            A("Este aparelho tem {0} jogo(s) ligado(s) à nuvem atual.\n\nAo trocar para {1}, eles ficam soltos aqui (NADA é apagado: nem as pastas de saves, nem a nuvem antiga). Depois é só adicionar de novo na nuvem nova.\n\nContinuar?",
+              "This device has {0} game(s) linked to the current cloud.\n\nWhen you switch to {1}, they are unlinked here (NOTHING is deleted: not the save folders, not the old cloud). Then just add them again in the new cloud.\n\nContinue?",
+              "Este dispositivo tiene {0} juego(s) vinculado(s) a la nube actual.\n\nAl cambiar a {1}, quedan desvinculados aquí (NADA se borra: ni las carpetas de partidas ni la nube antigua). Después solo hay que añadirlos de nuevo en la nube nueva.\n\n¿Continuar?");
+            A("Nuvem trocada: os jogos deste aparelho foram soltos (nada apagado)", "Cloud changed: this device's games were unlinked (nothing deleted)", "Nube cambiada: los juegos de este dispositivo se desvincularon (nada borrado)");
+            A("Esta cópia do GameModeSync foi compilada sem a chave do Google (o arquivo google-oauth.json do cadastro no Google Cloud).",
+              "This copy of GameModeSync was built without the Google key (the google-oauth.json file from the Google Cloud setup).",
+              "Esta copia de GameModeSync se compiló sin la clave de Google (el archivo google-oauth.json del registro en Google Cloud).");
+            A("outra conta do Google", "another Google account", "otra cuenta de Google");
+            A("Google Drive: esperando você entrar no navegador… (a senha é digitada no site do Google, nunca aqui)",
+              "Google Drive: waiting for you to sign in in the browser… (your password is typed on Google's site, never here)",
+              "Google Drive: esperando a que inicies sesión en el navegador… (la contraseña se escribe en el sitio de Google, nunca aquí)");
+            A("Conectado ao Google Drive (pasta \"GameModeSync\")", "Connected to Google Drive (folder \"GameModeSync\")", "Conectado a Google Drive (carpeta \"GameModeSync\")");
+            A("Entrar no Google", "Sign in to Google", "Iniciar sesión en Google");
+            A("Entrar no Google Drive", "Sign in to Google Drive", "Iniciar sesión en Google Drive");
+            A("Entrar com outra conta", "Sign in with another account", "Iniciar sesión con otra cuenta");
+            A("Sair do Google", "Sign out of Google", "Cerrar sesión de Google");
+            A("Desconectar este aparelho do Google Drive?\n\nNada é apagado (nem no Drive, nem os saves). A sincronização para até entrar de novo.",
+              "Disconnect this device from Google Drive?\n\nNothing is deleted (not in Drive, not your saves). Syncing stops until you sign in again.",
+              "¿Desconectar este dispositivo de Google Drive?\n\nNada se borra (ni en Drive ni las partidas). La sincronización se detiene hasta que inicies sesión de nuevo.");
+            A("Desconectado do Google Drive", "Disconnected from Google Drive", "Desconectado de Google Drive");
+            A("Agora: {0}", "Now: {0}", "Ahora: {0}");
+            A("Os saves ficam na pasta \"GameModeSync\" do seu Drive (dá para ver pelo navegador). O app só enxerga o que ele mesmo criou. A senha é digitada no site do Google, nunca no app.",
+              "Saves go to the \"GameModeSync\" folder in your Drive (you can see it in the browser). The app only sees what it created itself. Your password is typed on Google's site, never in the app.",
+              "Las partidas van a la carpeta \"GameModeSync\" de tu Drive (puedes verla en el navegador). La app solo ve lo que ella misma creó. La contraseña se escribe en el sitio de Google, nunca en la app.");
+            A("Esta cópia foi compilada sem a chave do Google.", "This copy was built without the Google key.", "Esta copia se compiló sin la clave de Google.");
+            A("UMA PASTA", "A FOLDER", "UNA CARPETA");
+            A("Dentro dela o GameModeSync cria a pasta \"GameModeSync\". Pode ser uma pasta do Google Drive para computador, OneDrive, Dropbox ou Syncthing (escolha a MESMA nos outros aparelhos), ou só de teste. Trocar não apaga nada.",
+              "GameModeSync creates a \"GameModeSync\" folder inside it. It can be a Google Drive for desktop, OneDrive, Dropbox or Syncthing folder (choose the SAME one on your other devices), or just for testing. Switching deletes nothing.",
+              "Dentro de ella GameModeSync crea la carpeta \"GameModeSync\". Puede ser una carpeta de Google Drive para escritorio, OneDrive, Dropbox o Syncthing (elige la MISMA en los otros dispositivos), o solo de prueba. Cambiar no borra nada.");
+            A("Última pasta usada: {0}", "Last folder used: {0}", "Última carpeta usada: {0}");
+            A("Escolher pasta…", "Choose folder…", "Elegir carpeta…");
+            A("Pasta que faz o papel da nuvem", "Folder that acts as the cloud", "Carpeta que hace de nube");
+            A("Pasta", "Folder", "Carpeta");
+            A("Essa pasta é (ou está dentro de) uma pasta de saves de um jogo. Escolha outra.", "That folder is (or is inside) a game's save folder. Choose another one.", "Esa carpeta es (o está dentro de) una carpeta de partidas de un juego. Elige otra.");
+            A("a pasta {0}", "the folder {0}", "la carpeta {0}");
+            A("Cancelar", "Cancel", "Cancelar");
+            A("Primeiro passo: onde guardar os saves", "First step: where to keep your saves", "Primer paso: dónde guardar las partidas");
+            A("Google Drive: os saves ficam na pasta \"GameModeSync\" do seu Drive. O app só enxerga o que ele mesmo criou.",
+              "Google Drive: saves go to the \"GameModeSync\" folder in your Drive. The app only sees what it created itself.",
+              "Google Drive: las partidas van a la carpeta \"GameModeSync\" de tu Drive. La app solo ve lo que ella misma creó.");
+            A("Ou uma PASTA: do Google Drive para computador, OneDrive, Dropbox, Syncthing, ou só de teste.",
+              "Or a FOLDER: from Google Drive for desktop, OneDrive, Dropbox, Syncthing, or just for testing.",
+              "O una CARPETA: de Google Drive para escritorio, OneDrive, Dropbox, Syncthing, o solo de prueba.");
+            A("Usar uma pasta", "Use a folder", "Usar una carpeta");
+
+            // ---------- automático ----------
+            A("Automático", "Automatic", "Automático");
+            A("Automático desligado neste aparelho: use \"Sincronizar agora\".", "Automatic is off on this device: use \"Sync now\".", "Automático desactivado en este dispositivo: usa \"Sincronizar ahora\".");
+            A("Automático: quem está cuidando é o outro programa aberto (GameModeHub ou outra janela do GameModeSync).",
+              "Automatic: the other open program is handling it (GameModeHub or another GameModeSync window).",
+              "Automático: se encarga el otro programa abierto (GameModeHub u otra ventana de GameModeSync).");
+            A("Automático: conferindo os jogos agora…", "Automatic: checking games now…", "Automático: revisando los juegos ahora…");
+            A("Automático: a cada {0} min · próxima verificação {1}", "Automatic: every {0} min · next check {1}", "Automático: cada {0} min · próxima revisión {1}");
+            A("Automático: {0}", "Automatic: {0}", "Automático: {0}");
+            A("De tempos em tempos o GameModeSync confere os jogos com \"automático\" ligado e envia ou baixa sozinho. Conflitos e pastas vazias NUNCA são resolvidos sozinhos: ficam esperando você.",
+              "Every now and then GameModeSync checks the games with \"automatic\" on and uploads or downloads by itself. Conflicts and empty folders are NEVER resolved by themselves: they wait for you.",
+              "Cada cierto tiempo GameModeSync revisa los juegos con \"automático\" activado y sube o descarga solo. Los conflictos y las carpetas vacías NUNCA se resuelven solos: te esperan.");
+            A("Ligado neste aparelho", "On for this device", "Activado en este dispositivo");
+            A("A cada quantos minutos (1 a 120):", "Every how many minutes (1 to 120):", "Cada cuántos minutos (1 a 120):");
+            A("Salvar", "Save", "Guardar");
+            A("Use um número de 1 a 120.", "Use a number from 1 to 120.", "Usa un número del 1 al 120.");
+
+            // ---------- lista de jogos ----------
+            A("Nenhum jogo ainda. Clique em \"+ Adicionar jogo\" e escolha a pasta de saves de um emulador ou jogo.",
+              "No games yet. Click \"+ Add game\" and choose the save folder of an emulator or game.",
+              "Aún no hay juegos. Haz clic en \"+ Añadir juego\" y elige la carpeta de partidas de un emulador o juego.");
+            A("Nuvem: versão {0}, de {1}, {2}, {3} arquivo(s), {4}", "Cloud: version {0}, from {1}, {2}, {3} file(s), {4}", "Nube: versión {0}, de {1}, {2}, {3} archivo(s), {4}");
+            A("(em branco)", "(blank)", "(en blanco)");
+            A("automático DESLIGADO", "automatic OFF", "automático DESACTIVADO");
+            A("(vazia)", "(empty)", "(vacía)");
+            A("{0} arquivo(s), {1}", "{0} file(s), {1}", "{0} archivo(s), {1}");
+            A("mudou em {0}", "changed on {0}", "cambió el {0}");
+            A("em branco", "blank", "en blanco");
+            A("Neste aparelho: {0}", "On this device: {0}", "En este dispositivo: {0}");
+            A("Última sincronização neste aparelho: {0}", "Last sync on this device: {0}", "Última sincronización en este dispositivo: {0}");
+            A("Não troca o save com aberto: {0}", "Won't replace the save while open: {0}", "No reemplaza la partida mientras esté abierto: {0}");
+            A("Ligar a uma pasta deste aparelho…", "Link to a folder on this device…", "Vincular a una carpeta de este dispositivo…");
+            A("Ficar com o deste aparelho", "Keep this device's", "Quedarse con la de este dispositivo");
+            A("Ficar com o da nuvem", "Keep the cloud's", "Quedarse con la de la nube");
+            A("Guardar os dois", "Keep both", "Guardar las dos");
+            A("Sincronizar agora", "Sync now", "Sincronizar ahora");
+            A("Abrir pasta", "Open folder", "Abrir carpeta");
+            A("Versões…", "Versions…", "Versiones…");
+            A("Opções…", "Options…", "Opciones…");
+
+            // ---------- ações ----------
+            A("Neste aparelho: {0} arquivo(s), {1}", "On this device: {0} file(s), {1}", "En este dispositivo: {0} archivo(s), {1}");
+            A("Na nuvem: versão {0}, de {1}, {2}", "In the cloud: version {0}, from {1}, {2}", "En la nube: versión {0}, de {1}, {2}");
+            A("O save DESTE aparelho vai para a nuvem e para os outros aparelhos.\nO da nuvem não se perde: continua em \"Versões\".",
+              "THIS device's save goes to the cloud and to your other devices.\nThe cloud's one is not lost: it stays in \"Versions\".",
+              "La partida de ESTE dispositivo va a la nube y a los otros dispositivos.\nLa de la nube no se pierde: sigue en \"Versiones\".");
+            A("O save da NUVEM vem para este aparelho.\nAntes, o deste aparelho é copiado para as cópias de segurança.",
+              "The CLOUD's save comes to this device.\nFirst, this device's save is copied to the backups.",
+              "La partida de la NUBE viene a este dispositivo.\nAntes, la de este dispositivo se copia a las copias de seguridad.");
+            A("O save da NUVEM vem para este aparelho, e o deste aparelho fica guardado numa cópia separada que nunca é apagada sozinha (pasta \"Cópias de segurança\").",
+              "The CLOUD's save comes to this device, and this device's save is kept in a separate copy that is never deleted automatically (\"Backups\" folder).",
+              "La partida de la NUBE viene a este dispositivo, y la de este dispositivo se guarda en una copia aparte que nunca se borra sola (carpeta \"Copias de seguridad\").");
+            A("Continuar?", "Continue?", "¿Continuar?");
+            A("Nada precisava mudar.", "Nothing needed to change.", "No hacía falta cambiar nada.");
+            A("{0} jogo(s) sincronizado(s).", "{0} game(s) synced.", "{0} juego(s) sincronizado(s).");
+            A("{0} jogo(s) esperando você (veja os avisos amarelos e vermelhos).", "{0} game(s) waiting for you (see the yellow and red warnings).", "{0} juego(s) esperándote (mira los avisos amarillos y rojos).");
+            A("Um \"jogo\" é uma pasta de saves: pode ser de um jogo só ou de um emulador inteiro (ex.: a pasta saves do RetroArch).\nSe o jogo já está na nuvem (veio de outro aparelho), não crie de novo: use \"Ligar a uma pasta deste aparelho\" no cartão dele.",
+              "A \"game\" is a save folder: it can be for a single game or a whole emulator (e.g. RetroArch's saves folder).\nIf the game is already in the cloud (it came from another device), don't create it again: use \"Link to a folder on this device\" on its card.",
+              "Un \"juego\" es una carpeta de partidas: puede ser de un solo juego o de un emulador entero (ej.: la carpeta saves de RetroArch).\nSi el juego ya está en la nube (vino de otro dispositivo), no lo crees de nuevo: usa \"Vincular a una carpeta de este dispositivo\" en su tarjeta.");
+            A("Nome:", "Name:", "Nombre:");
+            A("Pasta de saves:", "Save folder:", "Carpeta de partidas:");
+            A("Pasta de saves do jogo ou do emulador", "Save folder of the game or emulator", "Carpeta de partidas del juego o del emulador");
+            A("A pasta está vazia.", "The folder is empty.", "La carpeta está vacía.");
+            A("todos em branco (sem dado nenhum)", "all blank (no data at all)", "todos en blanco (sin ningún dato)");
+            A("Programa do emulador (opcional). Com ele aberto o GameModeSync não troca o save. Ex.: Cemu, pcsx2-qt, azahar, retroarch. Vários: separe por vírgula.",
+              "Emulator program (optional). While it is open, GameModeSync won't replace the save. E.g.: Cemu, pcsx2-qt, azahar, retroarch. Several: separate with commas.",
+              "Programa del emulador (opcional). Mientras esté abierto, GameModeSync no reemplaza la partida. Ej.: Cemu, pcsx2-qt, azahar, retroarch. Varios: sepáralos con comas.");
+            A("Adicionar e enviar", "Add and upload", "Añadir y subir");
+            A("Pasta de saves de \"{0}\" neste aparelho", "Save folder for \"{0}\" on this device", "Carpeta de partidas de \"{0}\" en este dispositivo");
+            A("A pasta tem {0} arquivo(s) com save. Se for diferente do da nuvem, eu vou perguntar qual fica (nada é apagado).",
+              "The folder has {0} file(s) with saves. If it's different from the cloud's, I'll ask which one to keep (nothing is deleted).",
+              "La carpeta tiene {0} archivo(s) con partidas. Si es distinta de la de la nube, preguntaré cuál se queda (nada se borra).");
+            A("A pasta não tem save: o da nuvem vai ser baixado para ela.", "The folder has no save: the cloud's will be downloaded into it.", "La carpeta no tiene partida: se descargará la de la nube.");
+            A("Ligar \"{0}\" à pasta\n{1}\n\n{2}\n\nContinuar?", "Link \"{0}\" to the folder\n{1}\n\n{2}\n\nContinue?", "Vincular \"{0}\" a la carpeta\n{1}\n\n{2}\n\n¿Continuar?");
+            A("Versões de {0}", "Versions of {0}", "Versiones de {0}");
+            A("A nuvem guarda as últimas {0}. Voltar para uma versão antiga faz uma cópia do save deste aparelho antes e envia a versão escolhida para todos os aparelhos como versão nova.",
+              "The cloud keeps the last {0}. Going back to an old version first backs up this device's save, then sends the chosen version to every device as a new version.",
+              "La nube guarda las últimas {0}. Volver a una versión antigua primero copia la partida de este dispositivo y luego envía la versión elegida a todos los dispositivos como versión nueva.");
+            A("Voltar para esta", "Go back to this one", "Volver a esta");
+            A("Voltar para a versão {0} ({1}, de {2})?\n\nO save atual deste aparelho vai para as cópias de segurança e a versão {0} vira a mais nova em todos os aparelhos.",
+              "Go back to version {0} ({1}, from {2})?\n\nThis device's current save goes to the backups and version {0} becomes the newest on every device.",
+              "¿Volver a la versión {0} ({1}, de {2})?\n\nLa partida actual de este dispositivo va a las copias de seguridad y la versión {0} pasa a ser la más nueva en todos los dispositivos.");
+            A("Versão {0} · {1} · {2} · {3} arquivo(s), {4}", "Version {0} · {1} · {2} · {3} file(s), {4}", "Versión {0} · {1} · {2} · {3} archivo(s), {4}");
+            A("Fechar", "Close", "Cerrar");
+            A("Versões", "Versions", "Versiones");
+            A("Opções de {0}", "Options for {0}", "Opciones de {0}");
+            A("Nome (vale para todos os aparelhos):", "Name (applies to every device):", "Nombre (vale para todos los dispositivos):");
+            A("Automático (vale para todos os aparelhos)", "Automatic (applies to every device)", "Automático (vale para todos los dispositivos)");
+            A("Programa do emulador neste aparelho (com ele aberto não troca o save; separe por vírgula):",
+              "Emulator program on this device (while it's open the save isn't replaced; separate with commas):",
+              "Programa del emulador en este dispositivo (mientras esté abierto no se reemplaza la partida; separa con comas):");
+            A("Soltar deste aparelho", "Unlink from this device", "Desvincular de este dispositivo");
+            A("Soltar este jogo DESTE aparelho?\n\nNada é apagado: a pasta continua igual e a nuvem também. Só para de sincronizar aqui.",
+              "Unlink this game from THIS device?\n\nNothing is deleted: the folder stays the same and so does the cloud. It just stops syncing here.",
+              "¿Desvincular este juego de ESTE dispositivo?\n\nNada se borra: la carpeta sigue igual y la nube también. Solo deja de sincronizarse aquí.");
+            A("Excluir da nuvem: o jogo sai da nuvem para TODOS os aparelhos e vai para a lixeira (no Google Drive dá para recuperar por 30 dias). Os saves nas pastas dos aparelhos NÃO são apagados.",
+              "Delete from cloud: the game leaves the cloud for ALL devices and goes to the trash (in Google Drive it can be recovered for 30 days). The saves in the devices' folders are NOT deleted.",
+              "Borrar de la nube: el juego sale de la nube para TODOS los dispositivos y va a la papelera (en Google Drive se puede recuperar durante 30 días). Las partidas en las carpetas de los dispositivos NO se borran.");
+            A("Excluir da nuvem…", "Delete from cloud…", "Borrar de la nube…");
+            A("Excluir da nuvem", "Delete from cloud", "Borrar de la nube");
+            A("Excluir \"{0}\" da nuvem?\n\n• Ele some da nuvem e de todos os aparelhos ({1} versão(ões) vão juntas para a lixeira).\n• Os saves nas pastas dos aparelhos continuam onde estão.\n• No Google Drive dá para recuperar pela lixeira por 30 dias.\n\nContinuar?",
+              "Delete \"{0}\" from the cloud?\n\n• It disappears from the cloud and from every device ({1} version(s) go to the trash with it).\n• The saves in the devices' folders stay where they are.\n• In Google Drive it can be recovered from the trash for 30 days.\n\nContinue?",
+              "¿Borrar \"{0}\" de la nube?\n\n• Desaparece de la nube y de todos los dispositivos ({1} versión(es) van con él a la papelera).\n• Las partidas en las carpetas de los dispositivos siguen donde están.\n• En Google Drive se puede recuperar desde la papelera durante 30 días.\n\n¿Continuar?");
+            A("Opções", "Options", "Opciones");
+
+            // ---------- programa ----------
+            A("O GameModeSync já está aberto.", "GameModeSync is already open.", "GameModeSync ya está abierto.");
+            A("Erro na tela: {0}", "Screen error: {0}", "Error en la pantalla: {0}");
+            A("Aconteceu um erro, mas os seus saves não foram mexidos:", "Something went wrong, but your saves were not touched:", "Ocurrió un error, pero tus partidas no se tocaron:");
+            A("{0} aberto (dados em {1})", "{0} opened (data in {1})", "{0} abierto (datos en {1})");
+            A("estado.json ilegível ({0}); guardei uma cópia em estado.json.estragado", "estado.json unreadable ({0}); kept a copy in estado.json.estragado", "estado.json ilegible ({0}); guardé una copia en estado.json.estragado");
+
+            // ---------- motor ----------
+            A("Não consegui ler o jogo {0} da nuvem ({1})", "Couldn't read game {0} from the cloud ({1})", "No pude leer el juego {0} de la nube ({1})");
+            A("(jogo que não está mais na nuvem)", "(game no longer in the cloud)", "(juego que ya no está en la nube)");
+            A("Este jogo sumiu da nuvem. A pasta deste aparelho não foi mexida: {0}", "This game disappeared from the cloud. This device's folder was not touched: {0}", "Este juego desapareció de la nube. La carpeta de este dispositivo no se tocó: {0}");
+            A("Não está ligado a nenhuma pasta deste aparelho.", "Not linked to any folder on this device.", "No está vinculado a ninguna carpeta de este dispositivo.");
+            A("A nuvem ainda não tem save deste jogo.", "The cloud has no save for this game yet.", "La nube aún no tiene partida de este juego.");
+            A("Ainda não há save nem aqui nem na nuvem.", "There's no save yet, neither here nor in the cloud.", "Aún no hay partida ni aquí ni en la nube.");
+            A("A pasta só tem arquivos em branco: nada para enviar.", "The folder only has blank files: nothing to upload.", "La carpeta solo tiene archivos en blanco: nada que subir.");
+            A("Igual à nuvem.", "Same as the cloud.", "Igual que la nube.");
+            A("Este aparelho ainda não tem save: vai baixar o da nuvem.", "This device has no save yet: the cloud's will be downloaded.", "Este dispositivo aún no tiene partida: se descargará la de la nube.");
+            A("A nuvem só tem arquivos em branco: vai enviar o deste aparelho.", "The cloud only has blank files: this device's save will be uploaded.", "La nube solo tiene archivos en blanco: se subirá la de este dispositivo.");
+            A("Este aparelho e a nuvem têm saves DIFERENTES deste jogo. Escolha qual fica.", "This device and the cloud have DIFFERENT saves for this game. Choose which one stays.", "Este dispositivo y la nube tienen partidas DISTINTAS de este juego. Elige cuál se queda.");
+            A("A pasta deste aparelho ficou VAZIA, mas a nuvem tem save. Não vou enviar. Para trazer o da nuvem, use \"Ficar com o da nuvem\".",
+              "This device's folder became EMPTY, but the cloud has a save. I won't upload. To bring the cloud's, use \"Keep the cloud's\".",
+              "La carpeta de este dispositivo quedó VACÍA, pero la nube tiene partida. No voy a subir nada. Para traer la de la nube, usa \"Quedarse con la de la nube\".");
+            A("Os arquivos deste aparelho ficaram EM BRANCO, mas a nuvem tem save. Não vou enviar. Para trazer o da nuvem, use \"Ficar com o da nuvem\".",
+              "This device's files became BLANK, but the cloud has a save. I won't upload. To bring the cloud's, use \"Keep the cloud's\".",
+              "Los archivos de este dispositivo quedaron EN BLANCO, pero la nube tiene partida. No voy a subir nada. Para traer la de la nube, usa \"Quedarse con la de la nube\".");
+            A("Em dia.", "Up to date.", "Al día.");
+            A("O save deste aparelho mudou.", "This device's save changed.", "La partida de este dispositivo cambió.");
+            A("Tem save mais novo na nuvem (de {0}).", "There's a newer save in the cloud (from {0}).", "Hay una partida más nueva en la nube (de {0}).");
+            A("O save mudou AQUI e também na nuvem (em {0}). Escolha qual fica.", "The save changed HERE and also in the cloud (on {0}). Choose which one stays.", "La partida cambió AQUÍ y también en la nube (en {0}). Elige cuál se queda.");
+            A("A pasta não existe.", "The folder doesn't exist.", "La carpeta no existe.");
+            A("Essa pasta (ou uma dentro dela) já é de outro jogo deste aparelho: {0}", "That folder (or one inside it) already belongs to another game on this device: {0}", "Esa carpeta (o una dentro de ella) ya es de otro juego de este dispositivo: {0}");
+            A("Dê um nome ao jogo.", "Give the game a name.", "Ponle un nombre al juego.");
+            A("Jogo criado: \"{0}\" com a pasta {1}", "Game created: \"{0}\" with folder {1}", "Juego creado: \"{0}\" con la carpeta {1}");
+            A("Esse jogo não existe na nuvem.", "That game doesn't exist in the cloud.", "Ese juego no existe en la nube.");
+            A("\"{0}\" ligado à pasta {1}", "\"{0}\" linked to folder {1}", "\"{0}\" vinculado a la carpeta {1}");
+            A("Uma sincronização está rodando. Tente de novo daqui a pouco.", "A sync is running. Try again in a moment.", "Hay una sincronización en curso. Inténtalo de nuevo en un momento.");
+            A("Não consegui tirar da nuvem: {0}", "Couldn't remove it from the cloud: {0}", "No pude quitarlo de la nube: {0}");
+            A("\"{0}\" excluído da nuvem (foi para a lixeira; os saves dos aparelhos não foram mexidos)", "\"{0}\" deleted from the cloud (moved to the trash; the devices' saves were not touched)", "\"{0}\" borrado de la nube (fue a la papelera; las partidas de los dispositivos no se tocaron)");
+            A("Não consegui anotar a pasta na nuvem: {0}", "Couldn't record the folder in the cloud: {0}", "No pude anotar la carpeta en la nube: {0}");
+            A("Jogo {0} desligado deste aparelho (nada foi apagado)", "Game {0} unlinked from this device (nothing was deleted)", "Juego {0} desvinculado de este dispositivo (no se borró nada)");
+            A("Outro aparelho está mexendo neste jogo agora. Tente de novo.", "Another device is changing this game right now. Try again.", "Otro dispositivo está modificando este juego ahora. Inténtalo de nuevo.");
+            A("Outra sincronização está rodando (aqui ou no GameModeHub). Tente de novo daqui a pouco.", "Another sync is running (here or in GameModeHub). Try again in a moment.", "Hay otra sincronización en curso (aquí o en GameModeHub). Inténtalo de nuevo en un momento.");
+            A("Este jogo não está ligado a uma pasta deste aparelho.", "This game isn't linked to a folder on this device.", "Este juego no está vinculado a una carpeta de este dispositivo.");
+            A("Não consegui ler a nuvem: {0}", "Couldn't read the cloud: {0}", "No pude leer la nube: {0}");
+            A("Este jogo não existe mais na nuvem. A pasta deste aparelho não foi mexida.", "This game no longer exists in the cloud. This device's folder was not touched.", "Este juego ya no existe en la nube. La carpeta de este dispositivo no se tocó.");
+            A("A pasta deste aparelho está vazia: não há o que enviar.", "This device's folder is empty: there's nothing to upload.", "La carpeta de este dispositivo está vacía: no hay nada que subir.");
+            A("\"{0}\": conflito, esperando você escolher", "\"{0}\": conflict, waiting for you to choose", "\"{0}\": conflicto, esperando a que elijas");
+            A("Cancelado.", "Cancelled.", "Cancelado.");
+            A("Erro: {0}", "Error: {0}", "Error: {0}");
+            A("A pasta está vazia: não há o que enviar.", "The folder is empty: there's nothing to upload.", "La carpeta está vacía: no hay nada que subir.");
+            A("RECUSEI enviar: os arquivos deste aparelho estão em branco e a nuvem tem save com conteúdo.", "REFUSED to upload: this device's files are blank and the cloud has a save with content.", "ME NEGUÉ a subir: los archivos de este dispositivo están en blanco y la nube tiene una partida con contenido.");
+            A("Outro aparelho enviou este jogo ao mesmo tempo. Nada foi perdido: sincronize de novo para ver quem ficou.", "Another device uploaded this game at the same time. Nothing was lost: sync again to see which one stayed.", "Otro dispositivo subió este juego al mismo tiempo. No se perdió nada: sincroniza de nuevo para ver cuál quedó.");
+            A("\"{0}\": enviado (versão {1}, {2} arquivo(s), {3})", "\"{0}\": uploaded (version {1}, {2} file(s), {3})", "\"{0}\": subido (versión {1}, {2} archivo(s), {3})");
+            A("Enviado para a nuvem (versão {0}).", "Uploaded to the cloud (version {0}).", "Subido a la nube (versión {0}).");
+            A("Arquivos demais na pasta.", "Too many files in the folder.", "Demasiados archivos en la carpeta.");
+            A("A pasta passa de 4 GB.", "The folder is over 4 GB.", "La carpeta supera los 4 GB.");
+            A("Feche o {0} antes: com ele aberto o save seria sobrescrito quando ele fechar.", "Close {0} first: while it's open the save would be overwritten when it closes.", "Cierra {0} antes: con él abierto la partida se sobrescribiría al cerrarlo.");
+            A("RECUSEI baixar: {0} O save deste aparelho não foi mexido.", "REFUSED to download: {0} This device's save was not touched.", "ME NEGUÉ a descargar: {0} La partida de este dispositivo no se tocó.");
+            A("RECUSEI baixar: a nuvem só tem arquivos em branco e este aparelho tem save com conteúdo.", "REFUSED to download: the cloud only has blank files and this device has a save with content.", "ME NEGUÉ a descargar: la nube solo tiene archivos en blanco y este dispositivo tiene una partida con contenido.");
+            A("\"{0}\": baixada a versão {1} (de {2})", "\"{0}\": downloaded version {1} (from {2})", "\"{0}\": descargada la versión {1} (de {2})");
+            A("; cópia do save anterior em {0}", "; backup of the previous save in {0}", "; copia de la partida anterior en {0}");
+            A("Baixado da nuvem (versão {0}, de {1}).", "Downloaded from the cloud (version {0}, from {1}).", "Descargado de la nube (versión {0}, de {1}).");
+            A("O save anterior foi guardado.", "The previous save was kept.", "La partida anterior se guardó.");
+            A("a cópia da nuvem tem um arquivo que não está na lista ({0}).", "the cloud copy has a file that isn't on the list ({0}).", "la copia de la nube tiene un archivo que no está en la lista ({0}).");
+            A("a cópia da nuvem está estragada ({0}).", "the cloud copy is damaged ({0}).", "la copia de la nube está dañada ({0}).");
+            A("falta um arquivo na cópia da nuvem ({0}).", "a file is missing from the cloud copy ({0}).", "falta un archivo en la copia de la nube ({0}).");
+            A("Outra sincronização está rodando. Tente de novo daqui a pouco.", "Another sync is running. Try again in a moment.", "Hay otra sincronización en curso. Inténtalo de nuevo en un momento.");
+            A("A nuvem não tem save deste jogo.", "The cloud has no save for this game.", "La nube no tiene partida de este juego.");
+            A("Essa versão não existe mais.", "That version no longer exists.", "Esa versión ya no existe.");
+            A("Voltou para a versão {0}; ela foi enviada como versão nova para todos os aparelhos.", "Went back to version {0}; it was sent as a new version to every device.", "Se volvió a la versión {0}; se envió como versión nueva a todos los dispositivos.");
+
+            // ---------- pastas ----------
+            A("A pasta tem mais de {0} arquivos: não parece uma pasta de saves.", "The folder has more than {0} files: it doesn't look like a save folder.", "La carpeta tiene más de {0} archivos: no parece una carpeta de partidas.");
+            A("A pasta passa de 4 GB: não parece uma pasta de saves.", "The folder is over 4 GB: it doesn't look like a save folder.", "La carpeta supera los 4 GB: no parece una carpeta de partidas.");
+            A("Não consegui ler a pasta ({0}).", "Couldn't read the folder ({0}).", "No pude leer la carpeta ({0}).");
+            A("Escolha uma pasta.", "Choose a folder.", "Elige una carpeta.");
+            A("O caminho não pode ter \"..\".", "The path can't contain \"..\".", "La ruta no puede tener \"..\".");
+            A("Caminho inválido.", "Invalid path.", "Ruta no válida.");
+            A("Use o caminho completo da pasta.", "Use the folder's full path.", "Usa la ruta completa de la carpeta.");
+            A("Não dá para usar a raiz de um disco inteiro.", "You can't use the root of a whole drive.", "No se puede usar la raíz de un disco entero.");
+            A("Essa pasta é grande demais (é uma pasta do sistema ou a sua pasta inteira). Escolha a pasta de saves do jogo ou do emulador.",
+              "That folder is too broad (it's a system folder or your whole user folder). Choose the save folder of the game or emulator.",
+              "Esa carpeta es demasiado amplia (es una carpeta del sistema o toda tu carpeta). Elige la carpeta de partidas del juego o del emulador.");
+            A("Caminho inválido dentro do save: {0}", "Invalid path inside the save: {0}", "Ruta no válida dentro de la partida: {0}");
+            A("Caminho fora da pasta: {0}", "Path outside the folder: {0}", "Ruta fuera de la carpeta: {0}");
+            A("Caminho inválido: {0}", "Invalid path: {0}", "Ruta no válida: {0}");
+            A("Pasta {0}", "Folder {0}", "Carpeta {0}");
+            A("pasta \"{0}\"", "folder \"{0}\"", "carpeta \"{0}\"");
+            A("Escolha a pasta da nuvem.", "Choose the cloud folder.", "Elige la carpeta de la nube.");
+            A("A pasta da nuvem está ocupada por outro aparelho. Tente de novo.", "The cloud folder is busy with another device. Try again.", "La carpeta de la nube está ocupada por otro dispositivo. Inténtalo de nuevo.");
+            A("Não achei na nuvem: {0}", "Not found in the cloud: {0}", "No lo encontré en la nube: {0}");
+            A("Outro aparelho mudou {0} ao mesmo tempo.", "Another device changed {0} at the same time.", "Otro dispositivo cambió {0} al mismo tiempo.");
+
+            // ---------- login do Google ----------
+            A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
+            A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");
+            A("Nada aqui.", "Nothing here.", "Nada aquí.");
+            A("Pedido estranho: ignorado.", "Strange request: ignored.", "Solicitud extraña: ignorada.");
+            A("Você não autorizou. Pode fechar esta aba.", "You didn't authorize it. You can close this tab.", "No lo autorizaste. Puedes cerrar esta pestaña.");
+            A("Você não autorizou o GameModeSync no Google.", "You didn't authorize GameModeSync on Google.", "No autorizaste GameModeSync en Google.");
+            A("O Google recusou: {0}", "Google refused: {0}", "Google lo rechazó: {0}");
+            A("Faltou o código.", "The code is missing.", "Falta el código.");
+            A("Falta a permissão do Google Drive. Volte ao GameModeSync e tente de novo, marcando a caixinha.", "The Google Drive permission is missing. Go back to GameModeSync and try again, ticking the box.", "Falta el permiso de Google Drive. Vuelve a GameModeSync e inténtalo de nuevo marcando la casilla.");
+            A("Você não marcou a permissão do Google Drive. Tente de novo e marque a caixinha.", "You didn't tick the Google Drive permission. Try again and tick the box.", "No marcaste el permiso de Google Drive. Inténtalo de nuevo y marca la casilla.");
+            A("Pronto! O GameModeSync está conectado ao seu Google Drive. Pode fechar esta aba e voltar ao app.", "Done! GameModeSync is connected to your Google Drive. You can close this tab and go back to the app.", "¡Listo! GameModeSync está conectado a tu Google Drive. Puedes cerrar esta pestaña y volver a la app.");
+            A("O Google recusou o login ({0}).", "Google refused the sign-in ({0}).", "Google rechazó el inicio de sesión ({0}).");
+            A("O Google não mandou o token de longa duração. Tente de novo.", "Google didn't send the long-lived token. Try again.", "Google no envió el token de larga duración. Inténtalo de nuevo.");
+            A("O Google não renovou o login ({0}).", "Google didn't renew the sign-in ({0}).", "Google no renovó la sesión ({0}).");
+            A("Não achei no Google Drive: {0}", "Not found in Google Drive: {0}", "No lo encontré en Google Drive: {0}");
+            A("O Google não abriu o envio.", "Google didn't start the upload.", "Google no inició la subida.");
+            A("O Google Drive respondeu {0}: {1}", "Google Drive answered {0}: {1}", "Google Drive respondió {0}: {1}");
+        }
+    }
+}

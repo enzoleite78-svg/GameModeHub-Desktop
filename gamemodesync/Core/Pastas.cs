@@ -46,7 +46,7 @@ namespace GameModeSync
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(pasta) || !Directory.Exists(pasta)) return new Retrato { Pasta = pasta, Erro = "A pasta não existe." };
+                if (string.IsNullOrWhiteSpace(pasta) || !Directory.Exists(pasta)) return new Retrato { Pasta = pasta, Erro = L.T("A pasta não existe.") };
                 var raiz = Path.GetFullPath(pasta);
                 var lista = new List<ArquivoInfo>();
                 long bytes = 0; DateTime? novo = null; bool algumComDado = false;
@@ -55,12 +55,12 @@ namespace GameModeSync
                 {
                     var rel = Path.GetRelativePath(raiz, arq).Replace('\\', '/');
                     if (Ignorado(rel)) continue;
-                    if (lista.Count >= MaxArquivos) return new Retrato { Pasta = pasta, Erro = $"A pasta tem mais de {MaxArquivos} arquivos: não parece uma pasta de saves." };
+                    if (lista.Count >= MaxArquivos) return new Retrato { Pasta = pasta, Erro = L.F("A pasta tem mais de {0} arquivos: não parece uma pasta de saves.", MaxArquivos) };
                     var fi = new FileInfo(arq);
                     var (sha, branco) = Hash(arq);
                     if (!branco) algumComDado = true;
                     bytes += fi.Length;
-                    if (bytes > MaxBytes) return new Retrato { Pasta = pasta, Erro = "A pasta passa de 4 GB: não parece uma pasta de saves." };
+                    if (bytes > MaxBytes) return new Retrato { Pasta = pasta, Erro = L.T("A pasta passa de 4 GB: não parece uma pasta de saves.") };
                     if (novo == null || fi.LastWriteTimeUtc > novo) novo = fi.LastWriteTimeUtc;
                     lista.Add(new ArquivoInfo { Caminho = rel, Tamanho = fi.Length, Sha256 = sha });
                 }
@@ -69,7 +69,7 @@ namespace GameModeSync
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                return new Retrato { Pasta = pasta, Erro = "Não consegui ler a pasta (" + ex.Message + ")." };
+                return new Retrato { Pasta = pasta, Erro = L.F("Não consegui ler a pasta ({0}).", ex.Message) };
             }
         }
 
@@ -123,12 +123,12 @@ namespace GameModeSync
         /// <summary>null = pode usar; senão, o motivo de não poder.</summary>
         public static string Proibida(string pasta)
         {
-            if (string.IsNullOrWhiteSpace(pasta)) return "Escolha uma pasta.";
-            if (pasta.Contains("..")) return "O caminho não pode ter \"..\".";
+            if (string.IsNullOrWhiteSpace(pasta)) return L.T("Escolha uma pasta.");
+            if (pasta.Contains("..")) return L.T("O caminho não pode ter \"..\".");
             string cheia;
-            try { cheia = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pasta)); } catch { return "Caminho inválido."; }
-            if (!Path.IsPathRooted(pasta)) return "Use o caminho completo da pasta.";
-            if (Path.GetPathRoot(cheia)?.TrimEnd('\\', '/') == cheia.TrimEnd('\\', '/')) return "Não dá para usar a raiz de um disco inteiro.";
+            try { cheia = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pasta)); } catch { return L.T("Caminho inválido."); }
+            if (!Path.IsPathRooted(pasta)) return L.T("Use o caminho completo da pasta.");
+            if (Path.GetPathRoot(cheia)?.TrimEnd('\\', '/') == cheia.TrimEnd('\\', '/')) return L.T("Não dá para usar a raiz de um disco inteiro.");
             var perigosas = new List<string>();
             void Add(Environment.SpecialFolder f) { try { var p = Environment.GetFolderPath(f); if (!string.IsNullOrEmpty(p)) perigosas.Add(Path.TrimEndingDirectorySeparator(p)); } catch { } }
             Add(Environment.SpecialFolder.UserProfile); Add(Environment.SpecialFolder.Windows); Add(Environment.SpecialFolder.ProgramFiles);
@@ -136,7 +136,7 @@ namespace GameModeSync
             Add(Environment.SpecialFolder.MyDocuments); Add(Environment.SpecialFolder.Desktop); Add(Environment.SpecialFolder.CommonApplicationData);
             try { perigosas.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")); } catch { }
             if (perigosas.Any(p => p.Equals(cheia, StringComparison.OrdinalIgnoreCase)))
-                return "Essa pasta é grande demais (é uma pasta do sistema ou a sua pasta inteira). Escolha a pasta de saves do jogo ou do emulador.";
+                return L.T("Essa pasta é grande demais (é uma pasta do sistema ou a sua pasta inteira). Escolha a pasta de saves do jogo ou do emulador.");
             return null;
         }
 
@@ -165,15 +165,15 @@ namespace GameModeSync
         public static string Dentro(string pasta, string relativo)
         {
             if (string.IsNullOrEmpty(relativo) || relativo.StartsWith("/") || relativo.StartsWith("\\") || relativo.Contains(':'))
-                throw new InvalidDataException("Caminho inválido dentro do save: " + relativo);
+                throw new InvalidDataException(L.F("Caminho inválido dentro do save: {0}", relativo));
             var partes = relativo.Split('/', '\\');
-            if (partes.Any(p => p.Length == 0 || p == "." || p == "..")) throw new InvalidDataException("Caminho inválido dentro do save: " + relativo);
+            if (partes.Any(p => p.Length == 0 || p == "." || p == "..")) throw new InvalidDataException(L.F("Caminho inválido dentro do save: {0}", relativo));
             var raiz = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pasta)) + Path.DirectorySeparatorChar;
             var cheio = Path.GetFullPath(Path.Combine(raiz, Path.Combine(partes)));
-            if (!cheio.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Caminho fora da pasta: " + relativo);
+            if (!cheio.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(L.F("Caminho fora da pasta: {0}", relativo));
             return cheio;
         }
 
-        public static string Tamanho(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.#} GB" : b >= 1 << 20 ? $"{b / (double)(1 << 20):0.#} MB" : b >= 1024 ? $"{b / 1024.0:0.#} KB" : $"{b} bytes";
+        public static string Tamanho(long b) => b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.#", L.Cultura) + " GB" : b >= 1 << 20 ? (b / (double)(1 << 20)).ToString("0.#", L.Cultura) + " MB" : b >= 1024 ? (b / 1024.0).ToString("0.#", L.Cultura) + " KB" : b + " bytes";
     }
 }
