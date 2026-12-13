@@ -5,13 +5,14 @@ bloco `ARQUIVO: …` que resume o que há nele. Comece por aqui, depois abra o a
 
 > O projeto foi feito por e_Almeida25 com ajuda de IA (Claude Code). Linguagem dos textos e comentários: português do Brasil.
 
-## 1. As quatro partes
+## 1. As partes
 
 | Pasta no repositório | O que é | Tecnologia |
 |---|---|---|
 | `desktop/` | App do **PC** (Windows): modos de jogo, atalhos do controle, Modo TV, temas, addons, servidor para o celular e para o 3DS | WPF, .NET 10 (`net10.0-windows10.0.19041.0`) |
 | `mobile/` | App **Android**: controla o PC pela rede local (pareamento, Wake-on-LAN, mouse, teclado, jogos…) | .NET 10 Android |
 | `3ds/` | Programa **Nintendo 3DS** (homebrew `.3dsx`): leva os backups do Checkpoint para o PC e traz de volta | C, devkitPro, libctru + citro2d |
+| `switch/` | Programa **Nintendo Switch** (homebrew `.nro`): manda os saves dos jogos para o PC e traz de volta como backup do JKSV | C, devkitPro, libnx |
 | `tools/AssinarAddon` | Ferramenta de linha de comando para empacotar, assinar e calcular SHA-256 de addons | .NET |
 | (repo à parte) `GameModeHub-Addons` | **Loja** pública de addons e temas (`catalogo.json`, `addons/*.gmhaddon`, `temas/*.gmhtema`) | arquivos + GitHub Actions |
 
@@ -50,6 +51,7 @@ Views/                   telas e janelas montadas em código ou XAML
 | `AddonService` / `ComponenteService` / `LimpezaService` | **addons** (formato, loja, assinatura, ações); componente EmuSync; addon Limpeza (BleachBit) |
 | `UpdateService` | botão Atualizar: consulta a release, baixa, confere SHA-256, troca o `.exe` |
 | `Saves3dsService` | ponte de saves do **3DS** (ver seção 5) |
+| `SavesSwitchService` | ponte de saves do **Switch** (ver seção 5.1) |
 | `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
 | `NuvemService` | aba "Jogos" da tela **Sincronizar na nuvem** (`Views/NuvemView.cs`): lista os jogos e aparelhos do EmuSync, sincronizar agora (recusa enviar pasta vazia/em branco por cima de save na nuvem), automático e nome (PUT sempre com o jogo inteiro) |
 | `RetroArchNuvemService` + `Server/RetroArchDav.cs` | aba **RetroArch** da nuvem: servidor WebDAV mínimo em `/retroarch/` (mesma porta do servidor do celular) para a *Cloud Sync* do RetroArch (Switch, Steam Deck, outros PCs). Login Basic ou Digest; cópia antes de trocar/apagar em `backups-retroarch`; recusa save em branco por cima de save com conteúdo. Desde a 3.4.31, `saves/` e `states/` podem apontar para as pastas do RetroArch do PC, e o `manifest.server` é montado na hora (MD5 dos arquivos reais; arquivo sumido nunca vira apagar no aparelho) |
@@ -97,6 +99,17 @@ O 3DS não fala com o EmuSync, então **o PC é a ponte**:
 * **Programa do 3DS** (`3ds/source/main.c`): citro2d; ícone e nome completo vêm do SMDH do jogo (lido do próprio 3DS); tema por cor de fundo.
 * **Teste sem tocar nos saves reais:** `GMH_SAVES3DS_TESTE=<pasta que faz o papel de title\00040000>`; o app 3DS roda no Azahar (pasta `user` portátil).
 
+### 5.1 Saves do Nintendo Switch
+```
+save do jogo (só leitura)  --Wi-Fi-->  saves-switch\guardados (10 cópias)  -->  Eden/Citron (nand\user\save\...)
+JKSV/<jogo>/PC <data>/     <--Wi-Fi--  uma das cópias, ou o save do emulador
+```
+* **Rotas** (mesmo token; resposta em texto separado por TAB): `GET /switch/jogos`, `/switch/versoes?id`, `/switch/arquivos?id&v`, `/switch/baixar?id&v&nome`;
+  `POST /switch/comecar?id&jogo&usuario&n&bytes`, `/switch/pasta`, `/switch/enviar?id&nome&sha`, `/switch/confirmar?id`, `/switch/aplicar?id&usuario`. `id` = código do jogo em 16 hex (`-aparelho` no save do console).
+* **Segurança** (`SavesSwitchService`): nomes validados, SHA-256 por arquivo, total conferido, save em branco recusado; o emulador só é tocado **fechado** e com cópia antes;
+  se o save de lá não veio do mesmo usuário do Switch, a resposta é `conflito` e a pessoa decide.
+* **Teste:** `GMH_SAVESSWITCH_TESTE=<pasta de um emulador de teste>`; `make TESTE=1` compila o `.nro` que aceita botões e tira fotos por arquivo.
+
 ## 6. Compilar, testar e publicar
 ```
 # Desktop (Padrão e Lite) — usar caminho curto, sem bin/obj
@@ -104,6 +117,8 @@ dotnet publish GameModeHub.csproj -c Release -o <saida>
 dotnet publish GameModeHub.csproj -c Release -p:Lite=true -o <saida-lite>
 # Celular
 dotnet build GameModeHubMobile.csproj -c Release      (senha do keystore na variável GMH_KEYSTORE_PASS; nunca no repositório)
+# Switch (devkitPro, pacote switch-dev)
+sh compilar.sh
 # 3DS (devkitPro, pacote 3ds-dev)
 export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; make
 ```
@@ -114,7 +129,7 @@ export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM; make
 
 **Versões:** app WPF = `3.4.N` (`Core/AppInfo.cs` + `<Version>` do `.csproj`). A tag da release é `v4.N.0` (de propósito: versões antigas
 comparam a tag). Assets da release com nomes exatos: `GameModeHub.exe`, `GameModeHub-Lite.exe`, `GameModeHub-Setup.exe`,
-`GameModeHub-Lite-Setup.exe`, `GameModeHub.apk`, `GameModeHub-3DS.3dsx`, `SHA256SUMS.txt` (o atualizador exige o hash).
+`GameModeHub-Lite-Setup.exe`, `GameModeHub.apk`, `GameModeHub-3DS.3dsx`, `GameModeHub-3DS.cia`, `GameModeHub-Switch.nro`, `SHA256SUMS.txt` (o atualizador exige o hash).
 
 ## 7. Regras de segurança do projeto
 * Nunca fechar/trocar o app do usuário sem ele pedir; não mexer em configurações de sistema fora de botões (UAC).

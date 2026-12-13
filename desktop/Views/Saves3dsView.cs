@@ -62,13 +62,13 @@ namespace GameModeHub.Views
 
             // dados para parear / usar no 3DS
             var ip = NetInfo.Principal()?.Ip?.ToString() ?? "(sem rede)";
-            var codigo = App.Servidor?.CodigoPareamento ?? "------";
             var caixa = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 12, 0, 0), BorderThickness = new Thickness(1) };
             caixa.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
             caixa.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
             var dados = new StackPanel();
             dados.Children.Add(new TextBlock { Text = "Para parear no programa do 3DS, digite:", FontWeight = FontWeights.SemiBold });
-            dados.Children.Add(new TextBlock { Margin = new Thickness(0, 6, 0, 0), FontSize = 15, Text = $"Endereço  {ip}      Porta  {ConfigService.Atual.Porta}      Código  {(codigo.Length == 6 ? codigo.Insert(3, " ") : codigo)}" });
+            var linhaCodigo = Peca.Vivo(() => $"Endereço  {ip}      Porta  {ConfigService.Atual.Porta}      Código  {Peca.CodigoParear()}", 15);
+            linhaCodigo.Margin = new Thickness(0, 6, 0, 0); dados.Children.Add(linhaCodigo);
             dados.Children.Add(Sub("O código troca sozinho a cada 10 minutos. O 3DS e o PC precisam estar no mesmo Wi-Fi.", new Thickness(0, 6, 0, 0)));
             caixa.Child = dados;
             p.Children.Add(caixa);

@@ -47,6 +47,9 @@ namespace GameModeHub.Core
         public string EstiloBotoes { get; set; } = "xbox";
         /// <summary>NOVO 3.4.22: pasta de saves do emulador de 3DS escolhida pelo usuário ("" = achar sozinho: Azahar, Lime3DS, Citra).</summary>
         public string Saves3dsPasta { get; set; } = "";
+        /// <summary>3.4.41: pasta do emulador de Switch ("" = achar sozinho: Eden, Citron...) e o usuário dele que recebe os saves ("" = o único que houver).</summary>
+        public string SavesSwitchPasta { get; set; } = "";
+        public string SavesSwitchPerfil { get; set; } = "";
         /// <summary>3.4.27: "MEUS ADDONS" recolhido na lateral (a setinha ▸/▾).</summary>
         public bool AddonsRecolhidos { get; set; }
         /// <summary>3.4.30: servidor de saves do RetroArch (WebDAV em /retroarch/ na mesma porta do celular). Desligado até a pessoa ligar.</summary>

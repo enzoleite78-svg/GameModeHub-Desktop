@@ -21,6 +21,16 @@ namespace GameModeHub.Views
         public static Border Cartao(UIElement conteudo) => Estilo(new Border { Child = conteudo }, "Card");
         public static TextBlock Sub(string texto, Thickness margem = default) => Estilo(new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap, Margin = margem }, "Sub");
         public static TextBlock Forte(string texto, double tam = 15) => new() { Text = texto, FontSize = tam, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        /// <summary>Texto que se confere a cada 2 s enquanto está na tela (o código de parear troca a cada 10 min e depois de cada uso).</summary>
+        public static TextBlock Vivo(Func<string> texto, double tam)
+        {
+            var t = new TextBlock { Text = texto(), FontSize = tam, TextWrapping = TextWrapping.Wrap };
+            var relogio = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            relogio.Tick += (s, e) => { if (t.IsVisible && texto() is var novo && novo != t.Text) t.Text = novo; };
+            t.Loaded += (s, e) => relogio.Start(); t.Unloaded += (s, e) => relogio.Stop();
+            return t;
+        }
+        public static string CodigoParear() { var c = App.Servidor?.CodigoPareamento ?? "------"; return c.Length == 6 ? c.Insert(3, " ") : c; }
         public static TextBlock Texto(string texto, Thickness margem = default) => new() { Text = texto, TextWrapping = TextWrapping.Wrap, Margin = margem };
         public static TextBlock Rotulo(string t) => Estilo(new TextBlock { Text = t }, "Rotulo");
 

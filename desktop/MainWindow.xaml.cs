@@ -231,7 +231,7 @@ namespace GameModeHub
         {
 #if !LITE
             // 3.4.27: as telas antigas viraram abas de "Sincronizar na nuvem" ("nuvem:<aba>" abre direto numa aba)
-            if (nome is "saude" or "emuladores" or "saves3ds" or "emusync" || nome.StartsWith("nuvem:"))
+            if (nome is "saude" or "emuladores" or "saves3ds" or "savesswitch" or "emusync" || nome.StartsWith("nuvem:"))
             {
                 if (!RecursosService.NuvemLigada) { IrPara("geral"); return; }   // 3.4.34: desligada em Opções de instalação
                 var aba = nome.StartsWith("nuvem:") ? nome.Substring(6) : nome;

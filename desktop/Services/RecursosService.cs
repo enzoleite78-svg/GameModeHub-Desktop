@@ -1,7 +1,7 @@
 // ======================================================================================================
 //  ARQUIVO: Services/RecursosService.cs
 //  OPCOES DE INSTALACAO (3.4.34, so na Padrao): liga e desliga as partes grandes do app: "Sincronizacoes" (tela Sincronizar na nuvem + motor do EmuSync) e "Segunda Tela".
-//  Desligar a nuvem: para o motor, apaga o que foi BAIXADO (motor + cache da tela dele), tira a tela da lateral e fecha as portas /retroarch/ e /3ds/. NUNCA apaga saves, a nuvem, a lista de jogos
+//  Desligar a nuvem: para o motor, apaga o que foi BAIXADO (motor + cache da tela dele), tira a tela da lateral e fecha as portas /retroarch/, /3ds/ e /switch/. NUNCA apaga saves, a nuvem, a lista de jogos
 //    nem as copias de seguranca. So com a caixinha marcada apaga o login e a identificacao deste PC no EmuSync (ApagarLogin).
 //  Tambem faz a mudanca da 3.4.33 para a 3.4.34: quem tinha o addon "GamePad do Cemu" fica com a Segunda Tela ligada e o addon sai.
 //  Telas: Views/OpcoesInstalacaoView.cs (Geral) e Views/InstalarMotorView.cs (instala o EmuSync dentro da tela da nuvem).
