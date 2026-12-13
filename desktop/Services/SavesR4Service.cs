@@ -10,8 +10,8 @@
 //       Se nada mudou desde a ultima copia, nao cria outra. O app nunca apaga copias.
 //    4. DEVOLVER AO CARTAO: um save de uma copia volta para o mesmo caminho no cartao. Recusa save em branco. Antes, o save que esta no cartao vai para saves-r4\backup\<data>\
 //       (conferido); grava num arquivo temporario no cartao, confere, troca e confere de novo; se der errado, poe o antigo de volta.
-//    5. LIGAR AO PC (3.4.43): cada save do cartao pode ser ligado a um save do PC (normalmente o RetroArch, o mesmo do Switch). O app ve quem mudou e leva ou manda (regras na secao "ligar ao save do PC").
-//  Teste sem cartao de verdade: GMH_SAVESR4_TESTE=<pasta que faz o papel do microSD>; GMH_SAVESR4_PC_TESTE=<pasta que faz o papel de RetroArch\saves>. Tela: Views/SavesR4View.cs.
+//    5. LIGAR AO PC (3.4.43): cada save do cartao pode ser ligado a um save do PC (RetroArch; 3.4.44: tambem Pokemon Fulldex e melonDS separado, achados sozinhos). O app ve quem mudou e leva ou manda (regras na secao "ligar ao save do PC").
+//  Teste sem cartao de verdade: GMH_SAVESR4_TESTE=<pasta que faz o papel do microSD>; GMH_SAVESR4_PC_TESTE=<pasta que faz o papel de RetroArch\saves>; GMH_SAVESR4_FULLDEX_TESTE=<pasta saves do Fulldex>; GMH_SAVESR4_MELONDS_TESTE=<pasta com melonDS.toml>. Tela: Views/SavesR4View.cs.
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
@@ -350,7 +350,7 @@ namespace GameModeHub.Services
                     try
                     {
                         var n = p.ProcessName.ToLowerInvariant();
-                        if (n == "retroarch" || n == "melonds" || n.StartsWith("desmume") || n == "mgba" || n.StartsWith("visualboyadvance") || n == "nocashgba" || n == "nogba") return true;
+                        if (n == "retroarch" || n.Contains("fulldex") || n == "melonds" || n.StartsWith("desmume") || n == "mgba" || n.StartsWith("visualboyadvance") || n == "nocashgba" || n == "nogba") return true;
                     }
                     catch { }
                 }
@@ -375,41 +375,165 @@ namespace GameModeHub.Services
 
         public sealed class Sugestao { public string Caminho = "", Rotulo = ""; public bool Novo; }
 
-        /// <summary>Saves do RetroArch que podem ser deste jogo (mais parecidos primeiro) e o arquivo novo que dá para criar.</summary>
+        // ---------- onde procurar saves no PC (3.4.44: também Pokémon Fulldex e melonDS separado) ----------
+
+        /// <summary>Pasta "saves" do Pokémon Fulldex (github.com/mamesj/fulldex), que já manda os saves dele à nuvem sozinho. null = não achado.</summary>
+        private static DateTime _semFulldexAte, _semMelonAte;
+        public static string PastaFulldex
+        {
+            get
+            {
+                var teste = Environment.GetEnvironmentVariable("GMH_SAVESR4_FULLDEX_TESTE");
+                if (!string.IsNullOrEmpty(teste)) return Directory.Exists(teste) ? teste : null;
+                var guardada = ConfigService.Atual.SavesR4Fulldex;
+                if (!string.IsNullOrEmpty(guardada) && File.Exists(Path.Combine(guardada, "Pokemon Fulldex.exe")) && Directory.Exists(Path.Combine(guardada, "saves"))) return Path.Combine(guardada, "saves");
+                if (DateTime.Now < _semFulldexAte) return null;
+                var achada = AcharPrograma("Pokemon Fulldex.exe", "pokemon-ds-wide");
+                if (achada == null) _semFulldexAte = DateTime.Now.AddMinutes(10);
+                if (achada == null || !Directory.Exists(Path.Combine(achada, "saves"))) return null;
+                ConfigService.Atual.SavesR4Fulldex = achada; ConfigService.Salvar(true);
+                return Path.Combine(achada, "saves");
+            }
+        }
+
+        /// <summary>Pastas onde o melonDS separado guarda os saves: a escolhida nas opções dele (SaveFilePath) ou ao lado das ROMs (as pastas de ROM que ele lembra).</summary>
+        public static List<string> PastasMelonDs()
+        {
+            var r = new List<string>();
+            var teste = Environment.GetEnvironmentVariable("GMH_SAVESR4_MELONDS_TESTE");
+            var tomls = new List<string>();
+            if (!string.IsNullOrEmpty(teste)) tomls.Add(Path.Combine(teste, "melonDS.toml"));
+            else
+            {
+                tomls.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "melonDS", "melonDS.toml"));
+                var exe = !string.IsNullOrEmpty(ConfigService.Atual.SavesR4MelonDs) && File.Exists(Path.Combine(ConfigService.Atual.SavesR4MelonDs, "melonDS.exe")) ? ConfigService.Atual.SavesR4MelonDs : DateTime.Now < _semMelonAte ? null : AcharPrograma("melonDS.exe", "melonds");
+                if (exe == null) _semMelonAte = DateTime.Now.AddMinutes(10);
+                if (exe != null)
+                {
+                    if (ConfigService.Atual.SavesR4MelonDs != exe) { ConfigService.Atual.SavesR4MelonDs = exe; ConfigService.Salvar(true); }
+                    tomls.Add(Path.Combine(exe, "portable", "melonDS.toml"));
+                    tomls.Add(Path.Combine(exe, "melonDS.toml"));
+                }
+            }
+            foreach (var t in tomls.Where(File.Exists))
+            {
+                try
+                {
+                    foreach (var linha in File.ReadAllLines(t))
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(linha, @"^\s*(SaveFilePath|LastROMFolder)\s*=\s*""(.*)""\s*$");
+                        if (m.Success && m.Groups[2].Value.Length > 0) r.Add(m.Groups[2].Value.Replace("\\\\", "\\").Replace('/', '\\'));
+                        var rec = System.Text.RegularExpressions.Regex.Match(linha, @"""([A-Za-z]:[\\/][^""]+\.nds)""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (rec.Success) r.Add(Path.GetDirectoryName(rec.Groups[1].Value.Replace("\\\\", "\\").Replace('/', '\\')));
+                    }
+                }
+                catch { }
+            }
+            return r.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+        }
+
+        /// <summary>Procura um programa portátil em lugares comuns (até 3 pastas de fundo). Devolve a pasta dele.</summary>
+        private static string AcharPrograma(string exe, string dica)
+        {
+            var raizes = new List<string>();
+            foreach (var d in DriveInfo.GetDrives())
+                try { if (d.DriveType == DriveType.Fixed && d.IsReady) { raizes.Add(Path.Combine(d.RootDirectory.FullName, "ports")); raizes.Add(Path.Combine(d.RootDirectory.FullName, "Games")); raizes.Add(Path.Combine(d.RootDirectory.FullName, "Emuladores")); } } catch { }
+            var casa = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            raizes.AddRange(new[] { Path.Combine(casa, "Downloads"), Path.Combine(casa, "Documents"), Path.Combine(casa, "Desktop"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) });
+            foreach (var raiz in raizes.Where(Directory.Exists))
+            {
+                var achado = Procurar(raiz, exe, dica, 0);
+                if (achado != null) return achado;
+            }
+            return null;
+        }
+
+        private static string Procurar(string pasta, string exe, string dica, int nivel)
+        {
+            try
+            {
+                if (File.Exists(Path.Combine(pasta, exe))) return pasta;
+                if (nivel >= 3) return null;
+                // em Program Files e afins só entra nas pastas com o nome do programa (são muitas)
+                var subs = Directory.GetDirectories(pasta);
+                if (subs.Length > 60) subs = subs.Where(s => Path.GetFileName(s).Contains(dica, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(s).Contains(Path.GetFileNameWithoutExtension(exe).Split(' ')[0], StringComparison.OrdinalIgnoreCase)).ToArray();
+                foreach (var s in subs)
+                {
+                    var n = Path.GetFileName(s);
+                    if (n.StartsWith('.') || n.StartsWith('$') || n.Equals("node_modules", StringComparison.OrdinalIgnoreCase)) continue;
+                    var r = Procurar(s, exe, dica, nivel + 1);
+                    if (r != null) return r;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        /// <summary>Nome que o Fulldex dá ao save de cada jogo oficial (os hacks e traduções ficam com "hack-&lt;nome da ROM&gt;", e esses aparecem pelos arquivos que já existem).</summary>
+        private static string NomeFulldex(string nome)
+        {
+            var n = " " + string.Join(" ", Palavras(nome + " x")) + " ";
+            (string chave, string arquivo)[] jogos =
+            {
+                (" black 2 ", "black2"), (" white 2 ", "white2"), (" black2 ", "black2"), (" white2 ", "white2"), (" heartgold ", "heartgold"), (" soulsilver ", "soulsilver"),
+                (" platinum ", "platinum"), (" diamond ", "diamond"), (" pearl ", "pearl"), (" black ", "black"), (" white ", "white"), (" emerald ", "emerald"),
+                (" firered ", "firered"), (" fire red ", "firered"), (" leafgreen ", "leafgreen"), (" leaf green ", "leafgreen"), (" ruby ", "ruby"), (" sapphire ", "sapphire"),
+            };
+            foreach (var (chave, arquivo) in jogos) if (n.Contains(chave)) return arquivo + ".sav";
+            return null;
+        }
+
+        /// <summary>Saves do PC que podem ser deste jogo (mais parecidos primeiro): Pokémon Fulldex, melonDS separado e RetroArch; e os arquivos novos que dá para criar.</summary>
         public static List<Sugestao> Sugestoes(Save s)
         {
             var r = new List<Sugestao>();
-            var ra = PastaRetroArch;
-            if (ra == null) return r;
             var palavras = Palavras(s.Nome);
             var achados = new List<(int nota, Sugestao sug)>();
-            foreach (var pasta in s.Gba ? PastasGba : PastasDs)
+            void Olhar(string dir, string rotulo, Func<string, bool> serve)
             {
-                var dir = Path.Combine(ra, pasta);
-                if (!Directory.Exists(dir)) continue;
-                foreach (var f in Directory.EnumerateFiles(dir))
+                if (dir == null || !Directory.Exists(dir)) return;
+                try
                 {
-                    var ext = Path.GetExtension(f).ToLowerInvariant();
-                    if (ext is not (".sav" or ".srm" or ".dsv")) continue;
-                    var nota = Palavras(Path.GetFileNameWithoutExtension(f)).Count(palavras.Contains);
-                    if (nota > 0) achados.Add((nota, new Sugestao { Caminho = f, Rotulo = $"{pasta}\\{Path.GetFileName(f)}" }));
+                    foreach (var f in Directory.EnumerateFiles(dir))
+                    {
+                        if (!serve(Path.GetExtension(f).ToLowerInvariant())) continue;
+                        var nota = Palavras(Path.GetFileNameWithoutExtension(f)).Count(palavras.Contains);
+                        var fulldex = NomeFulldex(s.Nome);
+                        if (fulldex != null && Path.GetFileName(f).Equals(fulldex, StringComparison.OrdinalIgnoreCase)) nota += 2;
+                        if (nota > 0) achados.Add((nota, new Sugestao { Caminho = f, Rotulo = $"{rotulo}\\{Path.GetFileName(f)}" }));
+                    }
                 }
+                catch { }
             }
-            r.AddRange(achados.OrderByDescending(a => a.nota).ThenBy(a => a.sug.Rotulo, StringComparer.CurrentCultureIgnoreCase).Take(8).Select(a => a.sug));
-            var novo = Path.Combine(ra, s.Gba ? "mGBA" : "melonDS", s.Nome + (s.Gba ? ".srm" : ".sav"));
-            if (!File.Exists(novo)) r.Add(new Sugestao { Caminho = novo, Rotulo = $"Novo: {(s.Gba ? "mGBA" : "melonDS")}\\{Path.GetFileName(novo)}", Novo = true });
+            var fd = PastaFulldex;
+            Olhar(fd, "Fulldex", e => e == ".sav");
+            foreach (var m in PastasMelonDs()) if (!s.Gba) Olhar(m, "melonDS (" + Path.GetFileName(m.TrimEnd('\\')) + ")", e => e == ".sav");
+            var ra = PastaRetroArch;
+            if (ra != null) foreach (var pasta in s.Gba ? PastasGba : PastasDs) Olhar(Path.Combine(ra, pasta), "RetroArch\\" + pasta, e => e is ".sav" or ".srm" or ".dsv");
+            r.AddRange(achados.OrderByDescending(a => a.nota).ThenBy(a => a.sug.Rotulo, StringComparer.CurrentCultureIgnoreCase).Take(10).Select(a => a.sug));
+
+            // arquivos novos
+            void Novo(string caminho, string rotulo) { if (!File.Exists(caminho) && !r.Any(x => x.Caminho.Equals(caminho, StringComparison.OrdinalIgnoreCase))) r.Add(new Sugestao { Caminho = caminho, Rotulo = "Novo: " + rotulo, Novo = true }); }
+            if (fd != null && NomeFulldex(s.Nome) is { } nf) Novo(Path.Combine(fd, nf), "Fulldex\\" + nf);
+            if (ra != null) Novo(Path.Combine(ra, s.Gba ? "mGBA" : "melonDS", s.Nome + (s.Gba ? ".srm" : ".sav")), $"RetroArch\\{(s.Gba ? "mGBA" : "melonDS")}\\{s.Nome}{(s.Gba ? ".srm" : ".sav")}");
             return r;
         }
 
         private static HashSet<string> Palavras(string nome) =>
-            System.Text.RegularExpressions.Regex.Split(nome.ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(p => p.Length > 1 && p is not ("version" or "the" or "usa" or "eur" or "rev")).ToHashSet();
+            System.Text.RegularExpressions.Regex.Split(nome.ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(p => p.Length > 0 && p is not ("version" or "the" or "usa" or "eur" or "rev" or "pokemon" or "pokémon" or "hack" or "x" or "sav")).ToHashSet();
 
-        /// <summary>O save puro (sem o rodapé do DeSmuME).</summary>
+        /// <summary>O save puro: sem o rodapé do DeSmuME (.dsv) e sem os 16 bytes de relógio que o mGBA põe no fim de saves de GBA (o Fulldex usa o mGBA).</summary>
         private static byte[] Puro(string arquivo, out byte[] rodape)
         {
             var b = File.ReadAllBytes(arquivo);
             rodape = null;
-            if (!Path.GetExtension(arquivo).Equals(".dsv", StringComparison.OrdinalIgnoreCase)) return b;
+            if (!Path.GetExtension(arquivo).Equals(".dsv", StringComparison.OrdinalIgnoreCase))
+            {
+                if (b.Length > 1024 && b.Length % 1024 == 16) { rodape = b[^16..]; return b[..^16]; }
+                return b;
+            }
             if (b.Length <= RodapeDsv || Encoding.ASCII.GetString(b, b.Length - 16, 16) != "|-DESMUME SAVE-|" || Encoding.ASCII.GetString(b, b.Length - RodapeDsv, 8) != "|<--Snip")
                 throw new IOException("o arquivo .dsv não tem o rodapé do DeSmuME");
             rodape = b[^RodapeDsv..];
@@ -530,6 +654,7 @@ namespace GameModeHub.Services
                     else
                     {
                         if (Path.GetExtension(l.Destino).Equals(".dsv", StringComparison.OrdinalIgnoreCase)) return (false, "Para um save .dsv (DeSmuME), abra o jogo uma vez no emulador antes, para o arquivo existir.");
+                        if (s.Gba && l.Destino.StartsWith(PastaFulldex ?? "?", StringComparison.OrdinalIgnoreCase)) return (false, "Para um jogo de GBA no Fulldex, abra o jogo uma vez nele antes, para o arquivo existir com o formato dele.");
                         novo = cartao;
                         Directory.CreateDirectory(Path.GetDirectoryName(l.Destino));
                     }

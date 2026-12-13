@@ -3,10 +3,11 @@
 //  Aba "Saves do R4" da tela Sincronizar na nuvem (3.4.42, so na Padrao, montada em codigo).
 //  Cartoes: CARTAO DO R4 (achado sozinho quando o microSD entra no leitor; botao Copiar para o PC), SAVES NO CARTAO (cada save com a pasta,
 //  avisos de em branco e de mesmo nome em duas pastas, "Voltar uma copia" e "Ligar ao PC"), JOGAR TAMBEM NO PC (3.4.43: mandar ao cartao o que mudou no PC e levar ao PC o que mudou no 3DS),
-//  COPIAS NO PC. As regras ficam em Services/SavesR4Service.cs.
+//  COPIAS NO PC. 3.4.44: as sugestoes de "Ligar ao PC" incluem o Pokemon Fulldex e o melonDS separado (calculadas fora da tela). As regras ficam em Services/SavesR4Service.cs.
 // ======================================================================================================
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -44,6 +45,8 @@ namespace GameModeHub.Views
                 var cartao = SavesR4Service.Cartoes().FirstOrDefault();
                 var leitura = cartao == null ? null : await Task.Run(() => SavesR4Service.Listar(cartao.Raiz));
                 var copias = await Task.Run(SavesR4Service.Copias);
+                _sugestoes = leitura == null ? new() : await Task.Run(() => leitura.Saves.ToDictionary(s => s.Rel, s => SavesR4Service.Sugestoes(s), StringComparer.OrdinalIgnoreCase));
+                _fulldex = await Task.Run(() => SavesR4Service.PastaFulldex);
                 _situacoes = leitura == null ? new() : await Task.Run(() => leitura.Saves
                     .Select(s => (s, l: SavesR4Service.Ligacao(s.Rel))).Where(x => x.l != null)
                     .ToDictionary(x => x.s.Rel, x => SavesR4Service.Comparar(x.s, x.l), StringComparer.OrdinalIgnoreCase));
@@ -81,6 +84,8 @@ namespace GameModeHub.Views
 
         // ================= cartão <-> PC (3.4.43) =================
         private System.Collections.Generic.Dictionary<string, SavesR4Service.Situacao> _situacoes = new();
+        private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<SavesR4Service.Sugestao>> _sugestoes = new();
+        private string _fulldex;
 
         private void MontarPc(SavesR4Service.Cartao c)
         {
@@ -90,8 +95,9 @@ namespace GameModeHub.Views
             if (ligados.Count == 0)
             {
                 p.Children.Add(Peca.Forte("Nenhum save ligado ao PC ainda.", 14));
-                p.Children.Add(Peca.Sub("Na lista abaixo, aperte “🔗 Ligar ao PC” no save de um jogo e escolha o save dele no RetroArch (o mesmo que vai para o Switch pela aba RetroArch). Depois, o que você jogar no PC volta para o cartão por um botão aqui, e o que jogar no 3DS vai para o PC.", new Thickness(0, 4, 0, 0)));
-                if (SavesR4Service.PastaRetroArch == null) p.Children.Add(Peca.Sub("⚠ Não achei a pasta de saves do RetroArch. Ligue-a na aba RetroArch, ou escolha o arquivo do save na hora de ligar.", new Thickness(0, 4, 0, 0)));
+                p.Children.Add(Peca.Sub("Na lista abaixo, aperte “🔗 Ligar ao PC” no save de um jogo e escolha o save dele no PC: no Pokémon Fulldex (os Pokémon), no melonDS ou no RetroArch. O app acha esses programas sozinho. Depois, o que você jogar no PC volta para o cartão por um botão aqui, e o que jogar no 3DS vai para o PC.", new Thickness(0, 4, 0, 0)));
+                if (_fulldex != null) p.Children.Add(Peca.Sub("✔ Pokémon Fulldex achado. Ele manda os saves dele para a nuvem sozinho (Google Drive), então o save do R4 que for para ele chega aos outros aparelhos em que o Fulldex usa a mesma conta.", new Thickness(0, 4, 0, 0)));
+                p.Children.Add(Peca.Sub("Se um programa não for achado, use “Escolher o arquivo do save” na hora de ligar.", new Thickness(0, 4, 0, 0)));
                 Children.Add(Peca.Cartao(p));
                 return;
             }
@@ -109,7 +115,7 @@ namespace GameModeHub.Views
             if (paraCartao.Count > 0) botoes.Add(Peca.Botao($"⬆  Mandar ao cartão o que mudou no PC ({paraCartao.Count})", "BtnPrimario", () => Varios(c, paraCartao, true)));
             if (paraPc.Count > 0) botoes.Add(Peca.Botao($"⬇  Levar ao PC o que mudou no 3DS ({paraPc.Count})", paraCartao.Count > 0 ? "BtnSecundario" : "BtnPrimario", () => Varios(c, paraPc, false)));
             if (botoes.Count > 0) p.Children.Add(Botoes(botoes.ToArray()));
-            p.Children.Add(Peca.Sub("Feche o RetroArch antes. Antes de trocar, o save antigo (do cartão ou do PC) fica guardado, e save em branco nunca passa por cima de save com conteúdo.", new Thickness(0, 4, 0, 0)));
+            p.Children.Add(Peca.Sub("Feche o jogo antes (Fulldex, melonDS ou RetroArch). Antes de trocar, o save antigo (do cartão ou do PC) fica guardado, e save em branco nunca passa por cima de save com conteúdo.", new Thickness(0, 4, 0, 0)));
             Children.Add(Peca.Cartao(p));
         }
 
@@ -156,7 +162,7 @@ namespace GameModeHub.Views
             var b = Peca.Botao(ligado ? "🔗" : "🔗  Ligar ao PC", ligado ? "BtnIcone" : "BtnSecundario", () => { });
             b.ToolTip = ligado ? "Trocar ou desligar o save do PC" : "Escolher o save deste jogo no PC (RetroArch)";
             var menu = new ContextMenu();
-            foreach (var g in SavesR4Service.Sugestoes(s))
+            foreach (var g in _sugestoes.TryGetValue(s.Rel, out var sg) ? sg : new())
             {
                 var item = new MenuItem { Header = g.Rotulo.Replace("_", "__") };
                 item.Click += (a, e) => Ligar(s, g.Caminho, g.Novo);
@@ -173,13 +179,15 @@ namespace GameModeHub.Views
                 menu.Items.Add(desligar);
             }
             b.ContextMenu = menu;
-            b.Click += (a, e) => { menu.PlacementTarget = b; menu.IsOpen = true; };
+            b.Click += (a, e) => { menu.PlacementTarget = b; menu.IsOpen = true; Log.Info($"Saves R4: menu de ligar de {s.Rel}: " + string.Join(" | ", menu.Items.OfType<MenuItem>().Select(m => m.Header))); };
             return b;
         }
 
         private void Ligar(SavesR4Service.Save s, string destino, bool novo)
         {
-            var aviso = novo ? $"\n\nO arquivo ainda não existe: ele vai ser criado quando você levar o save ao PC. O nome precisa ser igual ao da ROM no PC e no Switch (sem o .nds/.gba); se não for, use “Escolher o arquivo do save”." : "";
+            var fulldex = ConfigService.Atual.SavesR4Fulldex.Length > 0 && destino.StartsWith(ConfigService.Atual.SavesR4Fulldex, StringComparison.OrdinalIgnoreCase)
+                ? "\n\nO Fulldex manda este save para a nuvem dele. Depois de trocar, se ele perguntar qual save manter ao abrir, escolha o deste PC." : "";
+            var aviso = fulldex + (novo ? $"\n\nO arquivo ainda não existe: ele vai ser criado quando você levar o save ao PC. O nome precisa ser igual ao da ROM no PC e no Switch (sem o .nds/.gba); se não for, use “Escolher o arquivo do save”." : "");
             if (MessageBox.Show(_dono, $"Ligar o save “{s.Nome}” ({s.Pasta}) a este save do PC?\n\n{destino}{aviso}\n\nNada é copiado agora.", AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             SavesR4Service.Ligar(s.Rel, destino);
             Atualizar();
@@ -297,7 +305,10 @@ namespace GameModeHub.Views
         private static string Curto(string caminho)
         {
             var ra = SavesR4Service.PastaRetroArch;
-            return ra != null && caminho.StartsWith(ra.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? "RetroArch\\saves\\" + caminho.Substring(ra.TrimEnd('\\').Length + 1) : caminho;
+            if (ra != null && caminho.StartsWith(ra.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return "RetroArch\\saves\\" + caminho.Substring(ra.TrimEnd('\\').Length + 1);
+            var fd = ConfigService.Atual.SavesR4Fulldex;
+            if (fd.Length > 0 && caminho.StartsWith(Path.Combine(fd, "saves") + "\\", StringComparison.OrdinalIgnoreCase)) return "Fulldex\\saves\\" + Path.GetFileName(caminho);
+            return caminho;
         }
 
         private static string Tamanho(long b) => b >= 1024L * 1024 * 1024 ? $"{b / 1073741824.0:0.0} GB" : b >= 1024 * 1024 ? $"{b / 1048576.0:0.0} MB" : b >= 1024 ? $"{b / 1024.0:0.#} KB" : $"{b} B";

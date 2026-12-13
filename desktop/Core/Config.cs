@@ -64,6 +64,9 @@ namespace GameModeHub.Core
         public string RetroArchPastaStates { get; set; } = "";
         /// <summary>3.4.43: saves do cartão R4 ligados a um save do PC (RetroArch ou outro emulador). Ver Services/SavesR4Service.cs.</summary>
         public List<SavesR4Ligacao> SavesR4Ligacoes { get; set; } = new();
+        /// <summary>3.4.44: pasta do Pokémon Fulldex e do melonDS separado (achadas sozinhas e lembradas aqui).</summary>
+        public string SavesR4Fulldex { get; set; } = "";
+        public string SavesR4MelonDs { get; set; } = "";
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10
