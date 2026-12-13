@@ -123,6 +123,8 @@ namespace GameModeSync
         public bool ProcurarAtualizacao { get; set; } = true;
         /// <summary>Fechar a janela deixa o app rodando perto do relógio (o automático continua).</summary>
         public bool FecharMinimiza { get; set; } = true;
+        /// <summary>Sincronizar o jogo assim que o emulador dele (Processos) fechar, e avisar se abrir com save mais novo na nuvem.</summary>
+        public bool SincronizarAoFechar { get; set; } = true;
         /// <summary>Última vez que "Procurar jogos neste PC" rodou, e quantos achou.</summary>
         public DateTime? UltimaProcuraUtc { get; set; }
         public int AchadosNaUltimaProcura { get; set; }
@@ -141,6 +143,8 @@ namespace GameModeSync
         public DateTime? UltimaSyncUtc { get; set; }
         /// <summary>Cópias de segurança só deste jogo (null = o padrão do aparelho).</summary>
         public int? Copias { get; set; }
+        /// <summary>"normal" (ou null), "soEnviar" (backup deste aparelho: nunca baixa) ou "soBaixar" (só recebe: nunca envia).</summary>
+        public string Modo { get; set; }
     }
 
     internal static class Json

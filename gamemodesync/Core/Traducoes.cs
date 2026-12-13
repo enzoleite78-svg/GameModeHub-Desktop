@@ -530,6 +530,43 @@ namespace GameModeSync
             A("Não está neste aparelho (nada a conferir aqui).", "Not on this device (nothing to check here).", "No está en este dispositivo (nada que revisar aquí).");
             A("Sincronizado agora", "Synced now", "Sincronizado ahora");
 
+            // ---------- 0.6: mais seguro ----------
+            A("Vai juntar", "Will merge", "Se combinará");
+            A("Manual: precisa juntar", "Manual: needs merge", "Manual: hay que combinar");
+            A("Mudou aqui e em {0}, mas em arquivos DIFERENTES: vai juntar os dois sozinho (com cópia antes).", "Changed here and on {0}, but in DIFFERENT files: both will be merged automatically (with a backup first).", "Cambió aquí y en {0}, pero en archivos DISTINTOS: se combinarán solos (con copia antes).");
+            A("Juntou: trouxe {0} arquivo(s) de {1}, manteve os daqui e enviou o resultado como versão nova.", "Merged: brought {0} file(s) from {1}, kept the ones here and uploaded the result as a new version.", "Combinado: trajo {0} archivo(s) de {1}, mantuvo los de aquí y subió el resultado como versión nueva.");
+            A("\"{0}\": juntou {1} arquivo(s) que mudaram em {2} com os que mudaram aqui", "\"{0}\": merged {1} file(s) changed on {2} with the ones changed here", "\"{0}\": combinó {1} archivo(s) que cambiaron en {2} con los que cambiaron aquí");
+            A("juntou com o de outro aparelho", "merged with another device's", "combinado con el de otro dispositivo");
+            A("antes de juntar", "before merging", "antes de combinar");
+            A("Save estranho: confira", "Odd save: check it", "Partida extraña: revísala");
+            A("O save ficou muito menor que antes (de {0} para {1}).", "The save got much smaller than before (from {0} to {1}).", "La partida quedó mucho más pequeña que antes (de {0} a {1}).");
+            A("Sumiram muitos arquivos do save (de {0} para {1}).", "Many save files disappeared (from {0} to {1}).", "Desaparecieron muchos archivos de la partida (de {0} a {1}).");
+            A("Por segurança não enviei sozinho. Se estiver certo, use \"Enviar mesmo assim\".", "For safety I didn't upload it automatically. If it's right, use \"Upload anyway\".", "Por seguridad no lo subí solo. Si está bien, usa \"Subir de todos modos\".");
+            A("Enviar mesmo assim", "Upload anyway", "Subir de todos modos");
+            A("\"{0}\": {1}", "\"{0}\": {1}", "\"{0}\": {1}");
+            A("Como este aparelho sincroniza este jogo:", "How this device syncs this game:", "Cómo sincroniza este dispositivo este juego:");
+            A("Enviar e baixar (normal)", "Upload and download (normal)", "Subir y descargar (normal)");
+            A("Só enviar (backup deste aparelho)", "Upload only (backup of this device)", "Solo subir (copia de este dispositivo)");
+            A("Só baixar (este aparelho só recebe)", "Download only (this device only receives)", "Solo descargar (este dispositivo solo recibe)");
+            A("Só enviar: nunca baixa (bom para guardar o save de um aparelho). Só baixar: nunca envia; antes de trocar, o save daqui vai para as cópias.",
+              "Upload only: never downloads (good for backing up a device's save). Download only: never uploads; before replacing, the save here goes to the backups.",
+              "Solo subir: nunca descarga (bueno para guardar la partida de un dispositivo). Solo descargar: nunca sube; antes de reemplazar, la partida de aquí va a las copias.");
+            A("Só baixar: as mudanças deste aparelho não são enviadas.", "Download only: this device's changes aren't uploaded.", "Solo descargar: los cambios de este dispositivo no se suben.");
+            A("Só baixar: o save daqui é guardado numa cópia antes.", "Download only: the save here is kept in a backup first.", "Solo descargar: la partida de aquí se guarda antes en una copia.");
+            A("Só enviar: este aparelho não baixa da nuvem.", "Upload only: this device doesn't download from the cloud.", "Solo subir: este dispositivo no descarga de la nube.");
+            A("Só enviar: o save daqui vai por cima do da nuvem (o outro continua nas versões).", "Upload only: the save here replaces the cloud's (the other one stays in the versions).", "Solo subir: la partida de aquí reemplaza la de la nube (la otra sigue en las versiones).");
+            A("Sincronizar o jogo assim que o emulador fechar (e avisar se ele abrir com save mais novo na nuvem)", "Sync the game as soon as the emulator closes (and warn if it opens with a newer save in the cloud)", "Sincronizar el juego en cuanto se cierre el emulador (y avisar si se abre con una partida más nueva en la nube)");
+            A("O {0} abriu, mas a nuvem tem um save mais novo de \"{1}\". Feche o emulador, espere sincronizar e abra de novo.", "{0} opened, but the cloud has a newer save of \"{1}\". Close the emulator, wait for the sync and open it again.", "{0} se abrió, pero la nube tiene una partida más nueva de \"{1}\". Cierra el emulador, espera a que se sincronice y ábrelo de nuevo.");
+            A("Sincronizado ao fechar o emulador.", "Synced when the emulator closed.", "Sincronizado al cerrar el emulador.");
+            A("\"{0}\": sincronizado ao fechar o emulador. {1}", "\"{0}\": synced when the emulator closed. {1}", "\"{0}\": sincronizado al cerrar el emulador. {1}");
+            A("Não aparece há {0} dias: se não usa mais este aparelho, dá para tirar da lista.", "Not seen for {0} days: if you don't use this device anymore, you can remove it from the list.", "No aparece hace {0} días: si ya no usas este dispositivo, puedes quitarlo de la lista.");
+            A("Tirar da lista…", "Remove from list…", "Quitar de la lista…");
+            A("Tirar \"{0}\" da lista de aparelhos?\n\nSó some da lista e das pastas dos jogos. Nenhum save nem versão é apagado. Se esse aparelho abrir o GameModeSync de novo, ele volta.",
+              "Remove \"{0}\" from the device list?\n\nIt only disappears from the list and from the games' folders. No save or version is deleted. If that device opens GameModeSync again, it comes back.",
+              "¿Quitar \"{0}\" de la lista de dispositivos?\n\nSolo desaparece de la lista y de las carpetas de los juegos. No se borra ninguna partida ni versión. Si ese dispositivo vuelve a abrir GameModeSync, regresa.");
+            A("Este aparelho não pode ser tirado daqui.", "This device can't be removed from here.", "Este dispositivo no se puede quitar desde aquí.");
+            A("Aparelho tirado da lista: {0}", "Device removed from the list: {0}", "Dispositivo quitado de la lista: {0}");
+
             // ---------- login do Google ----------
             A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
             A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");

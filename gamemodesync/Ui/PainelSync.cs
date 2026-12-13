@@ -39,7 +39,10 @@ namespace GameModeSync.Ui
         StackPanel _abas;
         StackPanel _faixaVersao;
 
-        readonly DispatcherTimer _relogio = new(), _segundos = new();
+        readonly DispatcherTimer _relogio = new(), _segundos = new(), _vigia = new();
+        /// <summary>Emulador de cada jogo estava aberto na última olhada? (para "sincronizar ao fechar")</summary>
+        readonly Dictionary<string, bool> _emuAberto = new();
+        DateTime _ultimoAnuncio = DateTime.UtcNow;
         readonly HashSet<string> _ocupados = new();
         string _textoNuvem = "";
         IDisposable _dono;
@@ -75,6 +78,9 @@ namespace GameModeSync.Ui
             _segundos.Interval = TimeSpan.FromSeconds(1);
             _segundos.Tick += (_, _) => AtualizarTextoAuto();
             _segundos.Start();
+            _vigia.Interval = TimeSpan.FromSeconds(5);
+            _vigia.Tick += (_, _) => VigiarEmuladores();
+            _vigia.Start();
             Loaded += async (_, _) => { Estilo.BarraDeTitulo(Dono); await Atualizar(); };
             // só depois que a tela começa a rodar (assim a resposta volta para a tela, mesmo com a janela escondida)
             Dispatcher.BeginInvoke(new Action(() => _ = ProcurarAtualizacaoSozinho()));
@@ -83,7 +89,7 @@ namespace GameModeSync.Ui
         /// <summary>Quem hospeda chama ao fechar: para o automático e solta a trava de dono.</summary>
         public void Fechar()
         {
-            _relogio.Stop(); _segundos.Stop();
+            _relogio.Stop(); _segundos.Stop(); _vigia.Stop();
             _dono?.Dispose(); _dono = null;
         }
 
@@ -213,6 +219,20 @@ namespace GameModeSync.Ui
                 info.Children.Add(Estilo.Txt($"{a.Sistema} · {a.Programa} · " + L.F("visto pela última vez {0}", L.Ha(a.VistoUtc)) + $" ({L.Data(a.VistoUtc.ToLocalTime())})", 12, Estilo.Fraco));
                 if (Motor.EstaDesatualizado(a)) info.Children.Add(Estilo.Txt("⚠ " + L.T("Este aparelho está com o GameModeSync mais velho: ele não sincroniza até atualizar."), 12, Estilo.Amarelo));
                 else if (Motor.EhMaisNovo(a)) info.Children.Add(Estilo.Txt("⚠ " + L.T("Este aparelho tem o GameModeSync mais novo: atualize ESTE aparelho para voltar a sincronizar."), 12, Estilo.Vermelho));
+                if (!este && DateTime.UtcNow - a.VistoUtc > TimeSpan.FromDays(7))
+                    info.Children.Add(Estilo.Txt("⚠ " + L.F("Não aparece há {0} dias: se não usa mais este aparelho, dá para tirar da lista.", (int)(DateTime.UtcNow - a.VistoUtc).TotalDays), 12, Estilo.Amarelo));
+                if (!este)
+                {
+                    var tirar = Estilo.Botao(L.T("Tirar da lista…"), async () =>
+                    {
+                        if (!Estilo.Perguntar(Dono, a.Nome ?? a.Id, L.F("Tirar \"{0}\" da lista de aparelhos?\n\nSó some da lista e das pastas dos jogos. Nenhum save nem versão é apagado. Se esse aparelho abrir o GameModeSync de novo, ele volta.", a.Nome ?? a.Id))) return;
+                        var erro = await Motor.EsquecerAparelhoAsync(a.Id);
+                        if (erro != null) Estilo.Avisar(Dono, a.Nome ?? a.Id, erro, true);
+                        AbrirAba(Aba.Aparelhos);
+                    });
+                    tirar.VerticalAlignment = VerticalAlignment.Center;
+                    DockPanel.SetDock(tirar, Dock.Right); linha.Children.Add(tirar);
+                }
                 linha.Children.Add(info);
                 lista.Children.Add(Estilo.Caixa(linha));
             }
@@ -283,6 +303,9 @@ namespace GameModeSync.Ui
                 }
                 if (Host.Notificar != null)
                 {
+                    var sf = Estilo.Marcar(L.T("Sincronizar o jogo assim que o emulador fechar (e avisar se ele abrir com save mais novo na nuvem)"), e.SincronizarAoFechar);
+                    AoMudar(sf, v => Ambiente.Mudar(s => s.SincronizarAoFechar = v));
+                    ini.Children.Add(sf);
                     var a = Estilo.Marcar(L.T("Avisar com notificação do Windows quando um jogo não sincronizar ou der conflito"), e.AvisarProblemas);
                     AoMudar(a, v => Ambiente.Mudar(s => s.AvisarProblemas = v));
                     ini.Children.Add(a);
@@ -454,6 +477,7 @@ namespace GameModeSync.Ui
         {
             if (Motor == null) return;
             if (_dono == null) { _dono = Ambiente.TentarSerDono(); AtualizarTextoAuto(); }
+            if (DateTime.UtcNow - _ultimoAnuncio > TimeSpan.FromMinutes(30)) { _ultimoAnuncio = DateTime.UtcNow; _ = Motor.AnunciarAparelhoAsync().ContinueWith(_ => { }); }
             if (_dono != null && Ambiente.Estado.AutomaticoLigado && DateTime.Now >= _proximoCiclo && !_cicloRodando)
             {
                 _cicloRodando = true; AtualizarTextoAuto();
@@ -515,6 +539,49 @@ namespace GameModeSync.Ui
             finally { _atualizando = false; }
         }
 
+        // =============================== AO ABRIR / AO FECHAR O EMULADOR ===============================
+        /// <summary>
+        /// A cada 5 s olha os programas de cada jogo (Opções → "Programa do emulador"). Fechou → sincroniza na hora (sem esperar
+        /// o automático). Abriu com save mais novo na nuvem → avisa para fechar, sincronizar e abrir de novo. Só no processo
+        /// "dono" do automático e só nos jogos com automático ligado.
+        /// </summary>
+        void VigiarEmuladores()
+        {
+            if (Motor == null || _dono == null || !Ambiente.Estado.SincronizarAoFechar) return;
+            foreach (var l in Ambiente.Estado.Jogos.ToList())
+            {
+                if (l.Processos == null || l.Processos.Count == 0) continue;
+                var prog = Motor.EmuladorAberto(l);
+                bool agora = prog != null;
+                bool conhecido = _emuAberto.TryGetValue(l.Id, out var antes);
+                _emuAberto[l.Id] = agora;
+                if (!conhecido || antes == agora) continue;   // primeira olhada ou nada mudou
+                var est = _ultimos?.FirstOrDefault(x => x.Id == l.Id);
+                if (est?.Nuvem?.Automatico == false) continue;
+                if (agora)
+                {
+                    if (est?.Situacao is Situacao.Baixar or Situacao.Conflito or Situacao.Juntar)
+                        try { Host?.Notificar?.Invoke(est.Nome, L.F("O {0} abriu, mas a nuvem tem um save mais novo de \"{1}\". Feche o emulador, espere sincronizar e abra de novo.", prog, est.Nome)); } catch { }
+                }
+                else _ = SincronizarAoFechar(l.Id, est?.Nome ?? l.Id);
+            }
+        }
+
+        async Task SincronizarAoFechar(string id, string nome)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4));   // o emulador termina de gravar
+            if (Motor == null || !_ocupados.Add(id)) return;
+            Resultado r;
+            try { r = await Motor.SincronizarAsync(id, Escolha.Auto, default, true); }
+            finally { _ocupados.Remove(id); }
+            if (r.Ok && r.Mensagem != L.T("Em dia."))
+            {
+                Ambiente.Registro.Info(L.F("\"{0}\": sincronizado ao fechar o emulador. {1}", nome, r.Mensagem));
+                try { Host?.Notificar?.Invoke(nome, "✔ " + L.T("Sincronizado ao fechar o emulador.") + " " + r.Mensagem); } catch { }
+            }
+            await Atualizar();
+        }
+
         // =============================== AVISOS ===============================
         /// <summary>Avisa (notificação do Windows) cada jogo com problema, UMA vez por problema; quando resolve, esquece.</summary>
         void ConferirProblemas(List<EstadoJogo> jogos)
@@ -523,8 +590,8 @@ namespace GameModeSync.Ui
             {
                 if (j.Local == null) { Esquecer(j.Id); continue; }
                 var falhou = Motor?.FalhaDe(j.Id);
-                string motivo = j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.SemPasta or Situacao.Erro ? j.Detalhe
-                              : falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar ? falhou : null;
+                string motivo = j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.SemPasta or Situacao.Erro or Situacao.Estranho ? j.Detalhe
+                              : falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Juntar ? falhou : null;
                 if (motivo == null) Esquecer(j.Id); else AvisarUma(j.Id, j.Nome, motivo);
             }
         }
@@ -617,16 +684,18 @@ namespace GameModeSync.Ui
         (string icone, Brush cor, string texto, bool gira) Selo(EstadoJogo j)
         {
             if (_ocupados.Contains(j.Id)) return (IGira, Estilo.Azul, L.T("Sincronizando…"), true);
-            if (Motor?.Bloqueio != null && j.Local != null && j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Conflito)
+            if (Motor?.Bloqueio != null && j.Local != null && j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Conflito or Situacao.Juntar)
                 return (IAviso, Estilo.Vermelho, L.T("App desatualizado"), false);
             var falhou = Motor?.FalhaDe(j.Id);
             bool auto = j.Nuvem?.Automatico ?? true;
             switch (j.Situacao)
             {
                 case Situacao.EmDia: return (ICerto, Estilo.Verde, L.T("Sincronizado"), false);
-                case Situacao.Enviar or Situacao.Baixar when falhou != null: return (IErro, Estilo.Vermelho, L.T("Não sincronizou"), false);
-                case Situacao.Enviar or Situacao.Baixar when !auto || !Ambiente.Estado.AutomaticoLigado:
-                    return (IMao, Estilo.Amarelo, j.Situacao == Situacao.Enviar ? L.T("Manual: precisa enviar") : L.T("Manual: precisa baixar"), false);
+                case Situacao.Enviar or Situacao.Baixar or Situacao.Juntar when falhou != null: return (IErro, Estilo.Vermelho, L.T("Não sincronizou"), false);
+                case Situacao.Enviar or Situacao.Baixar or Situacao.Juntar when !auto || !Ambiente.Estado.AutomaticoLigado:
+                    return (IMao, Estilo.Amarelo, j.Situacao == Situacao.Enviar ? L.T("Manual: precisa enviar") : j.Situacao == Situacao.Baixar ? L.T("Manual: precisa baixar") : L.T("Manual: precisa juntar"), false);
+                case Situacao.Juntar: return (IGira, Estilo.Azul, L.T("Vai juntar"), false);
+                case Situacao.Estranho: return (IAviso, Estilo.Amarelo, L.T("Save estranho: confira"), false);
                 case Situacao.Enviar: return (ISobe, Estilo.Azul, L.T("Vai enviar"), false);
                 case Situacao.Baixar: return (IDesce, Estilo.Azul, L.T("Vai baixar"), false);
                 case Situacao.Conflito: return (IAviso, Estilo.Amarelo, L.T("Conflito: escolha"), false);
@@ -647,7 +716,7 @@ namespace GameModeSync.Ui
             p.Children.Add(cab);
 
             var falhou = Motor?.FalhaDe(j.Id);
-            bool ruim = j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.Erro or Situacao.SemPasta;
+            bool ruim = j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.Erro or Situacao.SemPasta or Situacao.Estranho;
             var detalhe = falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar ? falhou : j.Detalhe;
             if (st == L.T("App desatualizado")) { detalhe = Motor.Bloqueio; ruim = true; }
             p.Children.Add(Estilo.Txt(detalhe, 12, ruim || (falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar) ? cor : Estilo.Fraco));
@@ -678,8 +747,13 @@ namespace GameModeSync.Ui
             }
             else if (j.Situacao == Situacao.PastaVazia)
                 botoes.Add(Estilo.Botao(L.T("Ficar com o da nuvem"), () => _ = Escolher(j, Escolha.FicarComNuvem), true));
+            else if (j.Situacao == Situacao.Estranho)
+            {
+                botoes.Add(Estilo.Botao(L.T("Enviar mesmo assim"), () => _ = Escolher(j, Escolha.FicarComEste), false, Estilo.Azul));
+                if (j.Nuvem?.Atual != null) botoes.Add(Estilo.Botao(L.T("Ficar com o da nuvem"), () => _ = Escolher(j, Escolha.FicarComNuvem), true));
+            }
             else if (j.Local != null && j.Situacao != Situacao.Erro)
-                botoes.Add(Estilo.Botao(L.T("Sincronizar agora"), () => _ = Sincronizar(j.Id, j.Nome, Escolha.Auto), j.Situacao is Situacao.Enviar or Situacao.Baixar));
+                botoes.Add(Estilo.Botao(L.T("Sincronizar agora"), () => _ = Sincronizar(j.Id, j.Nome, Escolha.Auto), j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Juntar));
             if (j.Local != null) botoes.Add(Estilo.Botao("📂 " + L.T("Abrir pasta"), () => AbrirPasta(j.Local.Pasta)));
             if (j.Nuvem != null) botoes.Add(Estilo.Botao("📋 " + L.T("Detalhes…"), () => Detalhes(j)));
             botoes.Add(Estilo.Botao(L.T("Opções…"), () => Opcoes(j)));
@@ -747,7 +821,7 @@ namespace GameModeSync.Ui
                     { linhas.Add((j.Nome, IAviso, Estilo.Vermelho, L.T("App desatualizado") + ": " + bloq)); problemas++; continue; }
                     switch (j.Situacao)
                     {
-                        case Situacao.Enviar or Situacao.Baixar:
+                        case Situacao.Enviar or Situacao.Baixar or Situacao.Juntar:
                             _ocupados.Add(j.Id); await Atualizar();
                             Resultado r;
                             try { r = await Motor.SincronizarAsync(j.Id); }
@@ -895,6 +969,8 @@ namespace GameModeSync.Ui
                 "conflito-dois" => L.T("conflito: guardou os dois"),
                 "nuvem-mais-nova" => L.T("a nuvem tinha um save mais novo"),
                 "copia-local" => L.T("voltou uma cópia de segurança"),
+                "juntou" => L.T("juntou com o de outro aparelho"),
+                "antes-de-juntar" => L.T("antes de juntar"),
                 "antes-de-baixar" => L.T("antes de baixar"),
                 "conflito" => L.T("conflito (nunca é apagada sozinha)"),
                 "antes-de-voltar" => L.T("antes de voltar uma versão"),
@@ -943,11 +1019,11 @@ namespace GameModeSync.Ui
                     est.Children.Add(Estilo.Txt(L.F("Enviado por último por {0}, {1} ({2})", quem, L.Ha(a.QuandoUtc), L.Data(a.QuandoUtc.ToLocalTime()))
                         + (string.IsNullOrEmpty(a.Motivo) ? "" : " · " + TextoMotivo(a.Motivo)) + " · " + (a.Automatico ? L.T("automático") : L.T("manual")), 13, Estilo.Fraco));
                 }
-                if (j.Local != null && j.Retrato?.Erro == null && j.Local.BaseArquivos != null && j.Situacao is Situacao.Enviar or Situacao.Conflito)
+                if (j.Local != null && j.Retrato?.Erro == null && j.Local.BaseArquivos != null && j.Situacao is Situacao.Enviar or Situacao.Conflito or Situacao.Juntar or Situacao.Estranho)
                     est.Children.Add(Estilo.Txt(L.T("O que mudou neste aparelho desde a última sincronização:") + "\n" + ResumoDiferenca(j.Local.BaseArquivos, j.Retrato.Arquivos), 12, Estilo.Fraco));
                 var botoes = new List<UIElement>();
-                if (j.Local != null && j.Situacao is not (Situacao.Conflito or Situacao.Erro or Situacao.PastaVazia))
-                    botoes.Add(Estilo.Botao(L.T("Sincronizar agora"), async () => { await Sincronizar(j.Id, j.Nome, Escolha.Auto); await Recarregar(); }, j.Situacao is Situacao.Enviar or Situacao.Baixar));
+                if (j.Local != null && j.Situacao is not (Situacao.Conflito or Situacao.Erro or Situacao.PastaVazia or Situacao.Estranho))
+                    botoes.Add(Estilo.Botao(L.T("Sincronizar agora"), async () => { await Sincronizar(j.Id, j.Nome, Escolha.Auto); await Recarregar(); }, j.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Juntar));
                 botoes.Add(Estilo.Botao("⟳ " + L.T("Conferir de novo"), () => _ = Recarregar()));
                 if (j.Local != null) botoes.Add(Estilo.Botao("📂 " + L.T("Abrir pasta"), () => AbrirPasta(j.Local.Pasta)));
                 botoes.Add(Estilo.Botao(L.T("Opções…"), () => { w.Close(); Opcoes(j); }));
@@ -1420,12 +1496,24 @@ namespace GameModeSync.Ui
             p.Children.Add(auto);
             TextBox procs = null;
             TextBox copiasJogo = null;
+            string modo = j.Local?.Modo;
             if (j.Local != null)
             {
                 p.Children.Add(Estilo.Txt(L.T("Programa do emulador neste aparelho (com ele aberto não troca o save; separe por vírgula):"), 13));
                 procs = Estilo.Campo(string.Join(", ", j.Local.Processos ?? new())); p.Children.Add(procs);
                 p.Children.Add(Estilo.Txt(L.F("Cópias de segurança deste jogo neste aparelho (1 a 50; vazio = o padrão, {0}):", Math.Clamp(Ambiente.Estado.CopiasPorJogo, 1, 50)), 13));
                 copiasJogo = Estilo.Campo(j.Local.Copias?.ToString() ?? ""); copiasJogo.Width = 80; copiasJogo.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(copiasJogo);
+                p.Children.Add(Estilo.Txt(L.T("Como este aparelho sincroniza este jogo:"), 13));
+                var modos = new WrapPanel { Margin = new Thickness(0, 6, 0, 4) };
+                void MontarModos()
+                {
+                    modos.Children.Clear();
+                    foreach (var (cod, nome) in new[] { ((string)null, L.T("Enviar e baixar (normal)")), ("soEnviar", L.T("Só enviar (backup deste aparelho)")), ("soBaixar", L.T("Só baixar (este aparelho só recebe)")) })
+                        modos.Children.Add(Estilo.Opcao(nome, modo == cod, () => { modo = cod; MontarModos(); }));
+                }
+                MontarModos();
+                p.Children.Add(modos);
+                p.Children.Add(Estilo.Txt(L.T("Só enviar: nunca baixa (bom para guardar o save de um aparelho). Só baixar: nunca envia; antes de trocar, o save daqui vai para as cópias."), 12, Estilo.Fraco));
             }
             Window w = null;
             var botoes = new List<UIElement>
@@ -1445,6 +1533,7 @@ namespace GameModeSync.Ui
                     }
                     if (procs != null) Motor.TrocarProcessos(j.Id, procs.Text.Split(','));
                     if (copiasJogo != null) Motor.TrocarCopias(j.Id, copias);
+                    if (j.Local != null) Motor.TrocarModo(j.Id, modo);
                     w.Close(); await Atualizar();
                 }, true),
             };

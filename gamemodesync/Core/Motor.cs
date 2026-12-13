@@ -27,7 +27,7 @@ using System.Threading.Tasks;
 
 namespace GameModeSync
 {
-    public enum Situacao { EmDia, Enviar, Baixar, Conflito, PastaVazia, SemSave, SemPasta, NaoLigado, Erro }
+    public enum Situacao { EmDia, Enviar, Baixar, Conflito, PastaVazia, SemSave, SemPasta, NaoLigado, Erro, Juntar, Estranho }
     public enum Escolha { Auto, FicarComEste, FicarComNuvem, GuardarOsDois }
 
     public sealed class EstadoJogo
@@ -213,9 +213,65 @@ namespace GameModeSync
                 return (Situacao.PastaVazia, (r.Vazia ? L.T("A pasta deste aparelho ficou VAZIA, mas a nuvem tem save. Não vou enviar. Para trazer o da nuvem, use \"Ficar com o da nuvem\".") : L.T("Os arquivos deste aparelho ficaram EM BRANCO, mas a nuvem tem save. Não vou enviar. Para trazer o da nuvem, use \"Ficar com o da nuvem\"."))
                     );
             if (!localMudou && !nuvemMudou) return (Situacao.EmDia, L.T("Em dia."));
-            if (localMudou && !nuvemMudou) return (Situacao.Enviar, L.T("O save deste aparelho mudou."));
+            var estranho = localMudou ? SaveEstranho(l.BaseArquivos, r) : null;
+
+            switch (l.Modo)
+            {
+                case "soBaixar":   // este aparelho só recebe
+                    if (!nuvemMudou) return (Situacao.EmDia, L.T("Só baixar: as mudanças deste aparelho não são enviadas."));
+                    return (Situacao.Baixar, L.F("Tem save mais novo na nuvem (de {0}).", atual.NomeAparelho) + (localMudou ? " " + L.T("Só baixar: o save daqui é guardado numa cópia antes.") : ""));
+                case "soEnviar":   // backup deste aparelho: nunca baixa
+                    if (!localMudou) return (Situacao.EmDia, L.T("Só enviar: este aparelho não baixa da nuvem."));
+                    if (estranho != null) return (Situacao.Estranho, estranho);
+                    return (Situacao.Enviar, nuvemMudou ? L.T("Só enviar: o save daqui vai por cima do da nuvem (o outro continua nas versões).") : L.T("O save deste aparelho mudou."));
+            }
+
+            if (localMudou && !nuvemMudou) return estranho != null ? (Situacao.Estranho, estranho) : (Situacao.Enviar, L.T("O save deste aparelho mudou."));
             if (!localMudou) return (Situacao.Baixar, L.F("Tem save mais novo na nuvem (de {0}).", atual.NomeAparelho));
+            if (estranho == null && PodeJuntar(l.BaseArquivos, r.Arquivos, atual.Arquivos))
+                return (Situacao.Juntar, L.F("Mudou aqui e em {0}, mas em arquivos DIFERENTES: vai juntar os dois sozinho (com cópia antes).", atual.NomeAparelho));
             return (Situacao.Conflito, L.F("O save mudou AQUI e também na nuvem (em {0}). Escolha qual fica.", atual.NomeAparelho));
+        }
+
+        /// <summary>
+        /// Save ESTRANHO: ficou bem menor que na última sincronização (menos de 30% do tamanho, se tinha pelo menos 4 KB) ou
+        /// sumiu mais da metade dos arquivos (se tinha pelo menos 4). Pode ser corrupção ou jogo que apagou o save: aí nada é
+        /// enviado sozinho. Devolve a explicação ou null.
+        /// </summary>
+        public static string SaveEstranho(List<ArquivoInfo> antes, Retrato agora)
+        {
+            if (antes == null || antes.Count == 0 || agora?.Arquivos == null) return null;
+            long b = antes.Sum(x => x.Tamanho);
+            string fim = " " + L.T("Por segurança não enviei sozinho. Se estiver certo, use \"Enviar mesmo assim\".");
+            if (b >= 4096 && agora.Bytes < b * 0.3) return L.F("O save ficou muito menor que antes (de {0} para {1}).", Pastas.Tamanho(b), Pastas.Tamanho(agora.Bytes)) + fim;
+            if (antes.Count >= 4 && agora.Arquivos.Count * 2 < antes.Count) return L.F("Sumiram muitos arquivos do save (de {0} para {1}).", antes.Count, agora.Arquivos.Count) + fim;
+            return null;
+        }
+
+        /// <summary>
+        /// Os dois lados mudaram, mas arquivos DIFERENTES? (ex.: pasta inteira do Cemu: Zelda mudou no Deck e Mario no PC)
+        /// Mudou aqui = novo, diferente ou apagado em relação à base. Mudou na nuvem = novo ou diferente (sumir na nuvem não
+        /// conta: baixar nunca apaga). Arquivo igual nos dois lados não atrapalha.
+        /// </summary>
+        public static bool PodeJuntar(List<ArquivoInfo> base0, List<ArquivoInfo> local, List<ArquivoInfo> nuvem)
+        {
+            if (base0 == null) return false;
+            var aquiMudou = ArquivosMudados(base0, local, true);
+            var laMudou = ArquivosMudados(base0, nuvem, false);
+            if (aquiMudou.Count == 0 || laMudou.Count == 0) return false;
+            var l = local.ToDictionary(x => x.Caminho, x => x.Sha256, StringComparer.OrdinalIgnoreCase);
+            var n = nuvem.ToDictionary(x => x.Caminho, x => x.Sha256, StringComparer.OrdinalIgnoreCase);
+            return !aquiMudou.Where(laMudou.Contains).Any(p => !(l.TryGetValue(p, out var a) && n.TryGetValue(p, out var b) && a == b));
+        }
+
+        /// <summary>Caminhos que mudaram de "base" para "agora" (novos ou diferentes; com contarApagados, também os que sumiram).</summary>
+        static HashSet<string> ArquivosMudados(List<ArquivoInfo> base0, List<ArquivoInfo> agora, bool contarApagados)
+        {
+            var b = base0.GroupBy(x => x.Caminho, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Sha256, StringComparer.OrdinalIgnoreCase);
+            var r = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var a in agora) if (!b.TryGetValue(a.Caminho, out var s) || s != a.Sha256) r.Add(a.Caminho);
+            if (contarApagados) foreach (var p in b.Keys) if (!agora.Any(x => string.Equals(x.Caminho, p, StringComparison.OrdinalIgnoreCase))) r.Add(p);
+            return r;
         }
 
         // =============================== CADASTRO ===============================
@@ -317,6 +373,29 @@ namespace GameModeSync
             Reg.Info(L.F("Jogo {0} desligado deste aparelho (nada foi apagado)", id));
         }
 
+        /// <summary>Modo deste jogo NESTE aparelho: "normal", "soEnviar" ou "soBaixar".</summary>
+        public void TrocarModo(string id, string modo) =>
+            Ambiente.Mudar(s => { var j = s.Jogos.FirstOrDefault(x => x.Id == id); if (j != null) j.Modo = modo is "soEnviar" or "soBaixar" ? modo : null; });
+
+        /// <summary>
+        /// Tira da nuvem um aparelho que não é mais usado: o arquivo dele em aparelhos/ e as pastas dele nos jogos. Os saves e
+        /// as versões ficam. Se o aparelho voltar a abrir o GameModeSync, ele aparece de novo.
+        /// </summary>
+        public async Task<string> EsquecerAparelhoAsync(string aparelhoId)
+        {
+            if (aparelhoId == EsteAparelho) return L.T("Este aparelho não pode ser tirado daqui.");
+            try
+            {
+                await Provedor.ApagarAsync($"aparelhos/{aparelhoId}.json");
+                foreach (var j in await JogosDaNuvemAsync())
+                    if (await Provedor.LerAsync($"jogos/{j.Id}/locais/{aparelhoId}.json") != null) await Provedor.ApagarAsync($"jogos/{j.Id}/locais/{aparelhoId}.json");
+            }
+            catch (Exception ex) { return L.F("Não consegui ler a nuvem: {0}", ex.Message); }
+            _bloqueio = default;
+            Reg.Info(L.F("Aparelho tirado da lista: {0}", aparelhoId));
+            return null;
+        }
+
         public void TrocarProcessos(string id, IEnumerable<string> processos) =>
             Ambiente.Mudar(s => { var j = s.Jogos.FirstOrDefault(x => x.Id == id); if (j != null) j.Processos = processos.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList(); });
 
@@ -382,6 +461,8 @@ namespace GameModeSync
                         return new(true, L.T("Em dia."));
                     case Situacao.Enviar: return await EnviarAsync(l, n, et, false, ct, "mudou", automatico);
                     case Situacao.Baixar: return await BaixarAsync(l, n, n.Atual, "antes-de-baixar", false, null, ct, "nuvem-mais-nova", automatico);
+                    case Situacao.Juntar: return await JuntarAsync(l, n, et, ct, automatico);
+                    case Situacao.Estranho: Reg.Erro(L.F("\"{0}\": {1}", n.Nome, det)); return new(false, det);
                     case Situacao.Conflito: Reg.Erro(L.F("\"{0}\": conflito, esperando você escolher", n.Nome)); return new(false, det);
                     default: return Falha(n, det);
                 }
@@ -524,6 +605,52 @@ namespace GameModeSync
                 return new(true, L.F("Baixado da nuvem (versão {0}, de {1}).", v.Numero, v.NomeAparelho) + (copia != null ? " " + L.T("O save anterior foi guardado.") : ""));
             }
             finally { try { Directory.Delete(temp, true); } catch { } }
+        }
+
+        /// <summary>
+        /// JUNTAR: os dois lados mudaram arquivos diferentes. Guarda cópia da pasta, traz da nuvem SÓ os arquivos que mudaram
+        /// lá (conferidos pelo SHA-256), mantém os que mudaram aqui e envia o resultado como versão nova para todos.
+        /// </summary>
+        async Task<Resultado> JuntarAsync(JogoLocal l, JogoNuvem n, string et, CancellationToken ct, bool automatico)
+        {
+            var aberto = EmuladorAberto(l);
+            if (aberto != null) return Falha(n, L.F("Feche o {0} antes: com ele aberto o save seria sobrescrito quando ele fechar.", aberto));
+            var v = n.Atual;
+            var temp = Path.Combine(Ambiente.PastaTemp, Guid.NewGuid().ToString("N"));
+            int trazidos;
+            try
+            {
+                Directory.CreateDirectory(temp);
+                var zip = Path.Combine(temp, "v.zip"); var ext = Path.Combine(temp, "x");
+                await Provedor.BaixarArquivoAsync($"jogos/{n.Id}/{v.Zip}", zip, ct);
+                var erroZip = await Task.Run(() => ExtrairConferindo(zip, ext, v), ct);
+                if (erroZip != null) return Falha(n, L.F("RECUSEI baixar: {0} O save deste aparelho não foi mexido.", erroZip));
+                var r = await Task.Run(() => Pastas.Olhar(l.Pasta), ct);
+                if (r.Erro != null) return Falha(n, r.Erro);
+                if (!PodeJuntar(l.BaseArquivos, r.Arquivos, v.Arquivos))   // mudou de novo enquanto baixava
+                    return new(false, L.F("O save mudou AQUI e também na nuvem (em {0}). Escolha qual fica.", v.NomeAparelho));
+                var trazer = ArquivosMudados(l.BaseArquivos, v.Arquivos, false).ToList();
+                await Task.Run(() =>
+                {
+                    Backup(l, n.Nome, "antes-de-juntar");
+                    foreach (var p in trazer)
+                    {
+                        var a = v.Arquivos.First(x => string.Equals(x.Caminho, p, StringComparison.OrdinalIgnoreCase));
+                        var de = Pastas.Dentro(ext, a.Caminho);
+                        var para = Pastas.Dentro(l.Pasta, a.Caminho);
+                        Directory.CreateDirectory(Path.GetDirectoryName(para));
+                        var tmp = para + ".gms-tmp";
+                        File.Copy(de, tmp, true);
+                        File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(de));
+                        File.Move(tmp, para, true);
+                    }
+                }, ct);
+                trazidos = trazer.Count;
+            }
+            finally { try { Directory.Delete(temp, true); } catch { } }
+            Reg.Info(L.F("\"{0}\": juntou {1} arquivo(s) que mudaram em {2} com os que mudaram aqui", n.Nome, trazidos, v.NomeAparelho));
+            var e = await EnviarAsync(l, n, et, false, ct, "juntou", automatico);
+            return e.Ok ? new(true, L.F("Juntou: trouxe {0} arquivo(s) de {1}, manteve os daqui e enviou o resultado como versão nova.", trazidos, v.NomeAparelho)) : e;
         }
 
         /// <summary>Extrai o zip conferindo que bate com o manifesto (mesmos arquivos, tamanho e SHA-256). null = tudo certo.</summary>
@@ -747,8 +874,8 @@ namespace GameModeSync
                     var (n, _) = await LerJogoAsync(l.Id);
                     if (n == null || !n.Automatico) continue;
                     var e = await Task.Run(() => Avaliar(n, l), ct);
-                    if (e.Situacao == Situacao.Baixar && EmuladorAberto(l) != null) continue;   // espera fechar
-                    if (e.Situacao is Situacao.Enviar or Situacao.Baixar)
+                    if (e.Situacao is Situacao.Baixar or Situacao.Juntar && EmuladorAberto(l) != null) continue;   // espera fechar
+                    if (e.Situacao is Situacao.Enviar or Situacao.Baixar or Situacao.Juntar)
                     {
                         var r = await SincronizarAsync(l.Id, Escolha.Auto, ct, true);
                         if (r.Ok) feitos++;

@@ -49,6 +49,7 @@ static class Program
             ProcurarJogosTeste();
             await DetalhesTeste();
             await VersaoTeste();
+            await MaisSeguroTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -118,9 +119,9 @@ static class Program
         Escrever(deck.Saves, "mario.srm", "save do Deck 3");
         await deck.M.SincronizarAsync(id);
         var r = await pc.M.SincronizarAsync(id);
-        Conferir(!r.Ok && (await Sit(pc, id)) == Situacao.Conflito, "PC com arquivo novo + nuvem mudou = conflito (não apaga nada)");
-        Conferir((await pc.M.SincronizarAsync(id, Escolha.FicarComNuvem)).Ok && Ler(pc.Saves, "so-no-pc.txt") == "extra" && Ler(pc.Saves, "mario.srm") == "save do Deck 3",
-            "Ficar com o da nuvem: traz o save e mantém o arquivo que só existe aqui");
+        Conferir(r.Ok && Ler(pc.Saves, "so-no-pc.txt") == "extra" && Ler(pc.Saves, "mario.srm") == "save do Deck 3", "PC com arquivo novo + nuvem mudou OUTRO arquivo = junta os dois (0.6), sem apagar nada");
+        await deck.M.SincronizarAsync(id);
+        Conferir(Ler(deck.Saves, "so-no-pc.txt") == "extra" && Ler(deck.Saves, "mario.srm") == "save do Deck 3", "…e o resultado junto chega ao outro aparelho");
     }
 
     static async Task Conflito()
@@ -277,6 +278,59 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[15] 0.6: juntar sozinho, save estranho, só enviar / só baixar, tirar aparelho velho.</summary>
+    static async Task MaisSeguroTeste()
+    {
+        Console.WriteLine("\n[15] Mais seguro (0.6)");
+        var (pc, deck, _) = Montar();
+        // pasta inteira de um emulador: Zelda e Mario
+        Escrever(pc.Saves, Path.Combine("zelda", "save.dat"), "zelda 1"); Escrever(pc.Saves, Path.Combine("mario", "save.dat"), "mario 1");
+        var (id, _) = await pc.M.CriarJogoAsync("Cemu (pasta inteira)", pc.Saves); await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        Escrever(deck.Saves, Path.Combine("zelda", "save.dat"), "zelda jogou no deck"); await deck.M.SincronizarAsync(id);
+        Escrever(pc.Saves, Path.Combine("mario", "save.dat"), "mario jogou no pc");
+        Conferir(await Sit(pc, id) == Situacao.Juntar, "Zelda mudou no Deck e Mario no PC: situação \"vai juntar\" (não é conflito)");
+        Conferir(await pc.M.CicloAutomaticoAsync() == 1, "O automático junta sozinho");
+        Conferir(Ler(pc.Saves, Path.Combine("zelda", "save.dat")) == "zelda jogou no deck" && Ler(pc.Saves, Path.Combine("mario", "save.dat")) == "mario jogou no pc", "PC ficou com os DOIS saves novos");
+        await deck.M.SincronizarAsync(id);
+        Conferir(Ler(deck.Saves, Path.Combine("zelda", "save.dat")) == "zelda jogou no deck" && Ler(deck.Saves, Path.Combine("mario", "save.dat")) == "mario jogou no pc", "Deck recebeu o resultado junto");
+        Conferir(pc.M.CopiasLocais(id).Any(c => c.Motivo == "antes-de-juntar") && (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id).Atual.Motivo == "juntou", "Antes de juntar guardou cópia; a versão nova diz \"juntou\"");
+        // mesmo jogo nos dois = conflito
+        Escrever(deck.Saves, Path.Combine("zelda", "save.dat"), "zelda deck 2"); await deck.M.SincronizarAsync(id);
+        Escrever(pc.Saves, Path.Combine("zelda", "save.dat"), "zelda pc 2");
+        Conferir(await Sit(pc, id) == Situacao.Conflito, "O MESMO arquivo mudou nos dois: continua perguntando (conflito)");
+        await pc.M.SincronizarAsync(id, Escolha.FicarComNuvem);
+
+        // save estranho: encolheu muito
+        var grande = new string('x', 20000);
+        Escrever(pc.Saves, Path.Combine("mario", "save.dat"), grande); await pc.M.SincronizarAsync(id);
+        Escrever(pc.Saves, Path.Combine("mario", "save.dat"), "x"); Escrever(pc.Saves, Path.Combine("zelda", "save.dat"), "y");
+        Conferir(await Sit(pc, id) == Situacao.Estranho, "Save que encolheu muito: \"save estranho\"");
+        var nAntes = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id).Atual.Numero;
+        var r = await pc.M.SincronizarAsync(id);
+        Conferir(!r.Ok && (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id).Atual.Numero == nAntes, "Save estranho não é enviado sozinho");
+        Conferir((await pc.M.SincronizarAsync(id, Escolha.FicarComEste)).Ok, "\"Enviar mesmo assim\" envia");
+
+        // só enviar / só baixar
+        await deck.M.SincronizarAsync(id, Escolha.FicarComNuvem);
+        deck.M.TrocarModo(id, "soEnviar");
+        Escrever(pc.Saves, Path.Combine("mario", "save.dat"), "pc manda"); await pc.M.SincronizarAsync(id);
+        Conferir(await Sit(deck, id) == Situacao.EmDia && (await deck.M.SincronizarAsync(id)).Ok && Ler(deck.Saves, Path.Combine("mario", "save.dat")) == "x", "Só enviar: o Deck não baixa o que veio do PC");
+        Escrever(deck.Saves, Path.Combine("zelda", "save.dat"), "deck backup");
+        Conferir(await Sit(deck, id) == Situacao.Enviar && (await deck.M.SincronizarAsync(id)).Ok, "Só enviar: mudou no Deck = envia (mesmo com a nuvem mudada)");
+        deck.M.TrocarModo(id, "soBaixar");
+        Escrever(deck.Saves, Path.Combine("zelda", "save.dat"), "deck mexeu");
+        Conferir(await Sit(deck, id) == Situacao.EmDia, "Só baixar: mudou no Deck = não envia");
+        Escrever(pc.Saves, Path.Combine("zelda", "save.dat"), "pc de novo"); await pc.M.SincronizarAsync(id, Escolha.FicarComEste);
+        Conferir((await deck.M.SincronizarAsync(id)).Ok && Ler(deck.Saves, Path.Combine("zelda", "save.dat")) == "pc de novo" && deck.M.CopiasLocais(id).Count > 0, "Só baixar: baixa o da nuvem, guardando cópia do daqui");
+
+        // tirar aparelho velho
+        await pc.M.AnunciarAparelhoAsync(); await deck.M.AnunciarAparelhoAsync();
+        var idDeck = deck.M.Ambiente.Estado.Aparelho;
+        Conferir(await pc.M.EsquecerAparelhoAsync(idDeck) == null && !(await pc.M.AparelhosAsync()).Any(a => a.Id == idDeck) && !(await pc.M.LocaisAsync(id)).Any(x => x.Aparelho == idDeck), "Tirar aparelho velho: some da lista e das pastas dos jogos");
+        Conferir((await pc.M.JogosDaNuvemAsync()).Any(x => x.Id == id) && await pc.M.EsquecerAparelhoAsync(pc.M.Ambiente.Estado.Aparelho) != null, "…sem apagar jogo nem versão, e não deixa tirar o próprio aparelho");
     }
 
     /// <summary>[14] App desatualizado: aparelho com versão mais velha não sincroniza.</summary>
