@@ -52,7 +52,7 @@ Views/                   telas e janelas montadas em código ou XAML
 | `UpdateService` | botão Atualizar: consulta a release, baixa, confere SHA-256, troca o `.exe` |
 | `Saves3dsService` | ponte de saves do **3DS** (ver seção 5) |
 | `SavesSwitchService` | ponte de saves do **Switch** (ver seção 5.1) |
-| `SavesR4Service` | saves do **cartão R4** (DS e GBA) pelo leitor de cartão do PC: copia conferindo por SHA-256, marca saves em branco, devolve ao cartão com backup antes |
+| `SavesR4Service` | saves do **cartão R4** (DS e GBA) pelo leitor de cartão do PC: copia conferindo por SHA-256, marca saves em branco, devolve ao cartão com backup antes; liga cada save a um save do PC (RetroArch) e vê quem mudou (3.4.43) |
 | `SaudeSavesService` | confere as pastas dos jogos do **EmuSync** (só leitura) para a tela "Saúde dos saves" |
 | `NuvemService` | aba "Jogos" da tela **Sincronizar na nuvem** (`Views/NuvemView.cs`): lista os jogos e aparelhos do EmuSync, sincronizar agora (recusa enviar pasta vazia/em branco por cima de save na nuvem), automático e nome (PUT sempre com o jogo inteiro) |
 | `RetroArchNuvemService` + `Server/RetroArchDav.cs` | aba **RetroArch** da nuvem: servidor WebDAV mínimo em `/retroarch/` (mesma porta do servidor do celular) para a *Cloud Sync* do RetroArch (Switch, Steam Deck, outros PCs). Login Basic ou Digest; cópia antes de trocar/apagar em `backups-retroarch`; recusa save em branco por cima de save com conteúdo. Desde a 3.4.31, `saves/` e `states/` podem apontar para as pastas do RetroArch do PC, e o `manifest.server` é montado na hora (MD5 dos arquivos reais; arquivo sumido nunca vira apagar no aparelho) |

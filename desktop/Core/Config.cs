@@ -62,6 +62,8 @@ namespace GameModeHub.Core
         public string RetroArchPastaSaves { get; set; } = "";
         /// <summary>3.4.31: "states/" do servidor aponta para esta pasta. "" = dentro de RetroArchPasta.</summary>
         public string RetroArchPastaStates { get; set; } = "";
+        /// <summary>3.4.43: saves do cartão R4 ligados a um save do PC (RetroArch ou outro emulador). Ver Services/SavesR4Service.cs.</summary>
+        public List<SavesR4Ligacao> SavesR4Ligacoes { get; set; } = new();
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10
@@ -195,6 +197,14 @@ namespace GameModeHub.Core
     {
         public string Nome { get; set; } = "";
         public bool Duas { get; set; }
+    }
+
+    /// <summary>3.4.43: um save do cartão R4 (Rel = caminho no cartão) ligado a um arquivo de save do PC. Base = "miolo" do save na última vez que os dois ficaram iguais.</summary>
+    public class SavesR4Ligacao
+    {
+        public string Rel { get; set; } = "";
+        public string Destino { get; set; } = "";
+        public string Base { get; set; } = "";
     }
 
     public class DispositivoPareado

@@ -10,14 +10,17 @@
 //       Se nada mudou desde a ultima copia, nao cria outra. O app nunca apaga copias.
 //    4. DEVOLVER AO CARTAO: um save de uma copia volta para o mesmo caminho no cartao. Recusa save em branco. Antes, o save que esta no cartao vai para saves-r4\backup\<data>\
 //       (conferido); grava num arquivo temporario no cartao, confere, troca e confere de novo; se der errado, poe o antigo de volta.
-//  Teste sem cartao de verdade: GMH_SAVESR4_TESTE=<pasta que faz o papel do microSD>. Tela: Views/SavesR4View.cs.
+//    5. LIGAR AO PC (3.4.43): cada save do cartao pode ser ligado a um save do PC (normalmente o RetroArch, o mesmo do Switch). O app ve quem mudou e leva ou manda (regras na secao "ligar ao save do PC").
+//  Teste sem cartao de verdade: GMH_SAVESR4_TESTE=<pasta que faz o papel do microSD>; GMH_SAVESR4_PC_TESTE=<pasta que faz o papel de RetroArch\saves>. Tela: Views/SavesR4View.cs.
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using GameModeHub.Core;
 
@@ -261,49 +264,319 @@ namespace GameModeHub.Services
                 if (o.Item.Branco) return (false, "Esse save está em branco: não coloco no cartão.");
                 var origem = o.Arquivo;
                 if (!File.Exists(origem)) return (false, "A cópia sumiu do PC.");
-                var (shaOrigem, branco) = Ler(origem);
-                if (branco) return (false, "Esse save está em branco: não coloco no cartão.");
-                if (shaOrigem != o.Item.Sha) return (false, "A cópia guardada no PC não bate com a conferência dela (pode ter sido mexida). Não usei.");
-                var destino = Dentro(c.Raiz, o.Item.Rel);
-                if (destino == null) return (false, "Caminho estranho no cartão.");
-                if (!Directory.Exists(Path.GetDirectoryName(destino))) return (false, $"A pasta {Path.GetDirectoryName(o.Item.Rel.Replace('/', '\\'))} não existe mais no cartão.");
-                if (Livre(c.Raiz) < o.Item.Bytes * 2 + 65536) return (false, "O cartão está quase cheio.");
+                var novo = File.ReadAllBytes(origem);
+                if (Convert.ToHexString(SHA256.HashData(novo)) != o.Item.Sha) return (false, "A cópia guardada no PC não bate com a conferência dela (pode ter sido mexida). Não usei.");
+                var r = GravarNoCartao(c, o.Item.Rel, novo, $"cópia {o.Copia.Id}");
+                return r;
+            }
+        }
 
-                // 1. o save que está no cartão vai para o backup (conferido)
-                string backup = null;
-                if (File.Exists(destino))
+        /// <summary>Grava um save no cartão com segurança: recusa em branco, guarda antes o que estava lá (conferido), grava ao lado, confere, troca, confere de novo.</summary>
+        private static (bool ok, string texto) GravarNoCartao(Cartao c, string rel, byte[] novo, string deOnde)
+        {
+            if (FimUtil(novo) == 0) return (false, "Esse save está em branco: não coloco no cartão.");
+            var shaNovo = Convert.ToHexString(SHA256.HashData(novo));
+            var destino = Dentro(c.Raiz, rel);
+            if (destino == null) return (false, "Caminho estranho no cartão.");
+            if (!Directory.Exists(Path.GetDirectoryName(destino))) return (false, $"A pasta {Path.GetDirectoryName(rel.Replace('/', '\\'))} não existe mais no cartão.");
+            if (Livre(c.Raiz) < novo.Length * 2L + 65536) return (false, "O cartão está quase cheio.");
+
+            // 1. o save que está no cartão vai para o backup (conferido)
+            string backup = null;
+            if (File.Exists(destino))
+            {
+                var (shaAtual, brancoAtual) = Ler(destino);
+                if (shaAtual == shaNovo) return (true, "O cartão já tem exatamente esse save.");
+                Directory.CreateDirectory(PastaBackups);
+                var pasta = PastaComData(PastaBackups, out _);
+                backup = Dentro(Path.Combine(pasta, "dados"), rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                File.Copy(destino, backup, false);
+                if (Sha(backup) != shaAtual) return (false, "Não consegui guardar o save que estava no cartão. Nada foi trocado.");
+                var info = new Info { Cartao = c.Nome + " (antes de trocar)", Saves = { new ItemInfo { Rel = rel, Sha = shaAtual, Bytes = new FileInfo(destino).Length, Branco = brancoAtual } } };
+                File.WriteAllText(Path.Combine(pasta, "info.json"), JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true }));
+            }
+
+            // 2. grava ao lado, confere, troca, confere de novo
+            var temp = destino + ".gmh-novo";
+            try
+            {
+                File.WriteAllBytes(temp, novo);
+                if (Sha(temp) != shaNovo) throw new IOException("o arquivo gravado no cartão saiu diferente");
+                File.Copy(temp, destino, true);
+                if (Sha(destino) != shaNovo) throw new IOException("o save no cartão saiu diferente");
+                File.Delete(temp);
+                Log.Info($"Saves R4: gravado {rel} ({deOnde}) em {c.Nome}; antigo em {backup ?? "(não havia)"}");
+                return (true, "Save colocado no cartão e conferido." + (backup != null ? " O que estava lá ficou guardado no PC." : ""));
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Gravar save no cartão R4", ex);
+                try { if (backup != null) File.Copy(backup, destino, true); else if (File.Exists(destino) && Sha(destino) != shaNovo) File.Delete(destino); } catch { }
+                try { File.Delete(temp); } catch { }
+                return (false, "Não consegui gravar no cartão: " + ex.Message + (backup != null ? "\nO save antigo foi posto de volta (e também está guardado no PC)." : ""));
+            }
+        }
+
+        // ================= ligar ao save do PC (3.4.43) =================
+        //  Cada save do cartão pode ser ligado a UM arquivo de save do PC (normalmente o RetroArch, cuja pasta "saves" é a mesma que o Switch usa pela aba RetroArch).
+        //  Formatos: .sav e .srm são o save puro (iguais ao do R4); .dsv (DeSmuME) é o save puro + rodapé de 122 bytes, que é mantido.
+        //  O R4 guarda o save com 512 KB (completa com 00 ou FF); o emulador pode guardar menor (ex.: 8 KB). Dois saves são "iguais" se o começo bate e o resto do maior é só preenchimento.
+        //  Para saber quem mudou, a ligação guarda o miolo dos dois na última vez que ficaram iguais (Base = "miolo do cartão|miolo do PC"):
+        //    só o cartão mudou -> levar ao PC; só o PC mudou -> mandar ao cartão; os dois mudaram (ou nunca foram iguais) -> CONFLITO, a pessoa escolhe.
+        //  Nunca grava save em branco por cima de save com conteúdo. Nunca grava com o emulador aberto. Antes de trocar, guarda o antigo (PC: saves-r4\backup-pc; cartão: saves-r4\backup).
+
+        private const int RodapeDsv = 122;
+        private static readonly string[] PastasDs = { "melonDS", "melonDS DS", "DeSmuME", "DeSmuME 2015", "NooDS" };
+        private static readonly string[] PastasGba = { "mGBA", "gpSP", "VBA-M", "VBA Next", "Meteor", "Beetle GBA", "Beetle GBA (mednafen)" };
+        public static string PastaBackupsPc => Path.Combine(PastaBase, "backup-pc");
+
+        /// <summary>A pasta "saves" do RetroArch que o GameModeHub conhece (a do PC, se ligada na aba RetroArch). null = não há.</summary>
+        public static string PastaRetroArch
+        {
+            get
+            {
+                var teste = Environment.GetEnvironmentVariable("GMH_SAVESR4_PC_TESTE");
+                if (!string.IsNullOrEmpty(teste)) return teste;
+                try { var p = RetroArchNuvemService.PastaDe("saves"); return Directory.Exists(p) ? p : null; } catch { return null; }
+            }
+        }
+
+        public static bool EmuladorAberto()
+        {
+            foreach (var p in Process.GetProcesses())
+                using (p)
                 {
-                    var (shaAtual, brancoAtual) = Ler(destino);
-                    if (shaAtual == shaOrigem) return (true, "O cartão já tem exatamente esse save.");
-                    Directory.CreateDirectory(PastaBackups);
-                    var pasta = PastaComData(PastaBackups, out _);
-                    backup = Dentro(Path.Combine(pasta, "dados"), o.Item.Rel);
-                    Directory.CreateDirectory(Path.GetDirectoryName(backup));
-                    File.Copy(destino, backup, false);
-                    if (Sha(backup) != shaAtual) return (false, "Não consegui guardar o save que estava no cartão. Nada foi trocado.");
-                    var info = new Info { Cartao = c.Nome + " (antes de devolver)", Saves = { new ItemInfo { Rel = o.Item.Rel, Sha = shaAtual, Bytes = new FileInfo(destino).Length, Branco = brancoAtual } } };
-                    File.WriteAllText(Path.Combine(pasta, "info.json"), JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true }));
+                    try
+                    {
+                        var n = p.ProcessName.ToLowerInvariant();
+                        if (n == "retroarch" || n == "melonds" || n.StartsWith("desmume") || n == "mgba" || n.StartsWith("visualboyadvance") || n == "nocashgba" || n == "nogba") return true;
+                    }
+                    catch { }
                 }
+            return false;
+        }
 
-                // 2. grava ao lado, confere, troca, confere de novo
-                var temp = destino + ".gmh-novo";
+        public static SavesR4Ligacao Ligacao(string rel) => ConfigService.Atual.SavesR4Ligacoes.FirstOrDefault(l => l.Rel.Equals(rel, StringComparison.OrdinalIgnoreCase));
+
+        public static void Ligar(string rel, string destino)
+        {
+            ConfigService.Atual.SavesR4Ligacoes.RemoveAll(l => l.Rel.Equals(rel, StringComparison.OrdinalIgnoreCase));
+            ConfigService.Atual.SavesR4Ligacoes.Add(new SavesR4Ligacao { Rel = rel, Destino = destino });
+            ConfigService.Salvar(true);
+            Log.Info($"Saves R4: {rel} ligado a {destino}");
+        }
+
+        public static void Desligar(string rel)
+        {
+            ConfigService.Atual.SavesR4Ligacoes.RemoveAll(l => l.Rel.Equals(rel, StringComparison.OrdinalIgnoreCase));
+            ConfigService.Salvar(true);
+        }
+
+        public sealed class Sugestao { public string Caminho = "", Rotulo = ""; public bool Novo; }
+
+        /// <summary>Saves do RetroArch que podem ser deste jogo (mais parecidos primeiro) e o arquivo novo que dá para criar.</summary>
+        public static List<Sugestao> Sugestoes(Save s)
+        {
+            var r = new List<Sugestao>();
+            var ra = PastaRetroArch;
+            if (ra == null) return r;
+            var palavras = Palavras(s.Nome);
+            var achados = new List<(int nota, Sugestao sug)>();
+            foreach (var pasta in s.Gba ? PastasGba : PastasDs)
+            {
+                var dir = Path.Combine(ra, pasta);
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in Directory.EnumerateFiles(dir))
+                {
+                    var ext = Path.GetExtension(f).ToLowerInvariant();
+                    if (ext is not (".sav" or ".srm" or ".dsv")) continue;
+                    var nota = Palavras(Path.GetFileNameWithoutExtension(f)).Count(palavras.Contains);
+                    if (nota > 0) achados.Add((nota, new Sugestao { Caminho = f, Rotulo = $"{pasta}\\{Path.GetFileName(f)}" }));
+                }
+            }
+            r.AddRange(achados.OrderByDescending(a => a.nota).ThenBy(a => a.sug.Rotulo, StringComparer.CurrentCultureIgnoreCase).Take(8).Select(a => a.sug));
+            var novo = Path.Combine(ra, s.Gba ? "mGBA" : "melonDS", s.Nome + (s.Gba ? ".srm" : ".sav"));
+            if (!File.Exists(novo)) r.Add(new Sugestao { Caminho = novo, Rotulo = $"Novo: {(s.Gba ? "mGBA" : "melonDS")}\\{Path.GetFileName(novo)}", Novo = true });
+            return r;
+        }
+
+        private static HashSet<string> Palavras(string nome) =>
+            System.Text.RegularExpressions.Regex.Split(nome.ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(p => p.Length > 1 && p is not ("version" or "the" or "usa" or "eur" or "rev")).ToHashSet();
+
+        /// <summary>O save puro (sem o rodapé do DeSmuME).</summary>
+        private static byte[] Puro(string arquivo, out byte[] rodape)
+        {
+            var b = File.ReadAllBytes(arquivo);
+            rodape = null;
+            if (!Path.GetExtension(arquivo).Equals(".dsv", StringComparison.OrdinalIgnoreCase)) return b;
+            if (b.Length <= RodapeDsv || Encoding.ASCII.GetString(b, b.Length - 16, 16) != "|-DESMUME SAVE-|" || Encoding.ASCII.GetString(b, b.Length - RodapeDsv, 8) != "|<--Snip")
+                throw new IOException("o arquivo .dsv não tem o rodapé do DeSmuME");
+            rodape = b[^RodapeDsv..];
+            return b[..^RodapeDsv];
+        }
+
+        /// <summary>Onde acaba o conteúdo: o fim feito só de 00 (ou só de FF) é preenchimento. 0 = em branco.</summary>
+        private static int FimUtil(byte[] b)
+        {
+            if (b.Length == 0) return 0;
+            var f = b[^1];
+            if (f != 0x00 && f != 0xFF) return b.Length;
+            int i = b.Length;
+            while (i > 0 && b[i - 1] == f) i--;
+            return i;
+        }
+
+        private static string Miolo(byte[] b) => Convert.ToHexString(SHA256.HashData(b.AsSpan(0, FimUtil(b))));
+
+        /// <summary>Mesmo save? O começo igual e o resto do maior só preenchimento (00 ou FF).</summary>
+        private static bool Equivalentes(byte[] a, byte[] b)
+        {
+            var n = Math.Min(a.Length, b.Length);
+            if (!a.AsSpan(0, n).SequenceEqual(b.AsSpan(0, n))) return false;
+            var maior = a.Length > b.Length ? a : b;
+            if (maior.Length == n) return true;
+            var f = maior[n];
+            if (f != 0x00 && f != 0xFF) return false;
+            for (int i = n; i < maior.Length; i++) if (maior[i] != f) return false;
+            return true;
+        }
+
+        /// <summary>Muda o tamanho do save: corta só preenchimento, completa com o byte de preenchimento do destino.</summary>
+        private static byte[] Ajustar(byte[] dados, int tamanho, byte preencher)
+        {
+            if (dados.Length == tamanho) return dados;
+            if (dados.Length > tamanho)
+            {
+                if (FimUtil(dados) > tamanho) throw new IOException($"o save tem mais conteúdo ({FimUtil(dados)} bytes) do que cabe no outro arquivo ({tamanho} bytes): não parece ser o mesmo jogo");
+                var f = dados[tamanho];
+                for (int i = tamanho; i < dados.Length; i++) if (dados[i] != f) throw new IOException("o fim do save não é só preenchimento");
+                return dados[..tamanho];
+            }
+            var r = new byte[tamanho];
+            dados.CopyTo(r, 0);
+            for (int i = dados.Length; i < tamanho; i++) r[i] = preencher;
+            return r;
+        }
+
+        public sealed class Situacao
+        {
+            public Save Save; public SavesR4Ligacao Lig;
+            /// <summary>igual | parapc | paracartao | conflito | erro</summary>
+            public string Estado = "", Texto = "";
+        }
+
+        /// <summary>Compara o save do cartão com o do PC ligado a ele (só lê). Quando estão iguais, guarda isso como o novo ponto de partida.</summary>
+        public static Situacao Comparar(Save s, SavesR4Ligacao l)
+        {
+            var r = new Situacao { Save = s, Lig = l };
+            try
+            {
+                var cartao = File.ReadAllBytes(s.Caminho);
+                if (!File.Exists(l.Destino))
+                {
+                    if (FimUtil(cartao) == 0) { r.Estado = "igual"; r.Texto = "Os dois sem save ainda."; }
+                    else { r.Estado = "parapc"; r.Texto = "Ainda não está no PC."; }
+                    return r;
+                }
+                var pc = Puro(l.Destino, out _);
+                if (Equivalentes(cartao, pc))
+                {
+                    var b = Miolo(cartao) + "|" + Miolo(pc);
+                    if (l.Base != b) { l.Base = b; ConfigService.Salvar(true); }
+                    r.Estado = "igual"; r.Texto = "Igual no cartão e no PC.";
+                    return r;
+                }
+                bool cartaoBranco = FimUtil(cartao) == 0, pcBranco = FimUtil(pc) == 0;
+                var partes = (l.Base ?? "").Split('|');
+                bool mudouCartao = partes.Length != 2 || partes[0] != Miolo(cartao), mudouPc = partes.Length != 2 || partes[1] != Miolo(pc);
+                if (cartaoBranco && !pcBranco) { r.Estado = "paracartao"; r.Texto = "No cartão está em branco; o PC tem save."; }
+                else if (pcBranco && !cartaoBranco) { r.Estado = "parapc"; r.Texto = "No PC está em branco; o cartão tem save."; }
+                else if (mudouCartao && !mudouPc) { r.Estado = "parapc"; r.Texto = "Você jogou no 3DS: o cartão está mais novo."; }
+                else if (mudouPc && !mudouCartao) { r.Estado = "paracartao"; r.Texto = "Você jogou no PC: o PC está mais novo."; }
+                else { r.Estado = "conflito"; r.Texto = partes.Length == 2 ? "Mudou nos dois lugares. Escolha qual vale." : "Os dois são diferentes. Escolha qual vale."; }
+            }
+            catch (Exception ex) { r.Estado = "erro"; r.Texto = "Não consegui comparar: " + ex.Message; }
+            return r;
+        }
+
+        /// <summary>Cartão -> PC. O arquivo do PC fica no formato dele (tamanho e rodapé do DeSmuME); o antigo vai antes para saves-r4\backup-pc.</summary>
+        public static (bool ok, string texto) LevarAoPc(Save s, SavesR4Ligacao l)
+        {
+            lock (Trava)
+            {
+                if (EmuladorAberto()) return (false, "Feche o RetroArch (e outros emuladores de DS e GBA) antes: ele pode gravar por cima.");
+                var cartao = File.ReadAllBytes(s.Caminho);
+                if (FimUtil(cartao) == 0) return (false, "O save do cartão está em branco: não levo ao PC.");
+                byte[] novo;
+                string backup = null;
+                var ra = PastaRetroArch;
+                var travou = ra != null && l.Destino.StartsWith(ra, StringComparison.OrdinalIgnoreCase) && RetroArchNuvemService.Trava.Wait(TimeSpan.FromSeconds(30));
                 try
                 {
-                    File.Copy(origem, temp, true);
-                    if (Sha(temp) != shaOrigem) throw new IOException("o arquivo gravado no cartão saiu diferente");
-                    File.Copy(temp, destino, true);
-                    if (Sha(destino) != shaOrigem) throw new IOException("o save no cartão saiu diferente");
-                    File.Delete(temp);
-                    Log.Info($"Saves R4: devolvido {o.Item.Rel} (cópia {o.Copia.Id}) em {c.Nome}; antigo em {backup ?? "(não havia)"}");
-                    return (true, $"Save colocado no cartão e conferido." + (backup != null ? " O que estava lá ficou guardado no PC." : ""));
+                    if (File.Exists(l.Destino))
+                    {
+                        var pc = Puro(l.Destino, out var rodape);
+                        if (Equivalentes(cartao, pc)) return (true, "O PC já tem esse save.");
+                        novo = Ajustar(cartao, pc.Length, pc.Length > 0 ? pc[^1] : (byte)0xFF);
+                        if (rodape != null) novo = novo.Concat(rodape).ToArray();
+                        var pasta = PastaComData(PastaBackupsPc, out _);
+                        Directory.CreateDirectory(pasta);
+                        backup = Path.Combine(pasta, Path.GetFileName(l.Destino));
+                        File.Copy(l.Destino, backup, false);
+                        if (Sha(backup) != Sha(l.Destino)) return (false, "Não consegui guardar o save que estava no PC. Nada foi trocado.");
+                        File.WriteAllText(Path.Combine(pasta, "de-onde.txt"), l.Destino);
+                    }
+                    else
+                    {
+                        if (Path.GetExtension(l.Destino).Equals(".dsv", StringComparison.OrdinalIgnoreCase)) return (false, "Para um save .dsv (DeSmuME), abra o jogo uma vez no emulador antes, para o arquivo existir.");
+                        novo = cartao;
+                        Directory.CreateDirectory(Path.GetDirectoryName(l.Destino));
+                    }
+                    var temp = l.Destino + ".gmh.tmp";
+                    var shaNovo = Convert.ToHexString(SHA256.HashData(novo));
+                    try
+                    {
+                        File.WriteAllBytes(temp, novo);
+                        if (Sha(temp) != shaNovo) throw new IOException("o arquivo gravado no PC saiu diferente");
+                        File.Copy(temp, l.Destino, true);
+                        if (Sha(l.Destino) != shaNovo) throw new IOException("o save no PC saiu diferente");
+                        File.Delete(temp);
+                    }
+                    catch
+                    {
+                        try { if (backup != null) File.Copy(backup, l.Destino, true); else File.Delete(l.Destino); } catch { }
+                        try { File.Delete(temp); } catch { }
+                        throw;
+                    }
+                    l.Base = Miolo(cartao) + "|" + Miolo(Puro(l.Destino, out _)); ConfigService.Salvar(true);
+                    Log.Info($"Saves R4: {s.Rel} levado ao PC em {l.Destino}; antigo em {backup ?? "(não havia)"}");
+                    return (true, "Save levado ao PC e conferido." + (backup != null ? " O que estava lá ficou guardado." : ""));
                 }
-                catch (Exception ex)
+                catch (Exception ex) { Log.Error("Levar save do R4 ao PC", ex); return (false, "Não consegui levar ao PC: " + ex.Message); }
+                finally { if (travou) RetroArchNuvemService.Trava.Release(); }
+            }
+        }
+
+        /// <summary>PC -> cartão. O save fica no tamanho do arquivo do cartão (o R4 usa 512 KB); o que estava no cartão vai antes para saves-r4\backup.</summary>
+        public static (bool ok, string texto) MandarAoCartao(Cartao c, Save s, SavesR4Ligacao l)
+        {
+            lock (Trava)
+            {
+                if (EmuladorAberto()) return (false, "Feche o RetroArch (e outros emuladores de DS e GBA) antes: o save pode ainda não ter sido gravado.");
+                try
                 {
-                    Log.Error("Devolver save do R4", ex);
-                    try { if (backup != null) File.Copy(backup, destino, true); else if (File.Exists(destino) && Sha(destino) != shaOrigem) File.Delete(destino); } catch { }
-                    try { File.Delete(temp); } catch { }
-                    return (false, "Não consegui gravar no cartão: " + ex.Message + (backup != null ? "\nO save antigo foi posto de volta (e também está guardado no PC)." : ""));
+                    if (!File.Exists(l.Destino)) return (false, "O save do PC não existe mais.");
+                    var pc = Puro(l.Destino, out _);
+                    if (FimUtil(pc) == 0) return (false, "O save do PC está em branco: não mando ao cartão.");
+                    var atual = File.Exists(s.Caminho) ? File.ReadAllBytes(s.Caminho) : Array.Empty<byte>();
+                    if (Equivalentes(atual, pc)) return (true, "O cartão já tem esse save.");
+                    var novo = atual.Length > 0 ? Ajustar(pc, atual.Length, atual[^1] is 0x00 or 0xFF ? atual[^1] : (byte)0xFF) : pc;
+                    var r = GravarNoCartao(c, s.Rel, novo, "PC: " + l.Destino);
+                    if (r.ok) { l.Base = Miolo(novo) + "|" + Miolo(pc); ConfigService.Salvar(true); }
+                    return r;
                 }
+                catch (Exception ex) { Log.Error("Mandar save do PC ao R4", ex); return (false, "Não consegui mandar ao cartão: " + ex.Message); }
             }
         }
     }

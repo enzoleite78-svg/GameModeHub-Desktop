@@ -2,7 +2,8 @@
 //  ARQUIVO: Views/SavesR4View.cs
 //  Aba "Saves do R4" da tela Sincronizar na nuvem (3.4.42, so na Padrao, montada em codigo).
 //  Cartoes: CARTAO DO R4 (achado sozinho quando o microSD entra no leitor; botao Copiar para o PC), SAVES NO CARTAO (cada save com a pasta,
-//  avisos de em branco e de mesmo nome em duas pastas, e "Voltar uma copia"), COPIAS NO PC. As regras ficam em Services/SavesR4Service.cs.
+//  avisos de em branco e de mesmo nome em duas pastas, "Voltar uma copia" e "Ligar ao PC"), JOGAR TAMBEM NO PC (3.4.43: mandar ao cartao o que mudou no PC e levar ao PC o que mudou no 3DS),
+//  COPIAS NO PC. As regras ficam em Services/SavesR4Service.cs.
 // ======================================================================================================
 using System;
 using System.Diagnostics;
@@ -43,6 +44,9 @@ namespace GameModeHub.Views
                 var cartao = SavesR4Service.Cartoes().FirstOrDefault();
                 var leitura = cartao == null ? null : await Task.Run(() => SavesR4Service.Listar(cartao.Raiz));
                 var copias = await Task.Run(SavesR4Service.Copias);
+                _situacoes = leitura == null ? new() : await Task.Run(() => leitura.Saves
+                    .Select(s => (s, l: SavesR4Service.Ligacao(s.Rel))).Where(x => x.l != null)
+                    .ToDictionary(x => x.s.Rel, x => SavesR4Service.Comparar(x.s, x.l), StringComparer.OrdinalIgnoreCase));
                 Children.Clear();
                 MontarCartao(cartao, leitura);
                 if (cartao != null) MontarSaves(cartao, leitura, copias);
@@ -72,6 +76,125 @@ namespace GameModeHub.Views
                 Peca.Botao("↻  Atualizar", "BtnSecundario", Atualizar)));
             p.Children.Add(Peca.Sub("Copiar só lê o cartão: nada nele é mudado. Antes de tirar o cartão do PC, use “Remover hardware com segurança” do Windows.", new Thickness(0, 4, 0, 0)));
             Children.Add(Peca.Cartao(p));
+            MontarPc(c);
+        }
+
+        // ================= cartão <-> PC (3.4.43) =================
+        private System.Collections.Generic.Dictionary<string, SavesR4Service.Situacao> _situacoes = new();
+
+        private void MontarPc(SavesR4Service.Cartao c)
+        {
+            Children.Add(Peca.Rotulo("JOGAR TAMBÉM NO PC"));
+            var p = new StackPanel();
+            var ligados = _situacoes.Values.ToList();
+            if (ligados.Count == 0)
+            {
+                p.Children.Add(Peca.Forte("Nenhum save ligado ao PC ainda.", 14));
+                p.Children.Add(Peca.Sub("Na lista abaixo, aperte “🔗 Ligar ao PC” no save de um jogo e escolha o save dele no RetroArch (o mesmo que vai para o Switch pela aba RetroArch). Depois, o que você jogar no PC volta para o cartão por um botão aqui, e o que jogar no 3DS vai para o PC.", new Thickness(0, 4, 0, 0)));
+                if (SavesR4Service.PastaRetroArch == null) p.Children.Add(Peca.Sub("⚠ Não achei a pasta de saves do RetroArch. Ligue-a na aba RetroArch, ou escolha o arquivo do save na hora de ligar.", new Thickness(0, 4, 0, 0)));
+                Children.Add(Peca.Cartao(p));
+                return;
+            }
+            var paraCartao = ligados.Where(x => x.Estado == "paracartao").ToList();
+            var paraPc = ligados.Where(x => x.Estado == "parapc").ToList();
+            var conflitos = ligados.Count(x => x.Estado == "conflito");
+            var iguais = ligados.Count(x => x.Estado == "igual");
+            p.Children.Add(Peca.Forte($"{ligados.Count} save(s) ligado(s) ao PC · {iguais} igual(is)", 14));
+            var resumo = new System.Collections.Generic.List<string>();
+            if (paraCartao.Count > 0) resumo.Add($"{paraCartao.Count} jogado(s) no PC, para mandar ao cartão");
+            if (paraPc.Count > 0) resumo.Add($"{paraPc.Count} jogado(s) no 3DS, para levar ao PC");
+            if (conflitos > 0) resumo.Add($"{conflitos} mudou nos dois lugares (escolha na lista)");
+            p.Children.Add(Peca.Sub(resumo.Count > 0 ? string.Join(" · ", resumo) : "Tudo igual no cartão e no PC.", new Thickness(0, 2, 0, 0)));
+            var botoes = new System.Collections.Generic.List<Button>();
+            if (paraCartao.Count > 0) botoes.Add(Peca.Botao($"⬆  Mandar ao cartão o que mudou no PC ({paraCartao.Count})", "BtnPrimario", () => Varios(c, paraCartao, true)));
+            if (paraPc.Count > 0) botoes.Add(Peca.Botao($"⬇  Levar ao PC o que mudou no 3DS ({paraPc.Count})", paraCartao.Count > 0 ? "BtnSecundario" : "BtnPrimario", () => Varios(c, paraPc, false)));
+            if (botoes.Count > 0) p.Children.Add(Botoes(botoes.ToArray()));
+            p.Children.Add(Peca.Sub("Feche o RetroArch antes. Antes de trocar, o save antigo (do cartão ou do PC) fica guardado, e save em branco nunca passa por cima de save com conteúdo.", new Thickness(0, 4, 0, 0)));
+            Children.Add(Peca.Cartao(p));
+        }
+
+        private async void Varios(SavesR4Service.Cartao c, System.Collections.Generic.List<SavesR4Service.Situacao> lista, bool paraCartao)
+        {
+            var nomes = string.Join("\n", lista.Select(x => "• " + x.Save.Nome + "  (" + x.Save.Pasta + ")"));
+            var pergunta = paraCartao ? $"Mandar ao cartão os saves que você jogou no PC?\n\n{nomes}\n\nO que está no cartão agora fica guardado no PC." : $"Levar ao PC os saves que você jogou no 3DS?\n\n{nomes}\n\nO que está no PC agora fica guardado.";
+            if (MessageBox.Show(_dono, pergunta, AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _ocupado = true;
+            var erros = new System.Collections.Generic.List<string>();
+            int ok = 0;
+            try
+            {
+                foreach (var x in lista)
+                {
+                    var r = await Task.Run(() => paraCartao ? SavesR4Service.MandarAoCartao(c, x.Save, x.Lig) : SavesR4Service.LevarAoPc(x.Save, x.Lig));
+                    if (r.ok) ok++; else erros.Add($"{x.Save.Nome}: {r.texto}");
+                }
+            }
+            catch (Exception ex) { Log.Error("Saves R4 cartão/PC", ex); erros.Add(ex.Message); }
+            finally { _ocupado = false; }
+            var texto = $"{ok} de {lista.Count} save(s) " + (paraCartao ? "mandado(s) ao cartão" : "levado(s) ao PC") + " e conferido(s)." + (erros.Count > 0 ? "\n\nNão deu:\n" + string.Join("\n", erros) : "");
+            MessageBox.Show(_dono, texto, AppInfo.Nome, MessageBoxButton.OK, erros.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            Atualizar();
+        }
+
+        private async void Um(SavesR4Service.Cartao c, SavesR4Service.Situacao x, bool paraCartao)
+        {
+            var conflito = x.Estado == "conflito" ? "\n\n⚠ Os dois mudaram. O outro lado fica guardado, mas confira se é este mesmo que você quer." : "";
+            var pergunta = paraCartao ? $"Mandar ao cartão o save de “{x.Save.Nome}” que está no PC?{conflito}\n\nPC: {x.Lig.Destino}" : $"Levar ao PC o save de “{x.Save.Nome}” que está no cartão?{conflito}\n\nPC: {x.Lig.Destino}";
+            if (MessageBox.Show(_dono, pergunta, AppInfo.Nome, MessageBoxButton.YesNo, conflito.Length > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _ocupado = true;
+            (bool ok, string texto) r;
+            try { r = await Task.Run(() => paraCartao ? SavesR4Service.MandarAoCartao(c, x.Save, x.Lig) : SavesR4Service.LevarAoPc(x.Save, x.Lig)); }
+            catch (Exception ex) { Log.Error("Saves R4 cartão/PC", ex); r = (false, ex.Message); }
+            finally { _ocupado = false; }
+            ToastWindow.Mostrar(r.ok ? (paraCartao ? "Save no cartão" : "Save no PC") : "Não troquei o save", r.texto, r.ok ? "🎮" : "⚠");
+            Atualizar();
+        }
+
+        /// <summary>Botão "Ligar ao PC" (ou o 🔗 de quem já está ligado): saves parecidos do RetroArch, criar um novo, escolher arquivo, desligar.</summary>
+        private Button BotaoLigar(SavesR4Service.Save s, bool ligado)
+        {
+            var b = Peca.Botao(ligado ? "🔗" : "🔗  Ligar ao PC", ligado ? "BtnIcone" : "BtnSecundario", () => { });
+            b.ToolTip = ligado ? "Trocar ou desligar o save do PC" : "Escolher o save deste jogo no PC (RetroArch)";
+            var menu = new ContextMenu();
+            foreach (var g in SavesR4Service.Sugestoes(s))
+            {
+                var item = new MenuItem { Header = g.Rotulo.Replace("_", "__") };
+                item.Click += (a, e) => Ligar(s, g.Caminho, g.Novo);
+                menu.Items.Add(item);
+            }
+            var escolher = new MenuItem { Header = "Escolher o arquivo do save…" };
+            escolher.Click += (a, e) => EscolherArquivo(s);
+            menu.Items.Add(escolher);
+            if (ligado)
+            {
+                menu.Items.Add(new Separator());
+                var desligar = new MenuItem { Header = "Desligar do PC (não apaga nada)" };
+                desligar.Click += (a, e) => { SavesR4Service.Desligar(s.Rel); Atualizar(); };
+                menu.Items.Add(desligar);
+            }
+            b.ContextMenu = menu;
+            b.Click += (a, e) => { menu.PlacementTarget = b; menu.IsOpen = true; };
+            return b;
+        }
+
+        private void Ligar(SavesR4Service.Save s, string destino, bool novo)
+        {
+            var aviso = novo ? $"\n\nO arquivo ainda não existe: ele vai ser criado quando você levar o save ao PC. O nome precisa ser igual ao da ROM no PC e no Switch (sem o .nds/.gba); se não for, use “Escolher o arquivo do save”." : "";
+            if (MessageBox.Show(_dono, $"Ligar o save “{s.Nome}” ({s.Pasta}) a este save do PC?\n\n{destino}{aviso}\n\nNada é copiado agora.", AppInfo.Nome, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            SavesR4Service.Ligar(s.Rel, destino);
+            Atualizar();
+        }
+
+        private void EscolherArquivo(SavesR4Service.Save s)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = $"Save de “{s.Nome}” no PC",
+                Filter = "Saves de DS e GBA (*.sav;*.srm;*.dsv)|*.sav;*.srm;*.dsv|Todos os arquivos (*.*)|*.*",
+                InitialDirectory = SavesR4Service.PastaRetroArch ?? "",
+            };
+            if (dlg.ShowDialog(_dono) != true) return;
+            Ligar(s, dlg.FileName, false);
         }
 
         private void MontarSaves(SavesR4Service.Cartao c, SavesR4Service.Leitura l, System.Collections.Generic.List<SavesR4Service.Copia> copias)
@@ -102,6 +225,14 @@ namespace GameModeHub.Views
                     voltar.Click += (a, b) => { menu.PlacementTarget = voltar; menu.IsOpen = true; };
                     lado.Children.Add(voltar);
                 }
+                if (_situacoes.TryGetValue(s.Rel, out var x))
+                {
+                    detalhe += $"\n🔗 No PC: {Curto(x.Lig.Destino)}\n" + (x.Estado switch { "igual" => "✔ ", "erro" => "⚠ ", "conflito" => "⚠ ", _ => "➜ " }) + x.Texto;
+                    if (x.Estado is "paracartao" or "conflito") lado.Children.Insert(0, Peca.Botao("⬆  Mandar ao cartão", x.Estado == "paracartao" ? "BtnPrimario" : "BtnSecundario", () => Um(c, x, true)));
+                    if (x.Estado is "parapc" or "conflito") lado.Children.Insert(0, Peca.Botao("⬇  Levar ao PC", x.Estado == "parapc" ? "BtnPrimario" : "BtnSecundario", () => Um(c, x, false)));
+                    lado.Children.Add(BotaoLigar(s, true));
+                }
+                else lado.Children.Add(BotaoLigar(s, false));
                 p.Children.Add(Linha((s.Branco ? "⚠ " : "✔ ") + s.Nome, detalhe, lado));
             }
             foreach (var a in l.Avisos.Take(10)) p.Children.Add(Peca.Sub("⚠ " + a, new Thickness(0, 2, 0, 0)));
@@ -160,6 +291,13 @@ namespace GameModeHub.Views
             var t = new StackPanel(); t.Children.Add(Peca.Forte(titulo, 13.5)); t.Children.Add(Peca.Sub(detalhe, new Thickness(0, 2, 0, 0)));
             d.Children.Add(t);
             return d;
+        }
+
+        /// <summary>Caminho do save do PC encurtado: dentro do RetroArch, só "melonDS\Jogo.sav".</summary>
+        private static string Curto(string caminho)
+        {
+            var ra = SavesR4Service.PastaRetroArch;
+            return ra != null && caminho.StartsWith(ra.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? "RetroArch\\saves\\" + caminho.Substring(ra.TrimEnd('\\').Length + 1) : caminho;
         }
 
         private static string Tamanho(long b) => b >= 1024L * 1024 * 1024 ? $"{b / 1073741824.0:0.0} GB" : b >= 1024 * 1024 ? $"{b / 1048576.0:0.0} MB" : b >= 1024 ? $"{b / 1024.0:0.#} KB" : $"{b} B";
