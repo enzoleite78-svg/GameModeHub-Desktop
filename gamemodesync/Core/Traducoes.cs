@@ -422,6 +422,89 @@ namespace GameModeSync
 
             A("Créditos: as pastas de saves dos jogos de PC vêm do Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licença MIT. Obrigado!", "Credits: the save folders of PC games come from the Ludusavi Manifest, by Matthew T. Kennerly (mtkennerly), MIT license. Thank you!", "Créditos: las carpetas de partidas de los juegos de PC vienen del Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licencia MIT. ¡Gracias!");
 
+            // ---------- 0.5: detalhes do jogo ----------
+            A("Detalhes…", "Details…", "Detalles…");
+            A("Detalhes de {0}", "Details of {0}", "Detalles de {0}");
+            A("Detalhes", "Details", "Detalles");
+            A("Estado da sincronização", "Sync status", "Estado de la sincronización");
+            A("Na nuvem: {0} em {1} arquivo(s).", "In the cloud: {0} in {1} file(s).", "En la nube: {0} en {1} archivo(s).");
+            A("Enviado por último por {0}, {1} ({2})", "Last uploaded by {0}, {1} ({2})", "Subido por última vez por {0}, {1} ({2})");
+            A("automático", "automatic", "automático");
+            A("manual", "manual", "manual");
+            A("O que mudou neste aparelho desde a última sincronização:", "What changed on this device since the last sync:", "Lo que cambió en este dispositivo desde la última sincronización:");
+            A("Conferir de novo", "Check again", "Comprobar de nuevo");
+            A("Pasta em cada aparelho", "Folder on each device", "Carpeta en cada dispositivo");
+            A("Dá para anotar daqui a pasta deste jogo nos outros aparelhos (até num que ainda não usa o GameModeSync, pelo nome). Quando o GameModeSync abrir lá, o jogo já aparece com a pasta pronta para ligar. Pode usar %APPDATA% e afins.",
+              "From here you can write down this game's folder on your other devices (even one that doesn't use GameModeSync yet, by name). When GameModeSync opens there, the game already shows up with the folder ready to link. You can use %APPDATA% and the like.",
+              "Desde aquí puedes anotar la carpeta de este juego en los otros dispositivos (incluso en uno que aún no usa GameModeSync, por el nombre). Cuando GameModeSync se abra allí, el juego ya aparece con la carpeta lista para vincular. Puedes usar %APPDATA% y similares.");
+            A("Trocar pasta…", "Change folder…", "Cambiar carpeta…");
+            A("Ligar…", "Link…", "Vincular…");
+            A("não ligado", "not linked", "no vinculado");
+            A("(ainda não usa o GameModeSync)", "(doesn't use GameModeSync yet)", "(aún no usa GameModeSync)");
+            A("ligado lá", "linked there", "vinculado allí");
+            A("anotada por {0}", "written down by {0}", "anotada por {0}");
+            A("Aparelho que ainda não usa o GameModeSync (ex.: steamdeck, celular):", "Device that doesn't use GameModeSync yet (e.g. steamdeck, phone):", "Dispositivo que aún no usa GameModeSync (ej.: steamdeck, celular):");
+            A("Nome do aparelho", "Device name", "Nombre del dispositivo");
+            A("Pasta de saves lá", "Save folder there", "Carpeta de partidas allí");
+            A("Anotar", "Save", "Anotar");
+            A("Esse aparelho já aparece na lista acima: use o campo dele.", "That device is already in the list above: use its field.", "Ese dispositivo ya aparece en la lista de arriba: usa su campo.");
+            A("Escreva o nome do aparelho.", "Type the device name.", "Escribe el nombre del dispositivo.");
+            A("Para este aparelho, use \"Ligar\" ou \"Trocar pasta\".", "For this device, use \"Link\" or \"Change folder\".", "Para este dispositivo, usa \"Vincular\" o \"Cambiar carpeta\".");
+            A("Esse aparelho já ligou este jogo a uma pasta. Para trocar, use o GameModeSync nele.", "That device already linked this game to a folder. To change it, use GameModeSync on it.", "Ese dispositivo ya vinculó este juego a una carpeta. Para cambiarla, usa GameModeSync en él.");
+            A("Pasta anotada para o aparelho \"{0}\": {1}", "Folder written down for device \"{0}\": {1}", "Carpeta anotada para el dispositivo \"{0}\": {1}");
+            A("Outro aparelho já anotou a pasta deste jogo aqui: {0}", "Another device already wrote down this game's folder here: {0}", "Otro dispositivo ya anotó la carpeta de este juego aquí: {0}");
+            A("Ligar à pasta anotada…", "Link to the written-down folder…", "Vincular a la carpeta anotada…");
+            A("Versões na nuvem", "Versions in the cloud", "Versiones en la nube");
+            A("A nuvem guarda as últimas {0}; as marcadas com ★ \"guardar para sempre\" não entram na conta e nunca saem sozinhas (até {1}).",
+              "The cloud keeps the last {0}; the ones marked ★ \"keep forever\" don't count and never leave on their own (up to {1}).",
+              "La nube guarda las últimas {0}; las marcadas con ★ \"guardar para siempre\" no cuentan y nunca se van solas (hasta {1}).");
+            A("Atual", "Current", "Actual");
+            A("O que mudou", "What changed", "Qué cambió");
+            A("Da versão {0} para a {1}:", "From version {0} to {1}:", "De la versión {0} a la {1}:");
+            A("Nenhum arquivo mudou.", "No file changed.", "Ningún archivo cambió.");
+            A("{0} mudado(s): {1}", "{0} changed: {1}", "{0} cambiado(s): {1}");
+            A("{0} novo(s): {1}", "{0} new: {1}", "{0} nuevo(s): {1}");
+            A("{0} que sumiu(ram): {1}", "{0} removed: {1}", "{0} que desapareció(eron): {1}");
+            A(" e mais {0}", " and {0} more", " y {0} más");
+            A("Guardar para sempre", "Keep forever", "Guardar para siempre");
+            A("Tirar do \"para sempre\"", "Remove from \"forever\"", "Quitar de \"para siempre\"");
+            A("Já tem {0} versões guardadas para sempre. Tire uma antes.", "There are already {0} versions kept forever. Remove one first.", "Ya hay {0} versiones guardadas para siempre. Quita una antes.");
+            A("Nota…", "Note…", "Nota…");
+            A("Nota da versão {0}", "Note for version {0}", "Nota de la versión {0}");
+            A("Ex.: \"antes do chefe final\" (até 200 letras; vazio apaga a nota):", "E.g. \"before the final boss\" (up to 200 characters; empty removes the note):", "Ej.: \"antes del jefe final\" (hasta 200 letras; vacío borra la nota):");
+            A("Cópias de segurança neste aparelho", "Backups on this device", "Copias de seguridad en este dispositivo");
+            A("Nenhuma ainda: o GameModeSync faz uma cópia antes de trocar o save deste aparelho.", "None yet: GameModeSync makes a copy before replacing this device's save.", "Ninguna aún: GameModeSync hace una copia antes de reemplazar la partida de este dispositivo.");
+            A("Este jogo tem {0} cópia(s) que dá para voltar. Voltar uma cópia sobrescreve o save deste aparelho (antes guardando o de agora) e envia como a versão mais nova.",
+              "This game has {0} backup(s) you can restore. Restoring a backup overwrites this device's save (keeping the current one first) and uploads it as the newest version.",
+              "Este juego tiene {0} copia(s) que se pueden restaurar. Restaurar una copia sobrescribe la partida de este dispositivo (guardando antes la actual) y la sube como la versión más nueva.");
+            A("Voltar esta cópia", "Restore this backup", "Restaurar esta copia");
+            A("Voltar a cópia de {0} ({1})?\n\nO save de agora deste aparelho é guardado numa cópia nova antes, e a cópia escolhida vai para a nuvem como versão nova.",
+              "Restore the backup from {0} ({1})?\n\nThis device's current save is kept in a new backup first, and the chosen backup goes to the cloud as a new version.",
+              "¿Restaurar la copia de {0} ({1})?\n\nLa partida actual de este dispositivo se guarda antes en una copia nueva, y la copia elegida va a la nube como versión nueva.");
+            A("Essa cópia não existe mais.", "That backup no longer exists.", "Esa copia ya no existe.");
+            A("Essa cópia não tem save (está vazia ou em branco).", "That backup has no save (it's empty or blank).", "Esa copia no tiene partida (está vacía o en blanco).");
+            A("A cópia voltou para este aparelho e foi enviada como versão nova para todos os aparelhos.", "The backup was restored on this device and sent as a new version to every device.", "La copia se restauró en este dispositivo y se envió como versión nueva a todos los dispositivos.");
+            A("Histórico neste aparelho", "History on this device", "Historial en este dispositivo");
+            A("Nada ainda.", "Nothing yet.", "Nada aún.");
+            A("Tipo", "Type", "Tipo");
+            A("Automático?", "Automatic?", "¿Automático?");
+            A("Quando", "When", "Cuándo");
+            A("Enviado", "Uploaded", "Subido");
+            A("Baixado", "Downloaded", "Descargado");
+            A("versão {0} · de {1} · {2} arquivo(s), {3}", "version {0} · from {1} · {2} file(s), {3}", "versión {0} · de {1} · {2} archivo(s), {3}");
+            A("Não consegui anotar no histórico: {0}", "Couldn't write to the history: {0}", "No pude anotar en el historial: {0}");
+            A("o save mudou", "the save changed", "la partida cambió");
+            A("conflito: ficou com o deste aparelho", "conflict: kept this device's", "conflicto: se quedó con la de este dispositivo");
+            A("ficou com o da nuvem", "kept the cloud's", "se quedó con la de la nube");
+            A("conflito: guardou os dois", "conflict: kept both", "conflicto: guardó las dos");
+            A("a nuvem tinha um save mais novo", "the cloud had a newer save", "la nube tenía una partida más nueva");
+            A("voltou para a versão {0}", "went back to version {0}", "volvió a la versión {0}");
+            A("voltou uma cópia de segurança", "restored a backup", "restauró una copia de seguridad");
+            A("antes de baixar", "before downloading", "antes de descargar");
+            A("conflito (nunca é apagada sozinha)", "conflict (never deleted automatically)", "conflicto (nunca se borra sola)");
+            A("antes de voltar uma versão", "before going back to a version", "antes de volver a una versión");
+            A("antes de voltar uma cópia", "before restoring a backup", "antes de restaurar una copia");
+
             // ---------- login do Google ----------
             A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
             A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");

@@ -47,6 +47,7 @@ static class Program
             Idiomas();
             await CaminhosECopias();
             ProcurarJogosTeste();
+            await DetalhesTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -275,6 +276,58 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[13] Detalhes: o que mudou, guardar para sempre, nota, histórico, pasta anotada para outro aparelho, voltar cópia.</summary>
+    static async Task DetalhesTeste()
+    {
+        Console.WriteLine("\n[13] Detalhes do jogo (0.5)");
+        var a1 = new List<ArquivoInfo> { new() { Caminho = "a.sav", Tamanho = 1, Sha256 = "1" }, new() { Caminho = "b.sav", Tamanho = 1, Sha256 = "2" } };
+        var a2 = new List<ArquivoInfo> { new() { Caminho = "a.sav", Tamanho = 1, Sha256 = "9" }, new() { Caminho = "c.sav", Tamanho = 1, Sha256 = "3" } };
+        var (novos, apagados, mudados) = Motor.Diferencas(a1, a2);
+        Conferir(novos.Single().Caminho == "c.sav" && apagados.Single().Caminho == "b.sav" && mudados.Single().Caminho == "a.sav", "\"O que mudou\": novo, sumiu e mudado");
+
+        var (pc, deck, _) = Montar();
+        Escrever(pc.Saves, "s.sav", "v1");
+        var (id, _) = await pc.M.CriarJogoAsync("Detalhes", pc.Saves); await pc.M.SincronizarAsync(id);
+        Conferir(await pc.M.MarcarVersaoAsync(id, 1, paraSempre: true, nota: "  antes do chefe final  ") == null, "Marcar a versão 1 para sempre, com nota");
+        for (int i = 2; i <= 13; i++) { Escrever(pc.Saves, "s.sav", "v" + i); await pc.M.SincronizarAsync(id, automatico: i % 2 == 0); }
+        var j = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id);
+        var todas = new[] { j.Atual }.Concat(j.Anteriores).ToList();
+        Conferir(todas.Count == 11 && todas.Count(v => !v.ParaSempre) == 10 && todas.Single(v => v.ParaSempre).Numero == 1, $"10 versões comuns + a \"para sempre\" (tem {todas.Count})");
+        Conferir(todas.Single(v => v.Numero == 1).Nota == "antes do chefe final", "Nota guardada (sem espaços sobrando)");
+        Conferir(j.Atual.Motivo == "mudou" && !j.Atual.Automatico && todas.Single(v => v.Numero == 12).Automatico, "Versão guarda o motivo e se foi automático");
+        var hist = pc.M.Ambiente.Historico(id);
+        Conferir(hist.Count == 13 && hist[0].Tipo == "enviado" && hist[0].Versao == 13 && hist.Count(h => h.Automatico) == 6, $"Histórico deste aparelho: 13 envios, 6 automáticos (tem {hist.Count})");
+
+        // pasta anotada pelo PC para o Deck (pelo id) e para um aparelho pelo nome
+        await deck.M.AnunciarAparelhoAsync();
+        var idDeck = deck.M.Ambiente.Estado.Aparelho;
+        var pastaDeck = Path.Combine(deck.Saves, "Detalhes");
+        Conferir(await pc.M.AnotarPastaDeOutroAsync(id, idDeck, "Deck", pastaDeck) == null, "PC anota a pasta do jogo no Deck");
+        var noDeck = (await deck.M.VerTodosAsync()).Single(x => x.Id == id);
+        Conferir(noDeck.Situacao == Situacao.NaoLigado && noDeck.Sugestao == pastaDeck, "No Deck o jogo aparece com a pasta anotada pronta para ligar");
+        Directory.CreateDirectory(pastaDeck);
+        await deck.M.LigarAsync(id, pastaDeck); await deck.M.SincronizarAsync(id);
+        Conferir(Ler(pastaDeck, "s.sav") == "v13", "Deck ligou na pasta anotada e baixou");
+        Conferir(await pc.M.AnotarPastaDeOutroAsync(id, idDeck, "Deck", @"C:\outra") != null, "Não muda a pasta de um aparelho que já ligou o jogo");
+        var outra = Path.Combine(Path.GetDirectoryName(pc.Saves), "saves2"); Escrever(outra, "n.sav", "x");
+        var (id2, e2) = await pc.M.CriarJogoAsync("Pelo nome", outra); if (e2 != null) Console.WriteLine("     " + e2);
+        await pc.M.DesligarAsync(id2);
+        Conferir(await pc.M.AnotarPastaDeOutroAsync(id2, null, "deck", @"%APPDATA%\Jogo") == null, "Anotar pelo NOME (aparelho que ainda não usa o GameModeSync)");
+        var pelonome = (await deck.M.VerTodosAsync()).Single(x => x.Id == id2);
+        Conferir(pelonome.Sugestao == @"%APPDATA%\Jogo", "O aparelho com esse nome vê a pasta anotada (o %APPDATA% é arrumado lá)");
+
+        // voltar uma cópia de segurança deste aparelho
+        Escrever(deck.Saves, Path.Combine("Detalhes", "s.sav"), "do deck"); await deck.M.SincronizarAsync(id);
+        await pc.M.SincronizarAsync(id);   // PC baixa: guarda cópia do "v13"
+        var copias = pc.M.CopiasLocais(id);
+        Conferir(copias.Count >= 1 && copias[0].Motivo == "antes-de-baixar", "Lista as cópias de segurança com o motivo");
+        var r = await pc.M.VoltarCopiaAsync(id, copias[0].Pasta);
+        Conferir(r.Ok && Ler(pc.Saves, "s.sav") == "v13", "Voltar a cópia: o save antigo volta para a pasta");
+        await deck.M.SincronizarAsync(id);
+        Conferir(Ler(pastaDeck, "s.sav") == "v13" && (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id).Atual.Motivo == "copia-local", "…e vai para a nuvem e para o outro aparelho como versão nova");
+        Conferir(!(await pc.M.VoltarCopiaAsync(id, @"C:\Windows")).Ok, "Recusa \"voltar cópia\" de uma pasta que não é cópia deste jogo");
     }
 
     /// <summary>[12] Procurar jogos neste PC: banco Ludusavi (de mentira), emuladores, Steam e Steam Cloud num "PC de mentira".</summary>

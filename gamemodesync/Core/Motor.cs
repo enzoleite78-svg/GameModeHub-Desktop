@@ -40,6 +40,8 @@ namespace GameModeSync
         public Retrato Retrato { get; init; }
         public Situacao Situacao { get; init; }
         public string Detalhe { get; init; }
+        /// <summary>Jogo não ligado aqui, mas outro aparelho já escreveu a pasta dele NESTE aparelho (null = não).</summary>
+        public string Sugestao { get; init; }
     }
 
     public sealed record Resultado(bool Ok, string Mensagem);
@@ -121,15 +123,64 @@ namespace GameModeSync
         public async Task<List<EstadoJogo>> VerTodosAsync()
         {
             var nuvem = await JogosDaNuvemAsync();
-            return await Task.Run(() =>
+            var r = await Task.Run(() =>
             {
-                var r = nuvem.Select(n => Avaliar(n, Ambiente.Jogo(n.Id))).ToList();
+                var lista = nuvem.Select(n => Avaliar(n, Ambiente.Jogo(n.Id))).ToList();
                 foreach (var l in Ambiente.Estado.Jogos.ToList())
                     if (!nuvem.Any(n => n.Id == l.Id))
-                        r.Add(new EstadoJogo { Id = l.Id, Nome = L.T("(jogo que não está mais na nuvem)"), Local = l, Situacao = Situacao.Erro,
+                        lista.Add(new EstadoJogo { Id = l.Id, Nome = L.T("(jogo que não está mais na nuvem)"), Local = l, Situacao = Situacao.Erro,
                             Detalhe = L.F("Este jogo sumiu da nuvem. A pasta deste aparelho não foi mexida: {0}", l.Pasta) });
-                return r;
+                return lista;
             });
+            // jogo que não está aqui: outro aparelho já anotou a pasta dele NESTE aparelho? (lido no máximo a cada 5 min por jogo)
+            for (int i = 0; i < r.Count; i++)
+            {
+                var e = r[i];
+                if (e.Situacao != Situacao.NaoLigado) continue;
+                string s = null;
+                if (_sugestoes.TryGetValue(e.Id, out var c) && DateTime.UtcNow - c.quando < TimeSpan.FromMinutes(5)) s = c.pasta;
+                else
+                {
+                    try { s = SugestaoPara(await LocaisAsync(e.Id)); _sugestoes[e.Id] = (s, DateTime.UtcNow); } catch { }
+                }
+                if (s != null)
+                    r[i] = new EstadoJogo { Id = e.Id, Nome = e.Nome, Nuvem = e.Nuvem, Situacao = e.Situacao, Sugestao = s,
+                        Detalhe = L.F("Outro aparelho já anotou a pasta deste jogo aqui: {0}", s) };
+            }
+            return r;
+        }
+
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string pasta, DateTime quando)> _sugestoes = new();
+
+        /// <summary>A pasta que OUTRO aparelho anotou para este aparelho (pelo id ou, para aparelho que ainda não existia, pelo nome).</summary>
+        string SugestaoPara(List<LocalAparelho> locais) =>
+            locais.FirstOrDefault(x => x.Sugestao && (x.Aparelho == EsteAparelho
+                || x.Aparelho == null && string.Equals(x.NomeAparelho?.Trim(), Ambiente.Estado.NomeAparelho?.Trim(), StringComparison.OrdinalIgnoreCase)))?.Pasta;
+
+        static string ChaveDeNome(string nome) =>
+            "nome-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes((nome ?? "").Trim().ToLowerInvariant())))[..12].ToLowerInvariant();
+
+        /// <summary>
+        /// Anota a pasta deste jogo em OUTRO aparelho (ex.: o Steam Deck), já cadastrado (aparelhoId) ou que ainda vai usar o
+        /// GameModeSync (só o nome). Pode ter %APPDATA% e afins: é arrumado lá. Pasta vazia = tira a anotação. Nunca muda um
+        /// aparelho que já está ligado (lá ele muda por conta própria). null = deu certo.
+        /// </summary>
+        public async Task<string> AnotarPastaDeOutroAsync(string id, string aparelhoId, string nomeAparelho, string pasta)
+        {
+            if (aparelhoId == EsteAparelho) return L.T("Para este aparelho, use \"Ligar\" ou \"Trocar pasta\".");
+            nomeAparelho = (nomeAparelho ?? "").Trim();
+            if (aparelhoId == null && nomeAparelho.Length == 0) return L.T("Escreva o nome do aparelho.");
+            var chave = aparelhoId ?? ChaveDeNome(nomeAparelho);
+            var caminho = $"jogos/{id}/locais/{chave}.json";
+            var atual = await Provedor.LerAsync(caminho);
+            if (atual != null && !Json.Ler<LocalAparelho>(atual.Dados).Sugestao) return L.T("Esse aparelho já ligou este jogo a uma pasta. Para trocar, use o GameModeSync nele.");
+            pasta = (pasta ?? "").Trim().Trim('"');
+            if (pasta.Length == 0) { if (atual != null) await Provedor.ApagarAsync(caminho); _sugestoes.Clear(); return null; }
+            var la = new LocalAparelho { Aparelho = aparelhoId, NomeAparelho = nomeAparelho, Pasta = pasta, VistoUtc = DateTime.UtcNow, Sugestao = true, DefinidaPor = Ambiente.Estado.NomeAparelho };
+            await Provedor.GravarAsync(caminho, Json.Bytes(la), null);
+            _sugestoes.Clear();
+            Reg.Info(L.F("Pasta anotada para o aparelho \"{0}\": {1}", nomeAparelho, pasta));
+            return null;
         }
 
         public EstadoJogo Avaliar(JogoNuvem n, JogoLocal l)
@@ -253,6 +304,9 @@ namespace GameModeSync
             });
             var la = new LocalAparelho { Aparelho = EsteAparelho, NomeAparelho = Ambiente.Estado.NomeAparelho, Pasta = cheia, VistoUtc = DateTime.UtcNow };
             try { await Provedor.GravarAsync($"jogos/{id}/locais/{EsteAparelho}.json", Json.Bytes(la), null); } catch (Exception ex) { Reg.Erro(L.F("Não consegui anotar a pasta na nuvem: {0}", ex.Message)); }
+            // a anotação "pelo nome" feita por outro aparelho já foi usada
+            try { var chave = ChaveDeNome(Ambiente.Estado.NomeAparelho); if (await Provedor.LerAsync($"jogos/{id}/locais/{chave}.json") != null) await Provedor.ApagarAsync($"jogos/{id}/locais/{chave}.json"); } catch { }
+            _sugestoes.TryRemove(id, out _);
         }
 
         /// <summary>Solta o jogo DESTE aparelho. Não apaga nada: nem a pasta, nem a nuvem.</summary>
@@ -286,14 +340,14 @@ namespace GameModeSync
         readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _falhas = new();
         public string FalhaDe(string id) => id != null && _falhas.TryGetValue(id, out var m) ? m : null;
 
-        public async Task<Resultado> SincronizarAsync(string id, Escolha escolha = Escolha.Auto, CancellationToken ct = default)
+        public async Task<Resultado> SincronizarAsync(string id, Escolha escolha = Escolha.Auto, CancellationToken ct = default, bool automatico = false)
         {
-            var r = await SincronizarUmAsync(id, escolha, ct);
+            var r = await SincronizarUmAsync(id, escolha, ct, automatico);
             if (r.Ok) _falhas.TryRemove(id, out _); else _falhas[id] = r.Mensagem;
             return r;
         }
 
-        async Task<Resultado> SincronizarUmAsync(string id, Escolha escolha, CancellationToken ct)
+        async Task<Resultado> SincronizarUmAsync(string id, Escolha escolha, CancellationToken ct, bool automatico)
         {
             using var trava = await Task.Run(() => Ambiente.PegarTrava(TimeSpan.FromSeconds(30)));
             if (trava == null) return new(false, L.T("Outra sincronização está rodando (aqui ou no GameModeHub). Tente de novo daqui a pouco."));
@@ -312,11 +366,11 @@ namespace GameModeSync
                 {
                     case Escolha.FicarComEste:
                         if (r.Vazia) return Falha(n, L.T("A pasta deste aparelho está vazia: não há o que enviar."));
-                        return await EnviarAsync(l, n, et, true, ct);
+                        return await EnviarAsync(l, n, et, true, ct, "conflito-este");
                     case Escolha.FicarComNuvem:
                     case Escolha.GuardarOsDois:
                         if (n.Atual == null) return Falha(n, L.T("A nuvem ainda não tem save deste jogo."));
-                        return await BaixarAsync(l, n, n.Atual, escolha == Escolha.GuardarOsDois ? "conflito" : "antes-de-baixar", true, null, ct);
+                        return await BaixarAsync(l, n, n.Atual, escolha == Escolha.GuardarOsDois ? "conflito" : "antes-de-baixar", true, null, ct, escolha == Escolha.GuardarOsDois ? "conflito-dois" : "conflito-nuvem");
                 }
                 switch (sit)
                 {
@@ -324,8 +378,8 @@ namespace GameModeSync
                         if (n.Atual != null && (l.BaseNumero != n.Atual.Numero || !Pastas.Iguais(l.BaseArquivos, r.Arquivos)))
                             GravarBase(l.Id, n.Atual.Numero, r.Arquivos);
                         return new(true, L.T("Em dia."));
-                    case Situacao.Enviar: return await EnviarAsync(l, n, et, false, ct);
-                    case Situacao.Baixar: return await BaixarAsync(l, n, n.Atual, "antes-de-baixar", false, null, ct);
+                    case Situacao.Enviar: return await EnviarAsync(l, n, et, false, ct, "mudou", automatico);
+                    case Situacao.Baixar: return await BaixarAsync(l, n, n.Atual, "antes-de-baixar", false, null, ct, "nuvem-mais-nova", automatico);
                     case Situacao.Conflito: Reg.Erro(L.F("\"{0}\": conflito, esperando você escolher", n.Nome)); return new(false, det);
                     default: return Falha(n, det);
                 }
@@ -348,7 +402,7 @@ namespace GameModeSync
                 j.BaseNumero = numero; j.BaseArquivos = arquivos; j.UltimaSyncUtc = DateTime.UtcNow;
             });
 
-        async Task<Resultado> EnviarAsync(JogoLocal l, JogoNuvem n, string et, bool escolhido, CancellationToken ct)
+        async Task<Resultado> EnviarAsync(JogoLocal l, JogoNuvem n, string et, bool escolhido, CancellationToken ct, string causa = "mudou", bool automatico = false)
         {
             Directory.CreateDirectory(Ambiente.PastaTemp);
             var zip = Path.Combine(Ambiente.PastaTemp, Guid.NewGuid().ToString("N") + ".zip");
@@ -365,11 +419,13 @@ namespace GameModeSync
 
                 var removidas = new List<Versao>();
                 if (n.Atual != null) n.Anteriores.Insert(0, n.Atual);
-                while (n.Anteriores.Count > VersoesGuardadas - 1) { removidas.Add(n.Anteriores[^1]); n.Anteriores.RemoveAt(n.Anteriores.Count - 1); }
+                // as "guardar para sempre" não entram na conta das 10 (e nunca saem sozinhas)
+                var comuns = n.Anteriores.Where(x => !x.ParaSempre).ToList();
+                while (comuns.Count > VersoesGuardadas - 1) { var velha = comuns[^1]; comuns.RemoveAt(comuns.Count - 1); n.Anteriores.Remove(velha); removidas.Add(velha); }
                 n.Atual = new Versao
                 {
                     Numero = num, Aparelho = EsteAparelho, NomeAparelho = Ambiente.Estado.NomeAparelho, QuandoUtc = DateTime.UtcNow,
-                    Zip = nomeZip, Bytes = bytes, EmBranco = branco, Arquivos = arquivos,
+                    Zip = nomeZip, Bytes = bytes, EmBranco = branco, Arquivos = arquivos, Motivo = causa, Automatico = automatico,
                 };
                 try { await Provedor.GravarAsync(CJogo(n.Id), Json.Bytes(n), et, ct); gravou = true; }
                 catch (ConflitoNaNuvemException) { return Falha(n, L.T("Outro aparelho enviou este jogo ao mesmo tempo. Nada foi perdido: sincronize de novo para ver quem ficou.")); }
@@ -377,6 +433,7 @@ namespace GameModeSync
                 GravarBase(l.Id, num, arquivos);
                 foreach (var v in removidas) { try { await Provedor.ApagarAsync($"jogos/{n.Id}/{v.Zip}"); } catch { } }
                 Reg.Info(L.F("\"{0}\": enviado (versão {1}, {2} arquivo(s), {3})", n.Nome, num, arquivos.Count, Pastas.Tamanho(bytes)));
+                Ambiente.Anotar(new EntradaHistorico { JogoId = n.Id, Tipo = "enviado", Versao = num, Bytes = bytes, Arquivos = arquivos.Count, DeQuem = Ambiente.Estado.NomeAparelho, Motivo = causa, Automatico = automatico });
                 return new(true, L.F("Enviado para a nuvem (versão {0}).", num));
             }
             finally
@@ -420,7 +477,7 @@ namespace GameModeSync
         /// Traz a versão v para a pasta deste aparelho. baseDepois: qual versão fica como "base" (null = a própria v com
         /// os arquivos que ficaram na pasta). Arquivos que só existem aqui ficam (regra 5).
         /// </summary>
-        async Task<Resultado> BaixarAsync(JogoLocal l, JogoNuvem n, Versao v, string motivo, bool escolhido, Versao baseDepois, CancellationToken ct)
+        async Task<Resultado> BaixarAsync(JogoLocal l, JogoNuvem n, Versao v, string motivo, bool escolhido, Versao baseDepois, CancellationToken ct, string causa = "nuvem-mais-nova", bool automatico = false)
         {
             var aberto = EmuladorAberto(l);
             if (aberto != null) return Falha(n, L.F("Feche o {0} antes: com ele aberto o save seria sobrescrito quando ele fechar.", aberto));
@@ -460,6 +517,7 @@ namespace GameModeSync
                 if (baseDepois != null) GravarBase(l.Id, baseDepois.Numero, baseDepois.Arquivos);
                 else GravarBase(l.Id, v.Numero, depois.Arquivos);
                 Reg.Info(L.F("\"{0}\": baixada a versão {1} (de {2})", n.Nome, v.Numero, v.NomeAparelho) + (copia != null ? L.F("; cópia do save anterior em {0}", copia) : ""));
+                Ambiente.Anotar(new EntradaHistorico { JogoId = n.Id, Tipo = "baixado", Versao = v.Numero, Bytes = v.Arquivos.Sum(x => x.Tamanho), Arquivos = v.Arquivos.Count, DeQuem = v.NomeAparelho, Motivo = causa, Automatico = automatico });
                 return new(true, L.F("Baixado da nuvem (versão {0}, de {1}).", v.Numero, v.NomeAparelho) + (copia != null ? " " + L.T("O save anterior foi guardado.") : ""));
             }
             finally { try { Directory.Delete(temp, true); } catch { } }
@@ -502,13 +560,114 @@ namespace GameModeSync
             if (l == null) return new(false, L.T("Este jogo não está ligado a uma pasta deste aparelho."));
             var (n, et) = await LerJogoAsync(id);
             if (n?.Atual == null) return new(false, L.T("A nuvem não tem save deste jogo."));
-            if (n.Atual.Numero == numero) return await BaixarAsync(l, n, n.Atual, "antes-de-voltar", true, null, ct);
+            if (n.Atual.Numero == numero) return await BaixarAsync(l, n, n.Atual, "antes-de-voltar", true, null, ct, "voltou-" + numero);
             var v = n.Anteriores.FirstOrDefault(x => x.Numero == numero);
             if (v == null) return new(false, L.T("Essa versão não existe mais."));
-            var b = await BaixarAsync(l, n, v, "antes-de-voltar", true, n.Atual, ct);
+            var b = await BaixarAsync(l, n, v, "antes-de-voltar", true, n.Atual, ct, "voltou-" + numero);
             if (!b.Ok) return b;
-            var e = await EnviarAsync(l, n, et, true, ct);
+            var e = await EnviarAsync(l, n, et, true, ct, "voltou-" + numero);
             return e.Ok ? new(true, L.F("Voltou para a versão {0}; ela foi enviada como versão nova para todos os aparelhos.", numero)) : e;
+        }
+
+        // =============================== VERSÕES: PARA SEMPRE, NOTAS, O QUE MUDOU ===============================
+        public const int ParaSempreMaximo = 20;
+
+        /// <summary>Marca/desmarca "guardar para sempre" e/ou troca a nota de uma versão (vale para todos). null = deu certo.</summary>
+        public async Task<string> MarcarVersaoAsync(string id, int numero, bool? paraSempre = null, string nota = null)
+        {
+            for (int tentativa = 0; tentativa < 3; tentativa++)
+            {
+                var (j, et) = await LerJogoAsync(id);
+                if (j == null) return L.T("Esse jogo não existe na nuvem.");
+                var v = j.Atual?.Numero == numero ? j.Atual : j.Anteriores.FirstOrDefault(x => x.Numero == numero);
+                if (v == null) return L.T("Essa versão não existe mais.");
+                if (paraSempre == true && !v.ParaSempre && new[] { j.Atual }.Concat(j.Anteriores).Count(x => x?.ParaSempre == true) >= ParaSempreMaximo)
+                    return L.F("Já tem {0} versões guardadas para sempre. Tire uma antes.", ParaSempreMaximo);
+                if (paraSempre != null) v.ParaSempre = paraSempre.Value;
+                if (nota != null) { nota = nota.Trim(); v.Nota = nota.Length == 0 ? null : nota.Length > 200 ? nota[..200] : nota; }
+                try { await Provedor.GravarAsync(CJogo(id), Json.Bytes(j), et); return null; }
+                catch (ConflitoNaNuvemException) { await Task.Delay(300); }
+            }
+            return L.T("Outro aparelho está mexendo neste jogo agora. Tente de novo.");
+        }
+
+        /// <summary>O que mudou de "antes" para "depois": arquivos novos, apagados e mudados (pelo SHA-256).</summary>
+        public static (List<ArquivoInfo> novos, List<ArquivoInfo> apagados, List<ArquivoInfo> mudados) Diferencas(List<ArquivoInfo> antes, List<ArquivoInfo> depois)
+        {
+            antes ??= new(); depois ??= new();
+            var a = antes.GroupBy(x => x.Caminho, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var d = depois.GroupBy(x => x.Caminho, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            return (depois.Where(x => !a.ContainsKey(x.Caminho)).ToList(),
+                    antes.Where(x => !d.ContainsKey(x.Caminho)).ToList(),
+                    depois.Where(x => a.TryGetValue(x.Caminho, out var y) && y.Sha256 != x.Sha256).ToList());
+        }
+
+        // =============================== CÓPIAS DE SEGURANÇA DESTE APARELHO ===============================
+        public sealed record CopiaLocal(string Pasta, DateTime Quando, string Motivo);
+
+        /// <summary>As cópias de segurança deste jogo neste aparelho, a mais nova primeiro.</summary>
+        public List<CopiaLocal> CopiasLocais(string id)
+        {
+            var r = new List<CopiaLocal>();
+            var p = PastaDeBackups(id);
+            if (p == null) return r;
+            foreach (var d in Directory.GetDirectories(p).OrderByDescending(x => Path.GetFileName(x), StringComparer.Ordinal))
+            {
+                var nome = Path.GetFileName(d);
+                var quando = nome.Length >= 19 && DateTime.TryParseExact(nome[..19], "yyyy-MM-dd_HH-mm-ss", null, System.Globalization.DateTimeStyles.AssumeLocal, out var q) ? q : Directory.GetCreationTime(d);
+                r.Add(new CopiaLocal(d, quando, nome.Length > 20 ? nome[20..] : ""));
+            }
+            return r;
+        }
+
+        /// <summary>
+        /// Volta uma cópia de segurança DESTE aparelho: guarda o save de agora numa cópia nova, põe os arquivos da cópia na
+        /// pasta (sem apagar o que só existe aqui) e envia como versão nova para todos.
+        /// </summary>
+        public async Task<Resultado> VoltarCopiaAsync(string id, string pastaCopia, CancellationToken ct = default)
+        {
+            using var trava = await Task.Run(() => Ambiente.PegarTrava(TimeSpan.FromSeconds(30)));
+            if (trava == null) return new(false, L.T("Outra sincronização está rodando. Tente de novo daqui a pouco."));
+            var l = Ambiente.Jogo(id);
+            if (l == null) return new(false, L.T("Este jogo não está ligado a uma pasta deste aparelho."));
+            var raiz = PastaDeBackups(id);
+            var cheia = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pastaCopia ?? ""));
+            if (raiz == null || !cheia.StartsWith(Path.GetFullPath(raiz) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(cheia))
+                return new(false, L.T("Essa cópia não existe mais."));
+            var (n, et) = await LerJogoAsync(id);
+            if (n == null) return new(false, L.T("Este jogo não existe mais na nuvem. A pasta deste aparelho não foi mexida."));
+            var aberto = EmuladorAberto(l);
+            if (aberto != null) return Falha(n, L.F("Feche o {0} antes: com ele aberto o save seria sobrescrito quando ele fechar.", aberto));
+            var ret = Pastas.Olhar(cheia);
+            if (ret.Erro != null) return Falha(n, ret.Erro);
+            if (!ret.TemSave) return Falha(n, L.T("Essa cópia não tem save (está vazia ou em branco)."));
+            try
+            {
+                await Task.Run(() =>
+                {
+                    // copia a escolhida para o temp ANTES: a cópia nova de agora pode tirar a mais velha da lista
+                    var temp = Path.Combine(Ambiente.PastaTemp, Guid.NewGuid().ToString("N"));
+                    Pastas.Copiar(cheia, temp);
+                    try
+                    {
+                    var agora = Pastas.Olhar(l.Pasta);
+                    if (agora.Arquivos.Count > 0) Backup(l, n.Nome, "antes-de-voltar-copia");
+                    foreach (var a in ret.Arquivos)
+                    {
+                        var de = Pastas.Dentro(temp, a.Caminho);
+                        var para = Pastas.Dentro(l.Pasta, a.Caminho);
+                        Directory.CreateDirectory(Path.GetDirectoryName(para));
+                        var tmp = para + ".gms-tmp";
+                        File.Copy(de, tmp, true);
+                        File.Move(tmp, para, true);
+                    }
+                    }
+                    finally { try { Directory.Delete(temp, true); } catch { } }
+                }, ct);
+            }
+            catch (Exception ex) { return Falha(n, L.F("Erro: {0}", ex.Message)); }
+            var e = await EnviarAsync(l, n, et, true, ct, "copia-local");
+            return e.Ok ? new(true, L.T("A cópia voltou para este aparelho e foi enviada como versão nova para todos os aparelhos.")) : e;
         }
 
         /// <summary>Roda o automático uma vez: envia/baixa os jogos com "automático" ligado. Conflitos ficam esperando. Devolve quantos mexeu.</summary>
@@ -527,7 +686,7 @@ namespace GameModeSync
                     if (e.Situacao == Situacao.Baixar && EmuladorAberto(l) != null) continue;   // espera fechar
                     if (e.Situacao is Situacao.Enviar or Situacao.Baixar)
                     {
-                        var r = await SincronizarAsync(l.Id, Escolha.Auto, ct);
+                        var r = await SincronizarAsync(l.Id, Escolha.Auto, ct, true);
                         if (r.Ok) feitos++;
                     }
                 }

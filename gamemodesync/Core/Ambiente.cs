@@ -43,6 +43,44 @@ namespace GameModeSync
         }
 
         public string PastaBackups => Path.Combine(Pasta, "backups");
+
+        // ---------------- histórico deste aparelho (historico.json, as 1000 últimas) ----------------
+        readonly object _lockHist = new();
+        string ArquivoHistorico => Path.Combine(Pasta, "historico.json");
+
+        public void Anotar(EntradaHistorico e)
+        {
+            lock (_lockHist)
+            {
+                try
+                {
+                    var l = LerHistorico();
+                    l.Insert(0, e);
+                    if (l.Count > 1000) l.RemoveRange(1000, l.Count - 1000);
+                    var tmp = ArquivoHistorico + ".tmp";
+                    File.WriteAllBytes(tmp, Json.Bytes(l));
+                    File.Move(tmp, ArquivoHistorico, true);
+                }
+                catch (Exception ex) { Registro.Erro(L.F("Não consegui anotar no histórico: {0}", ex.Message)); }
+            }
+        }
+
+        /// <summary>O histórico (o mais novo primeiro), de um jogo ou de todos (id null).</summary>
+        public System.Collections.Generic.List<EntradaHistorico> Historico(string jogoId = null)
+        {
+            lock (_lockHist)
+            {
+                var l = LerHistorico();
+                return jogoId == null ? l : l.Where(x => x.JogoId == jogoId).ToList();
+            }
+        }
+
+        System.Collections.Generic.List<EntradaHistorico> LerHistorico()
+        {
+            try { if (File.Exists(ArquivoHistorico)) return Json.Ler<System.Collections.Generic.List<EntradaHistorico>>(File.ReadAllBytes(ArquivoHistorico)) ?? new(); }
+            catch { }
+            return new();
+        }
         public string PastaTemp => Path.Combine(Pasta, "temp");
         string ArquivoEstado => Path.Combine(Pasta, "estado.json");
 

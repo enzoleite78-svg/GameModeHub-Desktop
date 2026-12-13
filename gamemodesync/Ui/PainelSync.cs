@@ -629,7 +629,7 @@ namespace GameModeSync.Ui
             bool livre = !_ocupados.Contains(j.Id);
             var botoes = new List<UIElement>();
             if (j.Local == null && j.Nuvem != null)
-                botoes.Add(Estilo.Botao(L.T("Ligar a uma pasta deste aparelho…"), () => Ligar(j), true));
+                botoes.Add(Estilo.Botao(j.Sugestao != null ? L.T("Ligar à pasta anotada…") : L.T("Ligar a uma pasta deste aparelho…"), () => Ligar(j, j.Sugestao), true));
             else if (j.Situacao == Situacao.Conflito)
             {
                 botoes.Add(Estilo.Botao(L.T("Ficar com o deste aparelho"), () => _ = Escolher(j, Escolha.FicarComEste), false, Estilo.Azul));
@@ -641,7 +641,7 @@ namespace GameModeSync.Ui
             else if (j.Local != null && j.Situacao != Situacao.Erro)
                 botoes.Add(Estilo.Botao(L.T("Sincronizar agora"), () => _ = Sincronizar(j.Id, j.Nome, Escolha.Auto), j.Situacao is Situacao.Enviar or Situacao.Baixar));
             if (j.Local != null) botoes.Add(Estilo.Botao("📂 " + L.T("Abrir pasta"), () => AbrirPasta(j.Local.Pasta)));
-            if (j.Nuvem?.Atual != null && j.Local != null) botoes.Add(Estilo.Botao("🕘 " + L.T("Versões…"), () => Versoes(j)));
+            if (j.Nuvem != null) botoes.Add(Estilo.Botao("📋 " + L.T("Detalhes…"), () => Detalhes(j)));
             botoes.Add(Estilo.Botao(L.T("Opções…"), () => Opcoes(j)));
             foreach (var b in botoes) if (b is Button bt) bt.IsEnabled = livre;
             p.Children.Add(Estilo.Linha(botoes.ToArray()));
@@ -778,6 +778,262 @@ namespace GameModeSync.Ui
             }, true), Estilo.Botao(L.T("Cancelar"), () => w.Close())));
             w = Estilo.Janela(Dono, L.T("Automático"), p, 480);
             w.ShowDialog();
+        }
+
+        // =============================== DETALHES DO JOGO ===============================
+        /// <summary>O "porquê" guardado nas versões, no histórico e nas cópias, em texto para gente.</summary>
+        static string TextoMotivo(string m)
+        {
+            if (string.IsNullOrEmpty(m)) return "";
+            if (m.StartsWith("voltou-") && int.TryParse(m[7..], out var n)) return L.F("voltou para a versão {0}", n);
+            return m switch
+            {
+                "mudou" => L.T("o save mudou"),
+                "conflito-este" => L.T("conflito: ficou com o deste aparelho"),
+                "conflito-nuvem" => L.T("ficou com o da nuvem"),
+                "conflito-dois" => L.T("conflito: guardou os dois"),
+                "nuvem-mais-nova" => L.T("a nuvem tinha um save mais novo"),
+                "copia-local" => L.T("voltou uma cópia de segurança"),
+                "antes-de-baixar" => L.T("antes de baixar"),
+                "conflito" => L.T("conflito (nunca é apagada sozinha)"),
+                "antes-de-voltar" => L.T("antes de voltar uma versão"),
+                "antes-de-voltar-copia" => L.T("antes de voltar uma cópia"),
+                _ => m,
+            };
+        }
+
+        static string ResumoDiferenca(List<ArquivoInfo> antes, List<ArquivoInfo> depois)
+        {
+            var (novos, apagados, mudados) = Motor.Diferencas(antes, depois);
+            if (novos.Count + apagados.Count + mudados.Count == 0) return L.T("Nenhum arquivo mudou.");
+            string Lista(List<ArquivoInfo> l) => string.Join(", ", l.Take(4).Select(x => x.Caminho)) + (l.Count > 4 ? L.F(" e mais {0}", l.Count - 4) : "");
+            var partes = new List<string>();
+            if (mudados.Count > 0) partes.Add(L.F("{0} mudado(s): {1}", mudados.Count, Lista(mudados)));
+            if (novos.Count > 0) partes.Add(L.F("{0} novo(s): {1}", novos.Count, Lista(novos)));
+            if (apagados.Count > 0) partes.Add(L.F("{0} que sumiu(ram): {1}", apagados.Count, Lista(apagados)));
+            return string.Join("\n", partes);
+        }
+
+        Window Detalhes(EstadoJogo inicial, bool modal = true)
+        {
+            var corpo = new StackPanel();
+            Window w = null;
+            var id = inicial.Id;
+
+            async Task MontarDetalhes(EstadoJogo j)
+            {
+                corpo.Children.Clear();
+                if (j == null) { corpo.Children.Add(Estilo.Txt(L.T("Esse jogo não existe na nuvem."), 13, Estilo.Vermelho)); return; }
+                var n = j.Nuvem; var a = n?.Atual;
+
+                // ---- cabeçalho e estado ----
+                var cab = new DockPanel();
+                var (ic, cor, st, gira) = Selo(j);
+                var selo = Estilo.Selo(ic, cor, st, gira); DockPanel.SetDock(selo, Dock.Right); cab.Children.Add(selo);
+                cab.Children.Add(Estilo.Txt(j.Nome, 20, Estilo.Texto, true));
+                corpo.Children.Add(cab);
+                var est = new StackPanel();
+                est.Children.Add(Estilo.Txt(L.T("Estado da sincronização"), 15, Estilo.Texto, true));
+                est.Children.Add(Estilo.Txt(Motor.FalhaDe(j.Id) is { } f && j.Situacao is Situacao.Enviar or Situacao.Baixar ? f : j.Detalhe, 13, Estilo.Texto));
+                if (a != null)
+                {
+                    var quem = a.NomeAparelho + (a.Aparelho == Ambiente.Estado.Aparelho ? " " + L.T("(este aparelho)") : "");
+                    est.Children.Add(Estilo.Txt(L.F("Na nuvem: {0} em {1} arquivo(s).", Pastas.Tamanho(a.Arquivos.Sum(x => x.Tamanho)), a.Arquivos.Count), 13, Estilo.Fraco));
+                    est.Children.Add(Estilo.Txt(L.F("Enviado por último por {0}, {1} ({2})", quem, L.Ha(a.QuandoUtc), L.Data(a.QuandoUtc.ToLocalTime()))
+                        + (string.IsNullOrEmpty(a.Motivo) ? "" : " · " + TextoMotivo(a.Motivo)) + " · " + (a.Automatico ? L.T("automático") : L.T("manual")), 13, Estilo.Fraco));
+                }
+                if (j.Local != null && j.Retrato?.Erro == null && j.Local.BaseArquivos != null && j.Situacao is Situacao.Enviar or Situacao.Conflito)
+                    est.Children.Add(Estilo.Txt(L.T("O que mudou neste aparelho desde a última sincronização:") + "\n" + ResumoDiferenca(j.Local.BaseArquivos, j.Retrato.Arquivos), 12, Estilo.Fraco));
+                var botoes = new List<UIElement>();
+                if (j.Local != null && j.Situacao is not (Situacao.Conflito or Situacao.Erro or Situacao.PastaVazia))
+                    botoes.Add(Estilo.Botao(L.T("Sincronizar agora"), async () => { await Sincronizar(j.Id, j.Nome, Escolha.Auto); await Recarregar(); }, j.Situacao is Situacao.Enviar or Situacao.Baixar));
+                botoes.Add(Estilo.Botao("⟳ " + L.T("Conferir de novo"), () => _ = Recarregar()));
+                if (j.Local != null) botoes.Add(Estilo.Botao("📂 " + L.T("Abrir pasta"), () => AbrirPasta(j.Local.Pasta)));
+                botoes.Add(Estilo.Botao(L.T("Opções…"), () => { w.Close(); Opcoes(j); }));
+                est.Children.Add(Estilo.Linha(botoes.ToArray()));
+                var ce = Estilo.Caixa(est); ce.Margin = new Thickness(0, 10, 0, 10); corpo.Children.Add(ce);
+
+                // ---- pasta em cada aparelho ----
+                var aps = new StackPanel();
+                aps.Children.Add(Estilo.Txt(L.T("Pasta em cada aparelho"), 15, Estilo.Texto, true));
+                aps.Children.Add(Estilo.Txt(L.T("Dá para anotar daqui a pasta deste jogo nos outros aparelhos (até num que ainda não usa o GameModeSync, pelo nome). Quando o GameModeSync abrir lá, o jogo já aparece com a pasta pronta para ligar. Pode usar %APPDATA% e afins."), 12, Estilo.Fraco));
+                corpo.Children.Add(Estilo.Caixa(aps));
+                var carregando = Estilo.Txt(L.T("Lendo a nuvem…"), 12, Estilo.Fraco); aps.Children.Add(carregando);
+                List<AparelhoInfo> aparelhos = new(); List<LocalAparelho> locais = new();
+                try { aparelhos = await Motor.AparelhosAsync(); locais = await Motor.LocaisAsync(j.Id); } catch (Exception ex) { carregando.Text = L.F("Não consegui ler a nuvem: {0}", ex.Message); }
+                aps.Children.Remove(carregando);
+                var este = Ambiente.Estado.Aparelho;
+                // este aparelho primeiro
+                var linhaEste = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+                var bEste = Estilo.Botao(j.Local != null ? L.T("Trocar pasta…") : L.T("Ligar…"), () => { w.Close(); Ligar(j, j.Local?.Pasta ?? j.Sugestao); });
+                DockPanel.SetDock(bEste, Dock.Right); linhaEste.Children.Add(bEste);
+                linhaEste.Children.Add(Estilo.Txt(Ambiente.Estado.NomeAparelho + " " + L.T("(este aparelho)") + "\n" + (j.Local?.Pasta ?? L.T("não ligado")), 13, Estilo.Texto));
+                aps.Children.Add(linhaEste);
+                // os outros aparelhos que já usaram esta nuvem + os anotados pelo nome
+                var linhas = aparelhos.Where(x => x.Id != este).Select(x => (id: x.Id, nome: x.Nome ?? x.Id, local: locais.FirstOrDefault(l => l.Aparelho == x.Id))).ToList();
+                foreach (var l in locais.Where(l => l.Aparelho != null && l.Aparelho != este && !linhas.Any(x => x.id == l.Aparelho))) linhas.Add((l.Aparelho, l.NomeAparelho ?? l.Aparelho, l));
+                foreach (var l in locais.Where(l => l.Aparelho == null && l.Sugestao)) linhas.Add((null, l.NomeAparelho, l));
+                foreach (var (apId, nome, local) in linhas)
+                {
+                    var bloco = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+                    var ligadoLa = local != null && !local.Sugestao;
+                    bloco.Children.Add(Estilo.Txt(nome + (apId == null ? " " + L.T("(ainda não usa o GameModeSync)") : "") + (ligadoLa ? "  ✔ " + L.T("ligado lá") : local?.Sugestao == true ? "  · " + L.F("anotada por {0}", local.DefinidaPor) : ""), 13, Estilo.Texto, true));
+                    if (ligadoLa) { bloco.Children.Add(Estilo.Txt(local.Pasta, 12, Estilo.Fraco)); aps.Children.Add(bloco); continue; }
+                    var campo = Estilo.Campo(local?.Pasta ?? ""); campo.Width = 520; campo.Margin = new Thickness(0, 4, 8, 6);
+                    var salvar = Estilo.Botao(L.T("Salvar"), async () =>
+                    {
+                        var erro = await Motor.AnotarPastaDeOutroAsync(j.Id, apId, nome, campo.Text);
+                        if (erro != null) Estilo.Avisar(w, j.Nome, erro, true); else await Recarregar();
+                    });
+                    bloco.Children.Add(Estilo.Linha(campo, salvar));
+                    aps.Children.Add(bloco);
+                }
+                var novo = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+                novo.Children.Add(Estilo.Txt("+ " + L.T("Aparelho que ainda não usa o GameModeSync (ex.: steamdeck, celular):"), 13, Estilo.Texto, true));
+                var nomeNovo = Estilo.Campo(""); nomeNovo.Width = 160; nomeNovo.Margin = new Thickness(0, 4, 8, 6); nomeNovo.ToolTip = L.T("Nome do aparelho");
+                var pastaNova = Estilo.Campo(""); pastaNova.Width = 352; pastaNova.Margin = new Thickness(0, 4, 8, 6); pastaNova.ToolTip = L.T("Pasta de saves lá");
+                novo.Children.Add(Estilo.Linha(nomeNovo, pastaNova, Estilo.Botao(L.T("Anotar"), async () =>
+                {
+                    if (aparelhos.Any(x => string.Equals(x.Nome?.Trim(), nomeNovo.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    { Estilo.Avisar(w, j.Nome, L.T("Esse aparelho já aparece na lista acima: use o campo dele."), true); return; }
+                    var erro = await Motor.AnotarPastaDeOutroAsync(j.Id, null, nomeNovo.Text, pastaNova.Text);
+                    if (erro != null) Estilo.Avisar(w, j.Nome, erro, true); else await Recarregar();
+                })));
+                aps.Children.Add(novo);
+
+                // ---- versões na nuvem ----
+                if (n?.Atual != null)
+                {
+                    var vs = new StackPanel();
+                    vs.Children.Add(Estilo.Txt(L.T("Versões na nuvem"), 15, Estilo.Texto, true));
+                    vs.Children.Add(Estilo.Txt(L.F("A nuvem guarda as últimas {0}; as marcadas com ★ \"guardar para sempre\" não entram na conta e nunca saem sozinhas (até {1}).", Motor.VersoesGuardadas, Motor.ParaSempreMaximo), 12, Estilo.Fraco));
+                    var todas = new[] { n.Atual }.Concat(n.Anteriores).ToList();
+                    for (int i = 0; i < todas.Count; i++)
+                    {
+                        var v = todas[i]; var anterior = i + 1 < todas.Count ? todas[i + 1] : null;
+                        var bloco = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+                        bloco.Children.Add(Estilo.Txt((v == n.Atual ? L.T("Atual") + " · " : "") + (v.ParaSempre ? "★ " : "") +
+                            L.F("Versão {0} · {1} · {2} · {3} arquivo(s), {4}", v.Numero, L.Data(v.QuandoUtc.ToLocalTime()), v.NomeAparelho, v.Arquivos.Count, Pastas.Tamanho(v.Arquivos.Sum(x => x.Tamanho)))
+                            + (v.EmBranco ? " · " + L.T("em branco") : ""), 13, Estilo.Texto, v == n.Atual));
+                        var sub = (string.IsNullOrEmpty(v.Motivo) ? "" : TextoMotivo(v.Motivo) + " · ") + (v.Automatico ? L.T("automático") : L.T("manual"));
+                        bloco.Children.Add(Estilo.Txt(sub, 12, Estilo.Fraco));
+                        if (!string.IsNullOrEmpty(v.Nota)) bloco.Children.Add(Estilo.Txt("📝 " + v.Nota, 13, Estilo.Azul));
+                        var difTexto = Estilo.Txt("", 12, Estilo.Fraco); difTexto.Visibility = Visibility.Collapsed;
+                        var bs = new List<UIElement>();
+                        if (anterior != null) bs.Add(Estilo.Botao(L.T("O que mudou"), () =>
+                        {
+                            difTexto.Text = L.F("Da versão {0} para a {1}:", anterior.Numero, v.Numero) + "\n" + ResumoDiferenca(anterior.Arquivos, v.Arquivos);
+                            difTexto.Visibility = difTexto.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                        }));
+                        bs.Add(Estilo.Botao(v.ParaSempre ? L.T("Tirar do \"para sempre\"") : "★ " + L.T("Guardar para sempre"), async () =>
+                        {
+                            var erro = await Motor.MarcarVersaoAsync(j.Id, v.Numero, paraSempre: !v.ParaSempre);
+                            if (erro != null) Estilo.Avisar(w, j.Nome, erro, true); else await Recarregar();
+                        }));
+                        bs.Add(Estilo.Botao("📝 " + L.T("Nota…"), async () =>
+                        {
+                            var nota = PedirTexto(w, L.F("Nota da versão {0}", v.Numero), L.T("Ex.: \"antes do chefe final\" (até 200 letras; vazio apaga a nota):"), v.Nota ?? "");
+                            if (nota == null) return;
+                            var erro = await Motor.MarcarVersaoAsync(j.Id, v.Numero, nota: nota);
+                            if (erro != null) Estilo.Avisar(w, j.Nome, erro, true); else await Recarregar();
+                        }));
+                        if (v != n.Atual && j.Local != null) bs.Add(Estilo.Botao(L.T("Voltar para esta"), async () =>
+                        {
+                            if (!Estilo.Perguntar(w, n.Nome, L.F("Voltar para a versão {0} ({1}, de {2})?\n\nO save atual deste aparelho vai para as cópias de segurança e a versão {0} vira a mais nova em todos os aparelhos.", v.Numero, L.Data(v.QuandoUtc.ToLocalTime()), v.NomeAparelho))) return;
+                            if (!_ocupados.Add(j.Id)) return;
+                            try { var r = await Motor.RestaurarAsync(j.Id, v.Numero); Estilo.Avisar(w, n.Nome, r.Mensagem, !r.Ok); }
+                            finally { _ocupados.Remove(j.Id); }
+                            await Recarregar();
+                        }));
+                        bloco.Children.Add(Estilo.Linha(bs.ToArray()));
+                        bloco.Children.Add(difTexto);
+                        vs.Children.Add(bloco);
+                    }
+                    corpo.Children.Add(Estilo.Caixa(vs));
+                }
+
+                // ---- cópias de segurança deste aparelho ----
+                if (j.Local != null)
+                {
+                    var cs = new StackPanel();
+                    cs.Children.Add(Estilo.Txt(L.T("Cópias de segurança neste aparelho"), 15, Estilo.Texto, true));
+                    var copias = Motor.CopiasLocais(j.Id);
+                    cs.Children.Add(Estilo.Txt(copias.Count == 0 ? L.T("Nenhuma ainda: o GameModeSync faz uma cópia antes de trocar o save deste aparelho.")
+                        : L.F("Este jogo tem {0} cópia(s) que dá para voltar. Voltar uma cópia sobrescreve o save deste aparelho (antes guardando o de agora) e envia como a versão mais nova.", copias.Count), 12, Estilo.Fraco));
+                    foreach (var c in copias)
+                    {
+                        var r = Pastas.Olhar(c.Pasta);
+                        var linha = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+                        var bv = Estilo.Botao(L.T("Voltar esta cópia"), async () =>
+                        {
+                            if (!Estilo.Perguntar(w, j.Nome, L.F("Voltar a cópia de {0} ({1})?\n\nO save de agora deste aparelho é guardado numa cópia nova antes, e a cópia escolhida vai para a nuvem como versão nova.", L.Data(c.Quando), TextoMotivo(c.Motivo)))) return;
+                            if (!_ocupados.Add(j.Id)) return;
+                            try { var res = await Motor.VoltarCopiaAsync(j.Id, c.Pasta); Estilo.Avisar(w, j.Nome, res.Mensagem, !res.Ok); }
+                            finally { _ocupados.Remove(j.Id); }
+                            await Recarregar();
+                        });
+                        var ba = Estilo.Botao("📂", () => AbrirPasta(c.Pasta));
+                        DockPanel.SetDock(bv, Dock.Right); DockPanel.SetDock(ba, Dock.Right);
+                        linha.Children.Add(bv); linha.Children.Add(ba);
+                        linha.Children.Add(Estilo.Txt(L.Data(c.Quando) + " · " + TextoMotivo(c.Motivo) + " · " + (r.Erro ?? L.F("{0} arquivo(s), {1}", r.Arquivos.Count, Pastas.Tamanho(r.Bytes))), 13, Estilo.Texto));
+                        cs.Children.Add(linha);
+                    }
+                    corpo.Children.Add(Estilo.Caixa(cs));
+                }
+
+                // ---- histórico deste aparelho ----
+                var hs = new StackPanel();
+                hs.Children.Add(Estilo.Txt(L.T("Histórico neste aparelho"), 15, Estilo.Texto, true));
+                var hist = Ambiente.Historico(j.Id).Take(40).ToList();
+                if (hist.Count == 0) hs.Children.Add(Estilo.Txt(L.T("Nada ainda."), 12, Estilo.Fraco));
+                var grade = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+                foreach (var larg in new[] { 120, 100, 100, 1 }) grade.ColumnDefinitions.Add(new ColumnDefinition { Width = larg == 1 ? new GridLength(1, GridUnitType.Star) : new GridLength(larg) });
+                int linhaN = 0;
+                void Celula(string t, int col, Brush c, bool negrito = false) { var tb = Estilo.Txt(t, 12, c, negrito); tb.Margin = new Thickness(0, 3, 8, 3); Grid.SetRow(tb, linhaN); Grid.SetColumn(tb, col); grade.Children.Add(tb); }
+                if (hist.Count > 0)
+                {
+                    grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    Celula(L.T("Tipo"), 0, Estilo.Fraco, true); Celula(L.T("Automático?"), 1, Estilo.Fraco, true); Celula(L.T("Quando"), 2, Estilo.Fraco, true); Celula(L.T("Detalhes"), 3, Estilo.Fraco, true);
+                }
+                foreach (var h in hist)
+                {
+                    linhaN++; grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    Celula(h.Tipo == "enviado" ? "⬆ " + L.T("Enviado") : "⬇ " + L.T("Baixado"), 0, h.Tipo == "enviado" ? Estilo.Azul : Estilo.Verde, true);
+                    Celula(h.Automatico ? "✓" : "—", 1, Estilo.Texto);
+                    Celula(L.Ha(h.QuandoUtc), 2, Estilo.Texto);
+                    Celula(L.F("versão {0} · de {1} · {2} arquivo(s), {3}", h.Versao, h.DeQuem, h.Arquivos, Pastas.Tamanho(h.Bytes)) + (string.IsNullOrEmpty(h.Motivo) ? "" : " · " + TextoMotivo(h.Motivo)) + " · " + L.Data(h.QuandoUtc.ToLocalTime()), 3, Estilo.Fraco);
+                }
+                hs.Children.Add(grade);
+                corpo.Children.Add(Estilo.Caixa(hs));
+                corpo.Children.Add(Estilo.Linha(Estilo.Botao(L.T("Fechar"), () => w.Close())));
+            }
+
+            async Task Recarregar()
+            {
+                EstadoJogo j = null;
+                try { j = (await Motor.VerTodosAsync()).FirstOrDefault(x => x.Id == id); } catch (Exception ex) { Estilo.Avisar(w, inicial.Nome, L.F("Não consegui ler a nuvem: {0}", ex.Message), true); }
+                await MontarDetalhes(j ?? inicial);
+                _ = Atualizar();
+            }
+
+            w = Estilo.Janela(Dono, L.F("Detalhes de {0}", inicial.Nome), corpo, 860);
+            w.Loaded += async (_, _) => await MontarDetalhes(inicial);
+            if (modal) w.ShowDialog(); else w.Show();
+            return w;
+        }
+
+        /// <summary>Pergunta um texto numa janelinha (null = cancelou).</summary>
+        static string PedirTexto(Window dono, string titulo, string pergunta, string inicial)
+        {
+            var p = new StackPanel();
+            p.Children.Add(Estilo.Txt(pergunta, 13));
+            var campo = Estilo.Campo(inicial);
+            p.Children.Add(campo);
+            string r = null; Window w = null;
+            p.Children.Add(Estilo.Linha(Estilo.Botao(L.T("Salvar"), () => { r = campo.Text; w.Close(); }, true), Estilo.Botao(L.T("Cancelar"), () => w.Close())));
+            w = Estilo.Janela(dono, titulo, p, 480);
+            w.ShowDialog();
+            return r;
         }
 
         // =============================== PROCURAR JOGOS NESTE PC ===============================
@@ -996,13 +1252,13 @@ namespace GameModeSync.Ui
             w.ShowDialog();
         }
 
-        void Ligar(EstadoJogo j)
+        void Ligar(EstadoJogo j, string inicial = null)
         {
             var p = new StackPanel();
             Window w = null;
             p.Children.Add(Estilo.Txt(L.F("Ligar \"{0}\" a uma pasta deste aparelho", j.Nome), 18, Estilo.Texto, true));
             p.Children.Add(Estilo.Txt("\n" + L.T("Escolha (ou cole) a pasta de saves deste jogo NESTE aparelho. Se ela já tiver save diferente do da nuvem, eu pergunto qual fica (nada é apagado). Se estiver vazia, o da nuvem é baixado para ela."), 13, Estilo.Fraco));
-            var (campoPasta, pasta, _) = CampoDePasta(() => w, L.F("Pasta de saves de \"{0}\" neste aparelho", j.Nome));
+            var (campoPasta, pasta, _) = CampoDePasta(() => w, L.F("Pasta de saves de \"{0}\" neste aparelho", j.Nome), string.IsNullOrEmpty(inicial) ? "" : Pastas.Limpar(inicial));
             p.Children.Add(new Border { Height = 8 });
             p.Children.Add(campoPasta);
             Button ligar = null;
@@ -1156,6 +1412,24 @@ namespace GameModeSync.Ui
                     png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
                     using (var f = File.Create(Path.Combine(pasta, $"{idi}-{tema}-9-Procurar.png"))) png.Save(f);
                     jp.Close();
+                }
+                // a janela "Detalhes" do jogo em conflito (ou do primeiro)
+                var js = _ultimos?.FirstOrDefault(x => x.Situacao == Situacao.Conflito) ?? _ultimos?.FirstOrDefault(x => x.Nuvem != null);
+                if (js != null)
+                {
+                    var jd = Detalhes(js, false);
+                    await Task.Delay(5000);
+                    var el = (FrameworkElement)jd.Content;
+                    var sv = el as ScrollViewer; var dentro = (FrameworkElement)(sv?.Content ?? el);
+                    dentro.Measure(new Size(jd.ActualWidth, double.PositiveInfinity)); dentro.Arrange(new Rect(dentro.DesiredSize)); dentro.UpdateLayout();
+                    var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Max(1, dentro.ActualWidth), (int)Math.Max(1, Math.Min(4000, dentro.ActualHeight)), 96, 96, PixelFormats.Pbgra32);
+                    var fundo = new DrawingVisual();
+                    using (var dc = fundo.RenderOpen()) dc.DrawRectangle(Estilo.Fundo, null, new Rect(0, 0, dentro.ActualWidth, dentro.ActualHeight));
+                    rtb.Render(fundo); rtb.Render(dentro);
+                    var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                    using (var f = File.Create(Path.Combine(pasta, $"{idi}-{tema}-8-Detalhes.png"))) png.Save(f);
+                    jd.Close();
                 }
             }
             _ocupados.Clear();

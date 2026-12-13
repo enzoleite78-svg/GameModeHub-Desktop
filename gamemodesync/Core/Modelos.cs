@@ -35,6 +35,14 @@ namespace GameModeSync
         public long Bytes { get; set; }
         /// <summary>Todos os arquivos sem dado nenhum (só 0x00/0xFF). Nunca vai por cima de save com conteúdo sem perguntar.</summary>
         public bool EmBranco { get; set; }
+        /// <summary>Por que esta versão foi criada: "mudou", "conflito-este", "voltou-N", "copia-local".</summary>
+        public string Motivo { get; set; }
+        /// <summary>Foi o automático (true) ou alguém clicou (false).</summary>
+        public bool Automatico { get; set; }
+        /// <summary>Guardar para sempre: não entra na conta das 10 e nunca sai sozinha.</summary>
+        public bool ParaSempre { get; set; }
+        /// <summary>Nota escrita por você (ex.: "antes do chefe final").</summary>
+        public string Nota { get; set; }
         public List<ArquivoInfo> Arquivos { get; set; } = new();
     }
 
@@ -56,6 +64,10 @@ namespace GameModeSync
         public string NomeAparelho { get; set; }
         public string Pasta { get; set; }
         public DateTime VistoUtc { get; set; }
+        /// <summary>true = pasta escrita por OUTRO aparelho ("o Steam Deck guarda aqui"); o aparelho dono só usa quando você ligar.</summary>
+        public bool Sugestao { get; set; }
+        /// <summary>Nome do aparelho que escreveu a sugestão.</summary>
+        public string DefinidaPor { get; set; }
     }
 
     public sealed class AparelhoInfo
@@ -65,6 +77,22 @@ namespace GameModeSync
         public string Sistema { get; set; }
         public string Programa { get; set; }
         public DateTime VistoUtc { get; set; }
+    }
+
+    /// <summary>Uma linha do histórico DESTE aparelho (historico.json): o que foi enviado ou baixado, quando e por quê.</summary>
+    public sealed class EntradaHistorico
+    {
+        public string JogoId { get; set; }
+        public DateTime QuandoUtc { get; set; } = DateTime.UtcNow;
+        /// <summary>"enviado" ou "baixado".</summary>
+        public string Tipo { get; set; }
+        public int Versao { get; set; }
+        public long Bytes { get; set; }
+        public int Arquivos { get; set; }
+        /// <summary>De qual aparelho veio o save.</summary>
+        public string DeQuem { get; set; }
+        public string Motivo { get; set; }
+        public bool Automatico { get; set; }
     }
 
     // ---------------- o que fica só neste aparelho ----------------
