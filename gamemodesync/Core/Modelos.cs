@@ -91,6 +91,9 @@ namespace GameModeSync
         public bool ProcurarAtualizacao { get; set; } = true;
         /// <summary>Fechar a janela deixa o app rodando perto do relógio (o automático continua).</summary>
         public bool FecharMinimiza { get; set; } = true;
+        /// <summary>Última vez que "Procurar jogos neste PC" rodou, e quantos achou.</summary>
+        public DateTime? UltimaProcuraUtc { get; set; }
+        public int AchadosNaUltimaProcura { get; set; }
         public List<JogoLocal> Jogos { get; set; } = new();
     }
 

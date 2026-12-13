@@ -381,6 +381,47 @@ namespace GameModeSync
               "Elige (o pega) la carpeta de partidas de este juego en ESTE dispositivo. Si ya tiene una partida distinta de la de la nube, preguntaré cuál se queda (nada se borra). Si está vacía, se descarga la de la nube.");
             A("Ligar", "Link", "Vincular");
 
+            // ---------- 0.4: procurar jogos neste PC ----------
+            A("Procurar jogos neste PC", "Find games on this PC", "Buscar juegos en este PC");
+            A("Procurar no PC (emuladores, Steam e jogos de PC)…", "Search this PC (emulators, Steam and PC games)…", "Buscar en el PC (emuladores, Steam y juegos de PC)…");
+            A("Última procura: {0}, achou {1}.", "Last search: {0}, found {1}.", "Última búsqueda: {0}, encontró {1}.");
+            A("O GameModeSync procura as pastas de saves dos emuladores, dos jogos da Steam e de milhares de jogos de PC. Nada é adicionado sem você clicar.",
+              "GameModeSync looks for the save folders of emulators, Steam games and thousands of PC games. Nothing is added until you click.",
+              "GameModeSync busca las carpetas de partidas de los emuladores, de los juegos de Steam y de miles de juegos de PC. No se añade nada sin que hagas clic.");
+            A("Pastas dos jogos de PC: banco aberto Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licença MIT. Na primeira vez ele é baixado do GitHub (cerca de 18 MB).",
+              "PC game folders: the open Ludusavi Manifest database, by Matthew T. Kennerly (mtkennerly), MIT license. The first time it's downloaded from GitHub (about 18 MB).",
+              "Carpetas de juegos de PC: la base abierta Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licencia MIT. La primera vez se descarga de GitHub (unos 18 MB).");
+            A("Filtrar pelo nome", "Filter by name", "Filtrar por nombre");
+            A("Filtrar pelo nome:", "Filter by name:", "Filtrar por nombre:");
+            A("Procurando…", "Searching…", "Buscando…");
+            A("Emuladores", "Emulators", "Emuladores");
+            A("Jogos da Steam", "Steam games", "Juegos de Steam");
+            A("Outros jogos de PC", "Other PC games", "Otros juegos de PC");
+            A("Nada encontrado.", "Nothing found.", "No se encontró nada.");
+            A("Steam Cloud ligado neste jogo: usar junto com o GameModeSync pode dar conflito.", "Steam Cloud is on for this game: using it together with GameModeSync can cause conflicts.", "Steam Cloud está activado en este juego: usarlo junto con GameModeSync puede causar conflictos.");
+            A("Já está no GameModeSync", "Already in GameModeSync", "Ya está en GameModeSync");
+            A("Ligar ao da nuvem", "Link to the cloud one", "Vincular al de la nube");
+            A("Adicionar", "Add", "Añadir");
+            A("Baixando o banco de jogos (Ludusavi)…", "Downloading the games database (Ludusavi)…", "Descargando la base de juegos (Ludusavi)…");
+            A("Lendo o banco de jogos…", "Reading the games database…", "Leyendo la base de juegos…");
+            A("Procurando emuladores…", "Looking for emulators…", "Buscando emuladores…");
+            A("Procurando jogos da Steam…", "Looking for Steam games…", "Buscando juegos de Steam…");
+            A("Procurando saves de {0} jogos de PC (banco Ludusavi)…", "Looking for saves of {0} PC games (Ludusavi database)…", "Buscando partidas de {0} juegos de PC (base Ludusavi)…");
+            A("Procura de jogos neste PC: achou {0}.", "Game search on this PC: found {0}.", "Búsqueda de juegos en este PC: encontró {0}.");
+            A("(sem o banco Ludusavi: só emuladores e Steam)", "(without the Ludusavi database: only emulators and Steam)", "(sin la base Ludusavi: solo emuladores y Steam)");
+            A("Achou {0}.", "Found {0}.", "Encontró {0}.");
+            A("Não consegui procurar: {0}", "Couldn't search: {0}", "No pude buscar: {0}");
+            A("Não consegui baixar o banco de jogos do Ludusavi: {0}", "Couldn't download the Ludusavi games database: {0}", "No pude descargar la base de juegos de Ludusavi: {0}");
+            A("o banco de jogos veio incompleto", "the games database arrived incomplete", "la base de juegos llegó incompleta");
+            A("Pode dar conflito, porque o Steam Cloud está ativo neste jogo.\n\nA Steam e o GameModeSync vão cuidar do mesmo save. Se um aparelho estiver desatualizado, os dois podem trocar o save ao mesmo tempo. O mais seguro é desligar o Steam Cloud deste jogo na Steam (Propriedades → Geral) ou usar só um dos dois.\n\nAdicionar \"{0}\" mesmo assim?",
+              "This may cause conflicts, because Steam Cloud is active for this game.\n\nSteam and GameModeSync will both look after the same save. If a device is out of date, both may replace the save at the same time. The safest option is to turn off Steam Cloud for this game in Steam (Properties → General) or use only one of the two.\n\nAdd \"{0}\" anyway?",
+              "Puede haber conflictos, porque Steam Cloud está activo en este juego.\n\nSteam y GameModeSync van a cuidar la misma partida. Si un dispositivo está desactualizado, los dos pueden reemplazar la partida al mismo tiempo. Lo más seguro es desactivar Steam Cloud para este juego en Steam (Propiedades → General) o usar solo uno de los dos.\n\n¿Añadir \"{0}\" de todos modos?");
+            A("\"{0}\" já está na nuvem (veio de outro aparelho). Ligar a esta pasta?\n{1}\n\nSe o save daqui for diferente do da nuvem, eu pergunto qual fica (nada é apagado).",
+              "\"{0}\" is already in the cloud (it came from another device). Link it to this folder?\n{1}\n\nIf the save here is different from the cloud's, I'll ask which one stays (nothing is deleted).",
+              "\"{0}\" ya está en la nube (vino de otro dispositivo). ¿Vincularlo a esta carpeta?\n{1}\n\nSi la partida de aquí es distinta de la de la nube, preguntaré cuál se queda (nada se borra).");
+
+            A("Créditos: as pastas de saves dos jogos de PC vêm do Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licença MIT. Obrigado!", "Credits: the save folders of PC games come from the Ludusavi Manifest, by Matthew T. Kennerly (mtkennerly), MIT license. Thank you!", "Créditos: las carpetas de partidas de los juegos de PC vienen del Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licencia MIT. ¡Gracias!");
+
             // ---------- login do Google ----------
             A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
             A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");

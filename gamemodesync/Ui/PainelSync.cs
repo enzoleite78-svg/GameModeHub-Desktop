@@ -1,4 +1,4 @@
-// ======================================================================================================
+﻿// ======================================================================================================
 //  ARQUIVO: GameModeSync/Ui/PainelSync.cs
 //  A TELA INTEIRA do GameModeSync, em abas: JOGOS (cada jogo com o selo de situação: ✔ sincronizado, ⟳ sincronizando,
 //  ⬆⬇ vai enviar/baixar, ✋ manual, ⚠ conflito, ✖ não sincronizou, ○ não está neste aparelho), APARELHOS, ATIVIDADE e
@@ -45,6 +45,8 @@ namespace GameModeSync.Ui
         bool _atualizando, _cicloRodando;
         DateTime _proximoCiclo = DateTime.MinValue;
         Atualizacao _nova;
+        /// <summary>A última lista de jogos lida (para a procura saber quais já estão na nuvem).</summary>
+        List<EstadoJogo> _ultimos;
         /// <summary>Problemas já avisados por notificação (chave -> texto): o mesmo problema só avisa uma vez.</summary>
         readonly Dictionary<string, string> _avisados = new();
 
@@ -152,7 +154,10 @@ namespace GameModeSync.Ui
             cab.Children.Add(_auto);
             cab.Children.Add(Estilo.Linha(
                 Estilo.Botao("+ " + L.T("Adicionar jogo"), AdicionarJogo, true),
-                Estilo.Botao("⟳ " + L.T("Sincronizar tudo"), () => _ = SincronizarTudo())));
+                Estilo.Botao("⟳ " + L.T("Sincronizar tudo"), () => _ = SincronizarTudo()),
+                Estilo.Botao("🔍 " + L.T("Procurar jogos neste PC"), ProcurarJogos)));
+            if (Ambiente.Estado.UltimaProcuraUtc is { } up)
+                cab.Children.Add(Estilo.Txt(L.F("Última procura: {0}, achou {1}.", L.Ha(up), Ambiente.Estado.AchadosNaUltimaProcura), 12, Estilo.Fraco));
             if (_nova != null && Host?.Atualizar != null)
             {
                 var faixa = new DockPanel();
@@ -318,7 +323,9 @@ namespace GameModeSync.Ui
                 sobre.Children.Add(proc);
                 botoesSobre.Add(Estilo.Botao(_nova != null ? L.F("Atualizar para a {0}", _nova.Versao) : L.T("Procurar atualização"), () => _ = ProcurarAtualizacaoAgora(), _nova != null));
             }
+            sobre.Children.Add(Estilo.Txt(L.T("Créditos: as pastas de saves dos jogos de PC vêm do Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licença MIT. Obrigado!"), 12, Estilo.Fraco));
             botoesSobre.Add(Estilo.Botao(L.T("Política de privacidade"), () => AbrirSite("https://github.com/enzoleite78-svg/GameModeHub-Desktop/blob/main/PRIVACIDADE.md")));
+            botoesSobre.Add(Estilo.Botao("Ludusavi Manifest", () => AbrirSite(Ludusavi.Pagina)));
             sobre.Children.Add(Estilo.Linha(botoesSobre.ToArray()));
             p.Children.Add(Estilo.Caixa(sobre));
 
@@ -490,6 +497,7 @@ namespace GameModeSync.Ui
                     return;
                 }
                 Esquecer("__login"); Esquecer("__nuvem");
+                _ultimos = jogos;
                 ConferirProblemas(jogos);
                 _lista.Children.Clear();
                 if (jogos.Count == 0)
@@ -772,6 +780,143 @@ namespace GameModeSync.Ui
             w.ShowDialog();
         }
 
+        // =============================== PROCURAR JOGOS NESTE PC ===============================
+        void ProcurarJogos() => AbrirProcura(true);
+
+        /// <summary>
+        /// "Procurar jogos neste PC": emuladores, jogos da Steam e jogos de PC (banco Ludusavi). Cada um com "Adicionar"
+        /// (ou "Ligar", se já está na nuvem). Jogo com Steam Cloud ligado pergunta antes. modal = false só para as fotos de teste.
+        /// </summary>
+        Window AbrirProcura(bool modal)
+        {
+            if (Motor == null) { if (modal) EscolherNuvem(); if (Motor == null) return null; }
+            var p = new StackPanel();
+            Window w = null;
+            p.Children.Add(Estilo.Txt(L.T("Procurar jogos neste PC"), 18, Estilo.Texto, true));
+            p.Children.Add(Estilo.Txt("\n" + L.T("O GameModeSync procura as pastas de saves dos emuladores, dos jogos da Steam e de milhares de jogos de PC. Nada é adicionado sem você clicar."), 13, Estilo.Fraco));
+            var credito = Estilo.Txt(L.T("Pastas dos jogos de PC: banco aberto Ludusavi Manifest, de Matthew T. Kennerly (mtkennerly), licença MIT. Na primeira vez ele é baixado do GitHub (cerca de 18 MB)."), 12, Estilo.Fraco);
+            credito.Margin = new Thickness(0, 6, 0, 0);
+            p.Children.Add(credito);
+            var filtro = Estilo.Campo(); filtro.Margin = new Thickness(0, 10, 0, 4); filtro.ToolTip = L.T("Filtrar pelo nome");
+            p.Children.Add(Estilo.Txt("\n" + L.T("Filtrar pelo nome:"), 13));
+            p.Children.Add(filtro);
+            var estado = Estilo.Selo("", Estilo.Azul, L.T("Procurando…"), true);
+            p.Children.Add(estado);
+            var lista = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            p.Children.Add(lista);
+            p.Children.Add(Estilo.Linha(Estilo.Botao(L.T("Fechar"), () => w.Close())));
+            var cts = new System.Threading.CancellationTokenSource();
+            List<Achado> achados = null;
+            var adicionados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            void Mostrar()
+            {
+                lista.Children.Clear();
+                if (achados == null) return;
+                var f = filtro.Text.Trim();
+                var vistos = achados.Where(a => f.Length == 0 || a.Nome.Contains(f, StringComparison.CurrentCultureIgnoreCase)).ToList();
+                foreach (var (tipo, titulo) in new[] { ("emulador", L.T("Emuladores")), ("steam", L.T("Jogos da Steam")), ("pc", L.T("Outros jogos de PC")) })
+                {
+                    var grupo = vistos.Where(a => a.Tipo == tipo).ToList();
+                    if (grupo.Count == 0) continue;
+                    var t = Estilo.Txt(titulo + $" ({grupo.Count})", 15, Estilo.Texto, true); t.Margin = new Thickness(0, 8, 0, 6);
+                    lista.Children.Add(t);
+                    foreach (var a in grupo) lista.Children.Add(LinhaAchado(a));
+                }
+                if (vistos.Count == 0) lista.Children.Add(Estilo.Txt(L.T("Nada encontrado."), 13, Estilo.Fraco));
+            }
+
+            UIElement LinhaAchado(Achado a)
+            {
+                var c = new DockPanel();
+                var info = new StackPanel();
+                info.Children.Add(Estilo.Txt(a.Nome, 14, Estilo.Texto, true));
+                info.Children.Add(Estilo.Txt(a.Pasta, 12, Estilo.Fraco));
+                var r = a.Retrato;
+                info.Children.Add(Estilo.Txt(r == null || r.Vazia ? L.T("(vazia)") : L.F("{0} arquivo(s), {1}", r.Arquivos.Count, Pastas.Tamanho(r.Bytes)) + (r.MaisNovoUtc is { } d ? ", " + L.F("mudou em {0}", L.Data(d.ToLocalTime())) : ""), 12, Estilo.Fraco));
+                if (a.SteamCloud) info.Children.Add(Estilo.Txt("⚠ " + L.T("Steam Cloud ligado neste jogo: usar junto com o GameModeSync pode dar conflito."), 12, Estilo.Amarelo));
+
+                var jaAqui = adicionados.Contains(a.Pasta) || Ambiente.Estado.Jogos.Any(j => MesmaOuDentro(a.Pasta, j.Pasta) || MesmaOuDentro(j.Pasta, a.Pasta));
+                UIElement acao;
+                if (jaAqui) acao = Estilo.Selo(ICerto, Estilo.Verde, L.T("Já está no GameModeSync"));
+                else
+                {
+                    var naNuvem = _ultimos?.FirstOrDefault(j => j.Local == null && j.Nuvem != null && string.Equals(j.Nome, a.Nome, StringComparison.CurrentCultureIgnoreCase));
+                    acao = naNuvem != null
+                        ? Estilo.Botao(L.T("Ligar ao da nuvem"), () => _ = AdicionarAchado(a, naNuvem, w, Mostrar, adicionados), true)
+                        : Estilo.Botao(L.T("Adicionar"), () => _ = AdicionarAchado(a, null, w, Mostrar, adicionados), true);
+                }
+                if (acao is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Top;
+                DockPanel.SetDock(acao, Dock.Right); c.Children.Add(acao);
+                c.Children.Add(info);
+                return Estilo.Caixa(c, 8);
+            }
+
+            var espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            espera.Tick += (_, _) => { espera.Stop(); Mostrar(); };
+            filtro.TextChanged += (_, _) => { espera.Stop(); espera.Start(); };
+
+            async Task Rodar()
+            {
+                void Status(string s) => Dispatcher.BeginInvoke(() => { if (estado is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock tb) tb.Text = s; });
+                try
+                {
+                    Status(L.T("Baixando o banco de jogos (Ludusavi)…"));
+                    var (arq, erro) = await Ludusavi.BaixarAsync(Ambiente.Pasta, Http, false, cts.Token);
+                    if (erro != null) Ambiente.Registro.Erro(erro);
+                    var raizes = Raizes.Atuais();
+                    var progresso = new Progress<string>(Status);
+                    achados = await Task.Run(() =>
+                    {
+                        List<Ludusavi.Jogo> banco = null;
+                        if (arq != null) { ((IProgress<string>)progresso).Report(L.T("Lendo o banco de jogos…")); banco = Ludusavi.Ler(arq); }
+                        return Detector.Procurar(raizes, banco, progresso, cts.Token);
+                    }, cts.Token);
+                    Ambiente.Mudar(s => { s.UltimaProcuraUtc = DateTime.UtcNow; s.AchadosNaUltimaProcura = achados.Count; });
+                    Ambiente.Registro.Info(L.F("Procura de jogos neste PC: achou {0}.", achados.Count) + (erro != null ? " " + L.T("(sem o banco Ludusavi: só emuladores e Steam)") : ""));
+                    var novo = Estilo.Selo(ICerto, Estilo.Verde, L.F("Achou {0}.", achados.Count) + (erro != null ? " " + erro : ""));
+                    var i = p.Children.IndexOf(estado); p.Children.RemoveAt(i); p.Children.Insert(i, novo); estado = novo;
+                    Mostrar();
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    var novo = Estilo.Selo(IErro, Estilo.Vermelho, L.F("Não consegui procurar: {0}", ex.Message));
+                    var i = p.Children.IndexOf(estado); p.Children.RemoveAt(i); p.Children.Insert(i, novo); estado = novo;
+                }
+            }
+
+            w = Estilo.Janela(Dono, L.T("Procurar jogos neste PC"), p, 760);
+            w.Closed += (_, _) => { cts.Cancel(); _ = Atualizar(); };
+            w.Loaded += (_, _) => _ = Rodar();
+            if (modal) w.ShowDialog(); else w.Show();
+            return w;
+        }
+
+        static bool MesmaOuDentro(string a, string b) =>
+            Path.TrimEndingDirectorySeparator(a).Equals(Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith(Path.TrimEndingDirectorySeparator(b) + "\\", StringComparison.OrdinalIgnoreCase);
+
+        async Task AdicionarAchado(Achado a, EstadoJogo naNuvem, Window w, Action mostrar, HashSet<string> adicionados)
+        {
+            if (a.SteamCloud && !Estilo.Perguntar(w, a.Nome, L.F("Pode dar conflito, porque o Steam Cloud está ativo neste jogo.\n\nA Steam e o GameModeSync vão cuidar do mesmo save. Se um aparelho estiver desatualizado, os dois podem trocar o save ao mesmo tempo. O mais seguro é desligar o Steam Cloud deste jogo na Steam (Propriedades → Geral) ou usar só um dos dois.\n\nAdicionar \"{0}\" mesmo assim?", a.Nome))) return;
+            string erro;
+            if (naNuvem != null)
+            {
+                if (!Estilo.Perguntar(w, a.Nome, L.F("\"{0}\" já está na nuvem (veio de outro aparelho). Ligar a esta pasta?\n{1}\n\nSe o save daqui for diferente do da nuvem, eu pergunto qual fica (nada é apagado).", a.Nome, a.Pasta))) return;
+                erro = await Motor.LigarAsync(naNuvem.Id, a.Pasta, a.Processos);
+                if (erro == null) { adicionados.Add(a.Pasta); mostrar(); var est = (await Motor.VerTodosAsync()).FirstOrDefault(x => x.Id == naNuvem.Id); if (est?.Situacao is Situacao.Baixar or Situacao.Enviar) await Sincronizar(naNuvem.Id, a.Nome, Escolha.Auto); }
+            }
+            else
+            {
+                string id;
+                (id, erro) = await Motor.CriarJogoAsync(a.Nome, a.Pasta, a.Processos);
+                if (erro == null) { adicionados.Add(a.Pasta); mostrar(); await Sincronizar(id, a.Nome, Escolha.Auto); }
+            }
+            if (erro != null) Estilo.Avisar(w, a.Nome, erro, true);
+            else mostrar();
+        }
+
         /// <summary>
         /// Campo de pasta onde dá para COLAR o caminho (aspas, %APPDATA% e barra no fim são arrumados) ou escolher com o
         /// botão. Embaixo mostra na hora o que tem na pasta ou o que está errado. valor() devolve o caminho arrumado.
@@ -823,6 +968,7 @@ namespace GameModeSync.Ui
             Window w = null;
             p.Children.Add(Estilo.Txt(L.T("Adicionar jogo"), 18, Estilo.Texto, true));
             p.Children.Add(Estilo.Txt("\n" + L.T("Um \"jogo\" é uma pasta de saves: pode ser de um jogo só ou de um emulador inteiro (ex.: a pasta saves do RetroArch).\nSe o jogo já está na nuvem (veio de outro aparelho), não crie de novo: use \"Ligar a uma pasta deste aparelho\" no cartão dele."), 13, Estilo.Fraco));
+            p.Children.Add(Estilo.Linha(Estilo.Botao("🔍 " + L.T("Procurar no PC (emuladores, Steam e jogos de PC)…"), () => { w.Close(); ProcurarJogos(); })));
             p.Children.Add(Estilo.Txt("\n" + L.T("Nome:"), 13));
             var nome = Estilo.Campo();
             p.Children.Add(nome);
@@ -994,6 +1140,22 @@ namespace GameModeSync.Ui
                     png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
                     using var f = File.Create(Path.Combine(pasta, $"{idi}-{tema}-{(int)a}-{a}.png"));
                     png.Save(f);
+                }
+                // a janela "Procurar jogos neste PC" (sem esperar clique; use GMS_RAIZES_TESTE e GMS_LUDUSAVI_TESTE)
+                var jp = AbrirProcura(false);
+                if (jp != null)
+                {
+                    await Task.Delay(15000);
+                    var el = (FrameworkElement)jp.Content;
+                    el.Measure(new Size(jp.ActualWidth, double.PositiveInfinity)); el.Arrange(new Rect(el.DesiredSize)); el.UpdateLayout();
+                    var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Max(1, el.ActualWidth), (int)Math.Max(1, Math.Min(2400, el.ActualHeight)), 96, 96, PixelFormats.Pbgra32);
+                    var fundo = new DrawingVisual();
+                    using (var dc = fundo.RenderOpen()) dc.DrawRectangle(Estilo.Fundo, null, new Rect(0, 0, el.ActualWidth, el.ActualHeight));
+                    rtb.Render(fundo); rtb.Render(el);
+                    var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                    using (var f = File.Create(Path.Combine(pasta, $"{idi}-{tema}-9-Procurar.png"))) png.Save(f);
+                    jp.Close();
                 }
             }
             _ocupados.Clear();

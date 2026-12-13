@@ -21,3 +21,8 @@ Sincronização própria de saves do GameModeHub: guarda os saves dos seus jogos
 Para compilar com login do Google é preciso um cliente OAuth "App para computador" do Google Cloud em `%LOCALAPPDATA%\gmhb\google-oauth.json` (ou na variável `GMS_GOOGLE_CHAVE`); ele nunca vai para o repositório.
 
 Código escrito do zero para o GameModeHub.
+
+## Créditos
+- **Ludusavi Manifest** — de Matthew T. Kennerly ([mtkennerly](https://github.com/mtkennerly)), licença MIT: <https://github.com/mtkennerly/ludusavi-manifest>.
+  É o banco aberto com as pastas de saves de milhares de jogos de PC que o "Procurar jogos neste PC" usa. O app baixa o arquivo
+  direto do GitHub do projeto (não vai junto no .exe) e só o lê. Muito obrigado!

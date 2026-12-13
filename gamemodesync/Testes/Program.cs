@@ -21,6 +21,14 @@ static class Program
     static async Task<int> Main(string[] args)
     {
         if (args.Length == 2 && args[0] == "cenario") { await Cenario(args[1]); return 0; }
+        if (args.Length == 2 && args[0] == "procurar")   // SÓ LÊ: procura no PC de verdade com o banco dado e mostra
+        {
+            var t0 = DateTime.Now; var banco = Ludusavi.Ler(args[1]); Console.WriteLine($"banco: {banco.Count} jogos em {(DateTime.Now - t0).TotalSeconds:0.0}s");
+            t0 = DateTime.Now; var ach = Detector.Procurar(Raizes.DoWindows(), banco);
+            Console.WriteLine($"procura: {ach.Count} achados em {(DateTime.Now - t0).TotalSeconds:0.0}s");
+            foreach (var a in ach) Console.WriteLine($"  {a.Tipo,-8} {a.Nome} -> {a.Pasta} ({a.Retrato?.Arquivos.Count} arq., {Pastas.Tamanho(a.Retrato?.Bytes ?? 0)}){(a.SteamCloud ? " [Steam Cloud]" : "")}");
+            return 0;
+        }
         if (args.Length == 3 && args[0] == "google") { await TesteGoogle.Rodar(args[1], args[2]); return TesteGoogle.Falhas == 0 ? 0 : 1; }
         _raiz = Path.Combine(Path.GetTempPath(), "gms-teste-" + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(_raiz);
@@ -38,6 +46,7 @@ static class Program
             await ExcluirEDuploClique();
             Idiomas();
             await CaminhosECopias();
+            ProcurarJogosTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -266,6 +275,48 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[12] Procurar jogos neste PC: banco Ludusavi (de mentira), emuladores, Steam e Steam Cloud num "PC de mentira".</summary>
+    static void ProcurarJogosTeste()
+    {
+        Console.WriteLine("\n[12] Procurar jogos neste PC (PC de mentira)");
+        var p = Path.Combine(_raiz, "pc-mentira");
+        if (Directory.Exists(p)) Directory.Delete(p, true);
+        void F(string rel, string conteudo = "dados") { var f = Path.Combine(p, rel); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, conteudo); }
+        F(@"AppData\Roaming\Cemu\mlc01\usr\save\00050000\101c9400\user\80000001\game.sav");
+        F(@"emuladores\PCSX2\pcsx2-qt.exe", ""); F(@"emuladores\PCSX2\memcards\Mcd001.ps2");
+        F(@"AppData\Roaming\Azahar\sdmc\Nintendo 3DS\0000\1111\title\00040000\00055d00\data\00000001\main");
+        F(@"Steam\steamapps\libraryfolders.vdf", "\"libraryfolders\"\n{\n \"0\"\n {\n  \"path\"\t\t\"" + Path.Combine(p, "Biblioteca").Replace("\\", "\\\\") + "\"\n }\n}");
+        F(@"Biblioteca\steamapps\appmanifest_100.acf", "\"AppState\"\n{\n \"appid\" \"100\"\n \"name\" \"Jogo Steam\"\n}");
+        F(@"Steam\steamapps\appmanifest_200.acf", "\"AppState\"\n{\n \"appid\" \"200\"\n \"name\" \"Jogo Nuvem\"\n}");
+        F(@"Steam\userdata\123\200\remote\x.sav");
+        F(@"Documents\My Games\JogoSteam\Saves\s1.sav"); F(@"AppData\Local\JogoNuvem\a.sav"); F(@"AppData\Roaming\Solto Studio\Solto\save.dat");
+        F(@"AppData\Roaming\ConfigOnly\c.ini"); F(@"Documents\My Games\Outro\x.sav"); F(@"AppData\Roaming\Usr\777\saves\u.sav");
+        var yaml = "---\n\"Jogo Steam\":\n  files:\n    \"<winDocuments>/My Games/JogoSteam/Saves\":\n      tags:\n        - save\n      when:\n        - os: windows\n          store: steam\n" +
+                   "    \"<base>/saves\":\n      tags:\n        - save\n  steam:\n    id: 100\n" +
+                   "\"Jogo Nuvem\":\n  cloud:\n    steam: true\n  files:\n    \"<winLocalAppData>/JogoNuvem/*.sav\":\n      tags:\n        - save\n  steam:\n    id: 200\n" +
+                   "\"Jogo Solto\":\n  files:\n    \"<winAppData>/Solto Studio/Solto/save.dat\":\n      tags:\n        - save\n" +
+                   "Só Linux:\n  files:\n    \"<xdgData>/x\":\n      tags:\n        - save\n      when:\n        - os: linux\n" +
+                   "\"Config\":\n  files:\n    \"<winAppData>/ConfigOnly\":\n      tags:\n        - config\n" +
+                   "\"Largo\":\n  files:\n    \"<winDocuments>/My Games/*/x.sav\":\n      tags:\n        - save\n" +
+                   "\"Usuário \\\"Steam\\\"\":\n  files:\n    \"<winAppData>/Usr/<storeUserId>/saves\":\n      tags:\n        - save\n";
+        var banco = Ludusavi.Ler(new StringReader(yaml));
+        Conferir(banco.Count == 7 && banco.Single(j => j.Nome == "Jogo Nuvem").SteamCloud && banco.Single(j => j.Nome == "Jogo Steam").SteamId == 100
+            && banco.Single(j => j.Nome == "Só Linux").Saves.Count == 0 && banco.Single(j => j.Nome == "Config").Saves.Count == 0 && banco.Any(j => j.Nome == "Usuário \"Steam\""),
+            "Lê o banco Ludusavi (aspas, Steam, Steam Cloud, só save e só Windows)");
+        var r = Raizes.DeTeste(p);
+        var achados = Detector.Procurar(r, banco);
+        foreach (var a in achados) Console.WriteLine($"     {a.Tipo,-8} {a.Nome} -> {Path.GetRelativePath(p, a.Pasta)}{(a.SteamCloud ? " [Steam Cloud]" : "")}");
+        Achado A(string nome) => achados.FirstOrDefault(a => a.Nome == nome);
+        Conferir(A("Cemu (Wii U)")?.Pasta.EndsWith(@"Cemu\mlc01\usr\save") == true, "Emulador na pasta do AppData (Cemu)");
+        Conferir(A("PCSX2 (PS2)") is { } pcsx2 && pcsx2.Pasta.EndsWith(@"emuladores\PCSX2\memcards") && pcsx2.Processos.Contains("pcsx2-qt"), "Emulador portátil achado pelo .exe (PCSX2), com o programa para não trocar save aberto");
+        Conferir(A("Azahar (3DS)")?.Pasta.EndsWith(@"title\00040000") == true, "Azahar: pasta dos saves com as pastas de id do 3DS");
+        Conferir(A("Jogo Steam") is { Tipo: "steam", SteamCloud: false }, "Jogo da Steam instalado em outra biblioteca, sem Steam Cloud");
+        Conferir(A("Jogo Nuvem") is { Tipo: "steam", SteamCloud: true } jn && jn.Pasta.EndsWith(@"Local\JogoNuvem"), "Jogo com Steam Cloud é marcado (para avisar) e para no curinga");
+        Conferir(A("Jogo Solto") is { Tipo: "pc" } js && js.Pasta.EndsWith(@"Solto Studio\Solto"), "Jogo de PC fora da Steam (pasta do arquivo de save)");
+        Conferir(A("Usuário \"Steam\"")?.Pasta.EndsWith(@"Usr\777\saves") == true, "<storeUserId> vira a pasta que existir");
+        Conferir(A("Config") == null && A("Largo") == null && !achados.Any(a => a.Pasta.EndsWith("My Games")), "Nunca sugere configuração, pasta larga (My Games) nem pasta de instalação");
     }
 
     /// <summary>[11] Colar caminho (aspas, %VAR%, barra no fim) e número de cópias de segurança por jogo.</summary>
