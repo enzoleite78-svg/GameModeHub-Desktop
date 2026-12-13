@@ -83,6 +83,14 @@ namespace GameModeSync
         public string Idioma { get; set; } = "auto";
         /// <summary>Tema: "auto" (o do Windows), "claro" ou "escuro".</summary>
         public string Tema { get; set; } = "auto";
+        /// <summary>Quantas cópias de segurança guardar por jogo neste aparelho antes de trocar um save (1 a 50).</summary>
+        public int CopiasPorJogo { get; set; } = 10;
+        /// <summary>Notificação do Windows quando um jogo não sincroniza ou dá conflito.</summary>
+        public bool AvisarProblemas { get; set; } = true;
+        /// <summary>Procurar versão nova do app sozinho ao abrir.</summary>
+        public bool ProcurarAtualizacao { get; set; } = true;
+        /// <summary>Fechar a janela deixa o app rodando perto do relógio (o automático continua).</summary>
+        public bool FecharMinimiza { get; set; } = true;
         public List<JogoLocal> Jogos { get; set; } = new();
     }
 
@@ -96,6 +104,8 @@ namespace GameModeSync
         public int? BaseNumero { get; set; }
         public List<ArquivoInfo> BaseArquivos { get; set; }
         public DateTime? UltimaSyncUtc { get; set; }
+        /// <summary>Cópias de segurança só deste jogo (null = o padrão do aparelho).</summary>
+        public int? Copias { get; set; }
     }
 
     internal static class Json

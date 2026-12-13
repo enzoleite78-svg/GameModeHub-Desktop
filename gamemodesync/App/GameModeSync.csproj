@@ -6,12 +6,14 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- só para o ícone perto do relógio (NotifyIcon) -->
+    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
     <RootNamespace>GameModeSync.App</RootNamespace>
     <AssemblyName>GameModeSync</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>GameModeSync</Product>
     <Description>GameModeSync — saves iguais em todos os aparelhos</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

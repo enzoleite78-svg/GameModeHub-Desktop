@@ -556,10 +556,17 @@ namespace GameModeSync
             var destino = Path.Combine(pastaJogo, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + "-" + motivo);
             if (Directory.Exists(destino)) destino += "-" + Guid.NewGuid().ToString("N")[..4];
             Pastas.Copiar(l.Pasta, destino);
-            var velhas = Directory.GetDirectories(pastaJogo).Where(d => !d.EndsWith("-conflito")).OrderByDescending(d => d, StringComparer.Ordinal).Skip(BackupsPorJogo);
+            var velhas = Directory.GetDirectories(pastaJogo).Where(d => !d.EndsWith("-conflito")).OrderByDescending(d => d, StringComparer.Ordinal).Skip(CopiasDe(l));
             foreach (var d in velhas) { try { Directory.Delete(d, true); } catch { } }
             return destino;
         }
+
+        /// <summary>Quantas cópias guardar deste jogo: a dele, senão a do aparelho (sempre de 1 a 50).</summary>
+        public int CopiasDe(JogoLocal l) => Math.Clamp(l?.Copias ?? Ambiente.Estado.CopiasPorJogo, 1, 50);
+
+        /// <summary>Muda quantas cópias guardar só deste jogo (null = volta ao padrão do aparelho).</summary>
+        public void TrocarCopias(string id, int? copias) =>
+            Ambiente.Mudar(s => { var j = s.Jogos.FirstOrDefault(x => x.Id == id); if (j != null) j.Copias = copias is { } c ? Math.Clamp(c, 1, 50) : null; });
 
         public string PastaDeBackups(string id) =>
             Directory.Exists(Ambiente.PastaBackups) ? Directory.GetDirectories(Ambiente.PastaBackups).FirstOrDefault(d => d.EndsWith("-" + id[..6])) : null;

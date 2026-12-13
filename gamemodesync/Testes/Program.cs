@@ -37,6 +37,7 @@ static class Program
             await LoginVolta();
             await ExcluirEDuploClique();
             Idiomas();
+            await CaminhosECopias();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -265,6 +266,33 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[11] Colar caminho (aspas, %VAR%, barra no fim) e número de cópias de segurança por jogo.</summary>
+    static async Task CaminhosECopias()
+    {
+        Console.WriteLine("\n[11] Colar caminho e cópias de segurança");
+        var ap = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        Conferir(Pastas.Limpar("  \"%APPDATA%\\Cemu\\mlc01\\\"  ") == Path.Combine(ap, "Cemu", "mlc01"), "Caminho colado com aspas, %APPDATA% e barra no fim é arrumado");
+        Conferir(Pastas.Limpar("C:/Jogos/Saves/") == @"C:\Jogos\Saves" && Pastas.Limpar("C:\\") == @"C:\" && Pastas.Limpar("   ") == "", "Barras / viram \\, a raiz fica e vazio continua vazio");
+        var (pc, deck, _) = Montar();
+        Escrever(pc.Saves, "s.sav", "v0");
+        var (id, _) = await pc.M.CriarJogoAsync("Cópias", pc.Saves); await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        pc.M.Ambiente.Mudar(s => s.CopiasPorJogo = 3);
+        for (int i = 1; i <= 6; i++)
+        {
+            Escrever(deck.Saves, "s.sav", "v" + i); await deck.M.SincronizarAsync(id);
+            var r = await pc.M.SincronizarAsync(id); if (!r.Ok) Console.WriteLine("     " + r.Mensagem);
+            await Task.Delay(1100);   // a cópia tem o segundo no nome
+        }
+        var bk = pc.M.PastaDeBackups(id);
+        Conferir(bk != null && Directory.GetDirectories(bk).Length == 3, $"Padrão do aparelho = 3: guardou 3 cópias (tem {(bk == null ? 0 : Directory.GetDirectories(bk).Length)})");
+        pc.M.TrocarCopias(id, 5);
+        for (int i = 7; i <= 9; i++) { Escrever(deck.Saves, "s.sav", "v" + i); await deck.M.SincronizarAsync(id); await pc.M.SincronizarAsync(id); await Task.Delay(1100); }
+        Conferir(Directory.GetDirectories(bk).Length == 5 && pc.M.CopiasDe(pc.M.Ambiente.Jogo(id)) == 5, "Número só deste jogo (5) vale por cima do padrão");
+        pc.M.TrocarCopias(id, 999);
+        Conferir(pc.M.CopiasDe(pc.M.Ambiente.Jogo(id)) == 50, "Número de cópias nunca passa de 50");
     }
 
     /// <summary>[10] Todo L.T/L.F do código tem inglês e espanhol, com as mesmas marcas {0}, {1}...</summary>

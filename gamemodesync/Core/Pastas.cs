@@ -121,6 +121,23 @@ namespace GameModeSync
         }
 
         /// <summary>null = pode usar; senão, o motivo de não poder.</summary>
+        /// <summary>
+        /// Arruma um caminho COLADO: tira espaços e aspas (o "Copiar como caminho" do Explorador põe aspas), troca
+        /// %APPDATA% e afins pelo caminho de verdade, troca / por \ e tira a barra do fim. Vazio = "".
+        /// </summary>
+        public static string Limpar(string colado)
+        {
+            var s = (colado ?? "").Trim().Trim('"', '\'').Trim();
+            if (s.Length == 0) return "";
+            s = Environment.ExpandEnvironmentVariables(s);
+            if (s.StartsWith("~" + Path.DirectorySeparatorChar) || s.StartsWith("~/"))
+                s = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), s[2..]);
+            if (OperatingSystem.IsWindows()) s = s.Replace('/', '\\');
+            var raiz = Path.GetPathRoot(s) ?? "";
+            while (s.Length > raiz.Length && (s.EndsWith('\\') || s.EndsWith('/'))) s = s[..^1];
+            return s;
+        }
+
         public static string Proibida(string pasta)
         {
             if (string.IsNullOrWhiteSpace(pasta)) return L.T("Escolha uma pasta.");

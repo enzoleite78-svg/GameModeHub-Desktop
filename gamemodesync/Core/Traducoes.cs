@@ -332,6 +332,55 @@ namespace GameModeSync
             A("Não achei na nuvem: {0}", "Not found in the cloud: {0}", "No lo encontré en la nube: {0}");
             A("Outro aparelho mudou {0} ao mesmo tempo.", "Another device changed {0} at the same time.", "Otro dispositivo cambió {0} al mismo tiempo.");
 
+            // ---------- 0.3: configurações, avisos, colar caminho, atualizar ----------
+            A("Este aparelho", "This device", "Este dispositivo");
+            A("Nome deste aparelho (aparece nos outros aparelhos e nas versões):", "Name of this device (shown on your other devices and in versions):", "Nombre de este dispositivo (aparece en los otros dispositivos y en las versiones):");
+            A("Salvar nome", "Save name", "Guardar nombre");
+            A("Use um nome de 1 a 40 letras.", "Use a name with 1 to 40 characters.", "Usa un nombre de 1 a 40 letras.");
+            A("Nome deste aparelho: {0}", "Name of this device: {0}", "Nombre de este dispositivo: {0}");
+            A("O motor espera você escolher onde guardar os saves.", "The engine is waiting for you to choose where to keep your saves.", "El motor espera que elijas dónde guardar las partidas.");
+            A("O motor está rodando neste aparelho.", "The engine is running on this device.", "El motor está funcionando en este dispositivo.");
+            A("Quem sincroniza sozinho é o outro programa aberto (GameModeHub ou outra janela).", "The other open program syncs automatically (GameModeHub or another window).", "El otro programa abierto sincroniza solo (GameModeHub u otra ventana).");
+            A("Iniciar e avisos", "Startup and notifications", "Inicio y avisos");
+            A("Abrir junto com o Windows (fica perto do relógio, sem abrir a janela)", "Open with Windows (stays next to the clock, without opening the window)", "Abrir junto con Windows (queda junto al reloj, sin abrir la ventana)");
+            A("Ao fechar a janela, continuar rodando perto do relógio (o automático continua)", "When closing the window, keep running next to the clock (automatic sync continues)", "Al cerrar la ventana, seguir funcionando junto al reloj (el automático sigue)");
+            A("Avisar com notificação do Windows quando um jogo não sincronizar ou der conflito", "Show a Windows notification when a game doesn't sync or has a conflict", "Avisar con una notificación de Windows cuando un juego no se sincronice o tenga un conflicto");
+            A("Testar notificação", "Test notification", "Probar notificación");
+            A("Assim aparece um aviso do GameModeSync.", "This is how a GameModeSync notice looks.", "Así aparece un aviso de GameModeSync.");
+            A("Cópias de segurança por jogo neste aparelho (1 a 50; cada jogo pode ter o seu número em \"Opções…\"):", "Backups per game on this device (1 to 50; each game can have its own number in \"Options…\"):", "Copias de seguridad por juego en este dispositivo (1 a 50; cada juego puede tener su propio número en \"Opciones…\"):");
+            A("Use um número de 1 a 50.", "Use a number from 1 to 50.", "Usa un número del 1 al 50.");
+            A("Cópias de segurança deste jogo neste aparelho (1 a 50; vazio = o padrão, {0}):", "Backups of this game on this device (1 to 50; empty = the default, {0}):", "Copias de seguridad de este juego en este dispositivo (1 a 50; vacío = el predeterminado, {0}):");
+            A("Procurar versão nova sozinho ao abrir", "Check for a new version when opening", "Buscar versión nueva al abrir");
+            A("Procurar atualização", "Check for updates", "Buscar actualización");
+            A("Atualizar para a {0}", "Update to {0}", "Actualizar a la {0}");
+            A("Atualizar agora", "Update now", "Actualizar ahora");
+            A("Atualizar", "Update", "Actualizar");
+            A("Versão nova: {0}", "New version: {0}", "Versión nueva: {0}");
+            A("Versão nova do GameModeSync disponível: {0}", "New GameModeSync version available: {0}", "Nueva versión de GameModeSync disponible: {0}");
+            A("Não consegui ver no GitHub: {0}", "Couldn't check GitHub: {0}", "No pude consultar GitHub: {0}");
+            A("Você já está com a versão mais nova ({0}).", "You already have the newest version ({0}).", "Ya tienes la versión más nueva ({0}).");
+            A("Atualizar o GameModeSync de {0} para {1}?\n\nO app baixa a versão nova do GitHub, confere se o arquivo chegou perfeito (SHA-256), guarda o .exe antigo ao lado (GameModeSync.exe.anterior) e abre de novo. Os seus jogos, saves e o login não mudam.",
+              "Update GameModeSync from {0} to {1}?\n\nThe app downloads the new version from GitHub, checks that the file arrived intact (SHA-256), keeps the old .exe next to it (GameModeSync.exe.anterior) and opens again. Your games, saves and sign-in don't change.",
+              "¿Actualizar GameModeSync de {0} a {1}?\n\nLa app descarga la versión nueva de GitHub, comprueba que el archivo llegó perfecto (SHA-256), guarda el .exe antiguo al lado (GameModeSync.exe.anterior) y se abre de nuevo. Tus juegos, partidas y la sesión no cambian.");
+            A("Baixando a versão {0}…", "Downloading version {0}…", "Descargando la versión {0}…");
+            A("Não achei o .exe deste programa para trocar.", "Couldn't find this program's .exe to replace.", "No encontré el .exe de este programa para reemplazarlo.");
+            A("A lista de conferência (SHA256SUMS.txt) da versão nova está estranha. Nada foi trocado.", "The new version's checksum list (SHA256SUMS.txt) looks wrong. Nothing was replaced.", "La lista de verificación (SHA256SUMS.txt) de la versión nueva es extraña. No se reemplazó nada.");
+            A("O arquivo baixado não bate com a conferência (SHA-256). Nada foi trocado; tente de novo mais tarde.", "The downloaded file doesn't match the checksum (SHA-256). Nothing was replaced; try again later.", "El archivo descargado no coincide con la verificación (SHA-256). No se reemplazó nada; inténtalo más tarde.");
+            A("Não consegui atualizar: {0}. O GameModeSync de agora continua.", "Couldn't update: {0}. The current GameModeSync keeps running.", "No pude actualizar: {0}. El GameModeSync actual sigue funcionando.");
+            A("Não consegui mudar o início com o Windows: {0}", "Couldn't change starting with Windows: {0}", "No pude cambiar el inicio con Windows: {0}");
+            A("Abrir GameModeSync", "Open GameModeSync", "Abrir GameModeSync");
+            A("Sair", "Exit", "Salir");
+            A("(perto do relógio)", "(next to the clock)", "(junto al reloj)");
+            A("O GameModeSync continua rodando perto do relógio. Para fechar de vez: clique com o botão direito no ícone e em Sair.", "GameModeSync keeps running next to the clock. To close it completely: right-click the icon and choose Exit.", "GameModeSync sigue funcionando junto al reloj. Para cerrarlo del todo: haz clic derecho en el icono y elige Salir.");
+            A("Cole aqui o caminho da pasta (ex.: %APPDATA%\\Cemu\\mlc01\\usr\\save) ou use \"Escolher pasta…\".", "Paste the folder path here (e.g. %APPDATA%\\Cemu\\mlc01\\usr\\save) or use \"Choose folder…\".", "Pega aquí la ruta de la carpeta (ej.: %APPDATA%\\Cemu\\mlc01\\usr\\save) o usa \"Elegir carpeta…\".");
+            A("Caminho: {0}", "Path: {0}", "Ruta: {0}");
+            A("A pasta existe e está vazia.", "The folder exists and is empty.", "La carpeta existe y está vacía.");
+            A("Ligar \"{0}\" a uma pasta deste aparelho", "Link \"{0}\" to a folder on this device", "Vincular \"{0}\" a una carpeta de este dispositivo");
+            A("Escolha (ou cole) a pasta de saves deste jogo NESTE aparelho. Se ela já tiver save diferente do da nuvem, eu pergunto qual fica (nada é apagado). Se estiver vazia, o da nuvem é baixado para ela.",
+              "Choose (or paste) this game's save folder on THIS device. If it already has a save different from the cloud's, I'll ask which one stays (nothing is deleted). If it's empty, the cloud's is downloaded into it.",
+              "Elige (o pega) la carpeta de partidas de este juego en ESTE dispositivo. Si ya tiene una partida distinta de la de la nube, preguntaré cuál se queda (nada se borra). Si está vacía, se descarga la de la nube.");
+            A("Ligar", "Link", "Vincular");
+
             // ---------- login do Google ----------
             A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
             A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");

@@ -25,6 +25,8 @@ namespace GameModeSync.Ui
     {
         public Ambiente Ambiente { get; }
         public Motor Motor { get; private set; }
+        /// <summary>O que o programa que mostra a tela sabe fazer (iniciar com o Windows, notificações, atualizar). Pode ser null.</summary>
+        public Hospedeiro Host { get; }
 
         enum Aba { Jogos, Aparelhos, Atividade, Configuracoes }
         Aba _aba = Aba.Jogos;
@@ -42,6 +44,9 @@ namespace GameModeSync.Ui
         IDisposable _dono;
         bool _atualizando, _cicloRodando;
         DateTime _proximoCiclo = DateTime.MinValue;
+        Atualizacao _nova;
+        /// <summary>Problemas já avisados por notificação (chave -> texto): o mesmo problema só avisa uma vez.</summary>
+        readonly Dictionary<string, string> _avisados = new();
 
         Window Dono => Window.GetWindow(this);
 
@@ -49,9 +54,10 @@ namespace GameModeSync.Ui
         const string ICerto = "", IGira = "", ISobe = "", IDesce = "", IAviso = "", IErro = "",
                      IMao = "", IPasta = "", IInfo = "";
 
-        public PainelSync(Ambiente ambiente)
+        public PainelSync(Ambiente ambiente, Hospedeiro host = null)
         {
             Ambiente = ambiente;
+            Host = host;
             L.Usar(Ambiente.Estado.Idioma);
             Estilo.Aplicar(Ambiente.Estado.Tema);
             Ambiente.Registro.AoRegistrar += l => Dispatcher.BeginInvoke(() => MostrarLinha(l));
@@ -66,6 +72,8 @@ namespace GameModeSync.Ui
             _segundos.Tick += (_, _) => AtualizarTextoAuto();
             _segundos.Start();
             Loaded += async (_, _) => { Estilo.BarraDeTitulo(Dono); await Atualizar(); };
+            // só depois que a tela começa a rodar (assim a resposta volta para a tela, mesmo com a janela escondida)
+            Dispatcher.BeginInvoke(new Action(() => _ = ProcurarAtualizacaoSozinho()));
         }
 
         /// <summary>Quem hospeda chama ao fechar: para o automático e solta a trava de dono.</summary>
@@ -145,6 +153,15 @@ namespace GameModeSync.Ui
             cab.Children.Add(Estilo.Linha(
                 Estilo.Botao("+ " + L.T("Adicionar jogo"), AdicionarJogo, true),
                 Estilo.Botao("⟳ " + L.T("Sincronizar tudo"), () => _ = SincronizarTudo())));
+            if (_nova != null && Host?.Atualizar != null)
+            {
+                var faixa = new DockPanel();
+                var b = Estilo.Botao(L.T("Atualizar agora"), () => _ = AtualizarApp(_nova), true);
+                DockPanel.SetDock(b, Dock.Right); faixa.Children.Add(b);
+                faixa.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { Estilo.Selo("", Estilo.Azul, L.F("Versão nova: {0}", _nova.Versao)) } });
+                var caixa = Estilo.Caixa(faixa, 0); caixa.Margin = new Thickness(0, 10, 0, 0); caixa.Padding = new Thickness(10, 6, 10, 0);
+                cab.Children.Add(caixa);
+            }
             DockPanel.SetDock(cab, Dock.Top); g.Children.Add(cab);
             g.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(20, 4, 20, 8), Content = _lista });
             return g;
@@ -219,33 +236,97 @@ namespace GameModeSync.Ui
                 Estilo.Opcao(L.T("Escuro"), e.Tema == "escuro", () => TrocarTema("escuro"))));
             p.Children.Add(Estilo.Caixa(tema));
 
-            // ---- nuvem ----
-            var nuv = new StackPanel();
-            nuv.Children.Add(Estilo.Txt(L.T("Onde guardar os saves"), 15, Estilo.Texto, true));
-            nuv.Children.Add(Estilo.Txt(Motor?.Provedor.Nome ?? (e.Provedor == "google" ? L.T("Google Drive (precisa entrar)") : L.T("nada escolhido")), 13, Estilo.Fraco));
-            nuv.Children.Add(Estilo.Linha(Estilo.Botao("☁ " + L.T("Onde guardar…"), EscolherNuvem)));
-            p.Children.Add(Estilo.Caixa(nuv));
+            // ---- este aparelho: nome, motor e nuvem ----
+            var apa = new StackPanel();
+            apa.Children.Add(Estilo.Txt(L.T("Este aparelho"), 15, Estilo.Texto, true));
+            apa.Children.Add(Estilo.Txt(L.T("Nome deste aparelho (aparece nos outros aparelhos e nas versões):"), 13, Estilo.Fraco));
+            var nomeAp = Estilo.Campo(e.NomeAparelho); nomeAp.Width = 320; nomeAp.Margin = new Thickness(0, 0, 8, 6);
+            apa.Children.Add(Estilo.Linha(nomeAp, Estilo.Botao(L.T("Salvar nome"), () =>
+            {
+                var n = nomeAp.Text.Trim();
+                if (n.Length == 0 || n.Length > 40) { Estilo.Avisar(Dono, L.T("Este aparelho"), L.T("Use um nome de 1 a 40 letras."), true); return; }
+                Ambiente.Mudar(s => s.NomeAparelho = n);
+                Ambiente.Registro.Info(L.F("Nome deste aparelho: {0}", n));
+                MontarMotor(); AbrirAba(Aba.Configuracoes);
+            })));
+            apa.Children.Add(Motor == null ? Estilo.Selo(IInfo, Estilo.Fraco, L.T("O motor espera você escolher onde guardar os saves."))
+                : _dono != null ? Estilo.Selo(ICerto, Estilo.Verde, L.T("O motor está rodando neste aparelho."))
+                : Estilo.Selo(IInfo, Estilo.Azul, L.T("Quem sincroniza sozinho é o outro programa aberto (GameModeHub ou outra janela).")));
+            apa.Children.Add(new Border { Height = 8 });
+            apa.Children.Add(Estilo.Txt(L.T("Onde guardar os saves") + ": " + (Motor?.Provedor.Nome ?? (e.Provedor == "google" ? L.T("Google Drive (precisa entrar)") : L.T("nada escolhido"))), 13, Estilo.Fraco));
+            apa.Children.Add(Estilo.Linha(Estilo.Botao("☁ " + L.T("Onde guardar…"), EscolherNuvem)));
+            p.Children.Add(Estilo.Caixa(apa));
+
+            // ---- iniciar e avisos (só o que o programa oferece) ----
+            if (Host != null)
+            {
+                var ini = new StackPanel();
+                ini.Children.Add(Estilo.Txt(L.T("Iniciar e avisos"), 15, Estilo.Texto, true));
+                if (Host.IniciaComWindows != null && Host.MudarIniciaComWindows != null)
+                {
+                    var c = Estilo.Marcar(L.T("Abrir junto com o Windows (fica perto do relógio, sem abrir a janela)"), Host.IniciaComWindows());
+                    bool voltando = false;
+                    AoMudar(c, v =>
+                    {
+                        if (voltando) return;
+                        var erro = Host.MudarIniciaComWindows(v);
+                        if (erro != null) { Estilo.Avisar(Dono, L.T("Iniciar e avisos"), erro, true); voltando = true; c.IsChecked = Host.IniciaComWindows(); voltando = false; }
+                    });
+                    ini.Children.Add(c);
+                    var f = Estilo.Marcar(L.T("Ao fechar a janela, continuar rodando perto do relógio (o automático continua)"), e.FecharMinimiza);
+                    AoMudar(f, v => Ambiente.Mudar(s => s.FecharMinimiza = v));
+                    ini.Children.Add(f);
+                }
+                if (Host.Notificar != null)
+                {
+                    var a = Estilo.Marcar(L.T("Avisar com notificação do Windows quando um jogo não sincronizar ou der conflito"), e.AvisarProblemas);
+                    AoMudar(a, v => Ambiente.Mudar(s => s.AvisarProblemas = v));
+                    ini.Children.Add(a);
+                    ini.Children.Add(Estilo.Linha(Estilo.Botao(L.T("Testar notificação"), () => Host.Notificar("GameModeSync", L.T("Assim aparece um aviso do GameModeSync.")))));
+                }
+                p.Children.Add(Estilo.Caixa(ini));
+            }
 
             // ---- automático e cópias ----
             var aut = new StackPanel();
             aut.Children.Add(Estilo.Txt(L.T("Automático e cópias de segurança"), 15, Estilo.Texto, true));
             aut.Children.Add(Estilo.Txt(!e.AutomaticoLigado ? L.T("Automático: desligado neste aparelho.") : L.F("Automático: a cada {0} min, nos jogos com automático ligado.", e.MinutosAutomatico), 13, Estilo.Fraco));
-            aut.Children.Add(Estilo.Txt(L.F("A nuvem guarda as últimas {0} versões de cada jogo, e este aparelho guarda {1} cópias antes de trocar um save.", Motor.VersoesGuardadas, Motor.BackupsPorJogo), 13, Estilo.Fraco));
+            aut.Children.Add(Estilo.Txt(L.F("A nuvem guarda as últimas {0} versões de cada jogo, e este aparelho guarda {1} cópias antes de trocar um save.", Motor.VersoesGuardadas, Math.Clamp(e.CopiasPorJogo, 1, 50)), 13, Estilo.Fraco));
+            aut.Children.Add(Estilo.Txt(L.T("Cópias de segurança por jogo neste aparelho (1 a 50; cada jogo pode ter o seu número em \"Opções…\"):"), 13, Estilo.Fraco));
+            var copias = Estilo.Campo(Math.Clamp(e.CopiasPorJogo, 1, 50).ToString()); copias.Width = 80; copias.Margin = new Thickness(0, 0, 8, 6);
+            aut.Children.Add(Estilo.Linha(copias, Estilo.Botao(L.T("Salvar"), () =>
+            {
+                if (!int.TryParse(copias.Text.Trim(), out var n) || n < 1 || n > 50) { Estilo.Avisar(Dono, L.T("Cópias de segurança"), L.T("Use um número de 1 a 50."), true); return; }
+                Ambiente.Mudar(s => s.CopiasPorJogo = n);
+                AbrirAba(Aba.Configuracoes);
+            })));
             aut.Children.Add(Estilo.Linha(
                 Estilo.Botao("⚙ " + L.T("Automático…"), OpcoesAutomatico),
                 Estilo.Botao("📂 " + L.T("Cópias de segurança"), () => AbrirPasta(Ambiente.PastaBackups))));
             p.Children.Add(Estilo.Caixa(aut));
 
-            // ---- sobre ----
+            // ---- sobre e atualização ----
             var sobre = new StackPanel();
             sobre.Children.Add(Estilo.Txt(L.T("Sobre"), 15, Estilo.Texto, true));
             sobre.Children.Add(Estilo.Txt(Ambiente.Programa + " · " + L.T("parte do projeto GameModeHub. Código escrito do zero."), 13, Estilo.Fraco));
-            sobre.Children.Add(Estilo.Txt(L.F("Este aparelho: {0}", e.NomeAparelho) + " · " + L.F("dados em {0}", Ambiente.Pasta), 12, Estilo.Fraco));
-            sobre.Children.Add(Estilo.Linha(Estilo.Botao(L.T("Política de privacidade"), () => AbrirSite("https://github.com/enzoleite78-svg/GameModeHub-Desktop/blob/main/PRIVACIDADE.md"))));
+            sobre.Children.Add(Estilo.Txt(L.F("dados em {0}", Ambiente.Pasta), 12, Estilo.Fraco));
+            var botoesSobre = new List<UIElement>();
+            if (Host?.ProcurarAtualizacao != null)
+            {
+                var proc = Estilo.Marcar(L.T("Procurar versão nova sozinho ao abrir"), e.ProcurarAtualizacao);
+                AoMudar(proc, v => Ambiente.Mudar(s => s.ProcurarAtualizacao = v));
+                sobre.Children.Add(proc);
+                botoesSobre.Add(Estilo.Botao(_nova != null ? L.F("Atualizar para a {0}", _nova.Versao) : L.T("Procurar atualização"), () => _ = ProcurarAtualizacaoAgora(), _nova != null));
+            }
+            botoesSobre.Add(Estilo.Botao(L.T("Política de privacidade"), () => AbrirSite("https://github.com/enzoleite78-svg/GameModeHub-Desktop/blob/main/PRIVACIDADE.md")));
+            sobre.Children.Add(Estilo.Linha(botoesSobre.ToArray()));
             p.Children.Add(Estilo.Caixa(sobre));
 
             return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(20, 12, 20, 12), Content = p };
         }
+
+        /// <summary>Marcar/desmarcar (com o mouse, o teclado ou leitor de tela) chama f(true/false).</summary>
+        static void AoMudar(CheckBox c, Action<bool> f) { c.Checked += (_, _) => f(true); c.Unchecked += (_, _) => f(false); }
 
         void TrocarIdioma(string cod)
         {
@@ -374,7 +455,7 @@ namespace GameModeSync.Ui
                 try { await Motor.CicloAutomaticoAsync(); } catch (Exception ex) { Ambiente.Registro.Erro(L.F("Automático: {0}", ex.Message)); }
                 finally { _cicloRodando = false; AtualizarTextoAuto(); }
             }
-            if (_aba == Aba.Jogos) await Atualizar();
+            await Atualizar();   // também confere os problemas para avisar, mesmo com a janela escondida
         }
 
         // =============================== LISTA DE JOGOS ===============================
@@ -390,6 +471,7 @@ namespace GameModeSync.Ui
                 catch (LoginVencidoException ex)
                 {
                     _lista.Children.Clear();
+                    AvisarUma("__login", "GameModeSync", ex.Message);
                     var p = new StackPanel();
                     p.Children.Add(Estilo.Selo(IErro, Estilo.Vermelho, L.T("Não sincronizou")));
                     p.Children.Add(Estilo.Txt(ex.Message, 13, Estilo.Texto));
@@ -400,12 +482,15 @@ namespace GameModeSync.Ui
                 catch (Exception ex)
                 {
                     _lista.Children.Clear();
+                    AvisarUma("__nuvem", "GameModeSync", L.F("Não consegui ler a nuvem: {0}", ex.Message));
                     var p = new StackPanel();
                     p.Children.Add(Estilo.Selo(IErro, Estilo.Vermelho, L.T("Não sincronizou")));
                     p.Children.Add(Estilo.Txt(L.F("Não consegui ler a nuvem: {0}", ex.Message), 13, Estilo.Texto));
                     _lista.Children.Add(Estilo.Caixa(p));
                     return;
                 }
+                Esquecer("__login"); Esquecer("__nuvem");
+                ConferirProblemas(jogos);
                 _lista.Children.Clear();
                 if (jogos.Count == 0)
                     _lista.Children.Add(Estilo.Caixa(Estilo.Txt(L.T("Nenhum jogo ainda. Clique em \"+ Adicionar jogo\" e escolha a pasta de saves de um emulador ou jogo."), 13, Estilo.Fraco)));
@@ -413,6 +498,62 @@ namespace GameModeSync.Ui
                     _lista.Children.Add(CartaoJogo(j));
             }
             finally { _atualizando = false; }
+        }
+
+        // =============================== AVISOS ===============================
+        /// <summary>Avisa (notificação do Windows) cada jogo com problema, UMA vez por problema; quando resolve, esquece.</summary>
+        void ConferirProblemas(List<EstadoJogo> jogos)
+        {
+            foreach (var j in jogos)
+            {
+                if (j.Local == null) { Esquecer(j.Id); continue; }
+                var falhou = Motor?.FalhaDe(j.Id);
+                string motivo = j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.SemPasta or Situacao.Erro ? j.Detalhe
+                              : falhou != null && j.Situacao is Situacao.Enviar or Situacao.Baixar ? falhou : null;
+                if (motivo == null) Esquecer(j.Id); else AvisarUma(j.Id, j.Nome, motivo);
+            }
+        }
+
+        void AvisarUma(string chave, string titulo, string texto)
+        {
+            if (_avisados.TryGetValue(chave, out var ja) && ja == texto) return;
+            _avisados[chave] = texto;
+            if (Ambiente.Estado.AvisarProblemas) try { Host?.Notificar?.Invoke(titulo, texto); } catch { }
+        }
+
+        void Esquecer(string chave) => _avisados.Remove(chave);
+
+        // =============================== ATUALIZAÇÃO DO APP ===============================
+        async Task ProcurarAtualizacaoSozinho()
+        {
+            if (Host?.ProcurarAtualizacao == null || !Ambiente.Estado.ProcurarAtualizacao) return;
+            await Task.Delay(TimeSpan.FromSeconds(8));
+            try { _nova = await Host.ProcurarAtualizacao(); } catch { _nova = null; }
+            if (_nova == null) return;
+            Ambiente.Registro.Info(L.F("Versão nova do GameModeSync disponível: {0}", _nova.Versao));
+            if (_aba is Aba.Jogos or Aba.Configuracoes) AbrirAba(_aba);
+        }
+
+        async Task ProcurarAtualizacaoAgora()
+        {
+            if (Host?.ProcurarAtualizacao == null) return;
+            if (_nova == null)
+            {
+                try { _nova = await Host.ProcurarAtualizacao(); }
+                catch (Exception ex) { Estilo.Avisar(Dono, L.T("Procurar atualização"), L.F("Não consegui ver no GitHub: {0}", ex.Message), true); return; }
+                if (_nova == null) { Estilo.Avisar(Dono, L.T("Procurar atualização"), L.F("Você já está com a versão mais nova ({0}).", Host.Versao)); return; }
+            }
+            await AtualizarApp(_nova);
+        }
+
+        async Task AtualizarApp(Atualizacao a)
+        {
+            if (Host?.Atualizar == null) return;
+            if (!Estilo.Perguntar(Dono, L.T("Atualizar"), L.F("Atualizar o GameModeSync de {0} para {1}?\n\nO app baixa a versão nova do GitHub, confere se o arquivo chegou perfeito (SHA-256), guarda o .exe antigo ao lado (GameModeSync.exe.anterior) e abre de novo. Os seus jogos, saves e o login não mudam.", Host.Versao, a.Versao))) return;
+            if (_ocupados.Count > 0 || _cicloRodando) { Estilo.Avisar(Dono, L.T("Atualizar"), L.T("Uma sincronização está rodando. Tente de novo daqui a pouco."), true); return; }
+            MostrarNuvem(L.F("Baixando a versão {0}…", a.Versao));
+            var erro = await Host.Atualizar(a);
+            if (erro != null) { MontarMotor(); Estilo.Avisar(Dono, L.T("Atualizar"), erro, true); }
         }
 
         UIElement CartaoBoasVindas()
@@ -528,9 +669,10 @@ namespace GameModeSync.Ui
             await Sincronizar(j.Id, j.Nome, e);
         }
 
-        async Task SincronizarTudo()
+        /// <summary>Envia/baixa todos os jogos que precisam. semJanela = resultado por notificação (menu perto do relógio).</summary>
+        public async Task SincronizarTudo(bool semJanela = false)
         {
-            if (Motor == null) { EscolherNuvem(); return; }
+            if (Motor == null) { if (!semJanela) EscolherNuvem(); return; }
             var jogos = await Motor.VerTodosAsync();
             int feitos = 0, parados = 0;
             foreach (var j in jogos.Where(x => x.Local != null))
@@ -544,8 +686,10 @@ namespace GameModeSync.Ui
                 else if (j.Situacao is Situacao.Conflito or Situacao.PastaVazia or Situacao.SemPasta or Situacao.Erro) parados++;
             }
             await Atualizar();
-            Estilo.Avisar(Dono, L.T("Sincronizar tudo"), (feitos == 0 ? L.T("Nada precisava mudar.") : L.F("{0} jogo(s) sincronizado(s).", feitos))
-                + (parados > 0 ? "\n" + L.F("{0} jogo(s) esperando você (veja os avisos amarelos e vermelhos).", parados) : ""), parados > 0);
+            var texto = (feitos == 0 ? L.T("Nada precisava mudar.") : L.F("{0} jogo(s) sincronizado(s).", feitos))
+                + (parados > 0 ? "\n" + L.F("{0} jogo(s) esperando você (veja os avisos amarelos e vermelhos).", parados) : "");
+            if (semJanela) Host?.Notificar?.Invoke(L.T("Sincronizar tudo"), texto);
+            else Estilo.Avisar(Dono, L.T("Sincronizar tudo"), texto, parados > 0);
         }
 
         static string EscolherPasta(Window dono, string titulo, string inicial = null)
@@ -628,30 +772,66 @@ namespace GameModeSync.Ui
             w.ShowDialog();
         }
 
+        /// <summary>
+        /// Campo de pasta onde dá para COLAR o caminho (aspas, %APPDATA% e barra no fim são arrumados) ou escolher com o
+        /// botão. Embaixo mostra na hora o que tem na pasta ou o que está errado. valor() devolve o caminho arrumado.
+        /// </summary>
+        (UIElement tudo, Func<string> valor, Action<Action<string>> aoMudar) CampoDePasta(Func<Window> janela, string titulo, string inicial = "")
+        {
+            var campo = Estilo.Campo(inicial);
+            var info = Estilo.Txt("", 12, Estilo.Fraco);
+            Action<string> mudou = null;
+            void Conferir()
+            {
+                var c = Pastas.Limpar(campo.Text);
+                if (c.Length == 0) { info.Text = L.T("Cole aqui o caminho da pasta (ex.: %APPDATA%\\Cemu\\mlc01\\usr\\save) ou use \"Escolher pasta…\"."); info.Foreground = Estilo.Fraco; }
+                else
+                {
+                    var proib = Pastas.Proibida(c);
+                    var r = proib == null ? Pastas.Olhar(c) : null;
+                    var erro = proib ?? r.Erro;
+                    info.Foreground = erro != null ? Estilo.Vermelho : r.EmBranco ? Estilo.Amarelo : Estilo.Verde;
+                    info.Text = erro != null ? "✖ " + erro
+                        : (c != campo.Text.Trim() ? L.F("Caminho: {0}", c) + "\n" : "") + (r.Vazia ? "✔ " + L.T("A pasta existe e está vazia.")
+                        : "✔ " + L.F("{0} arquivo(s), {1}", r.Arquivos.Count, Pastas.Tamanho(r.Bytes)) + (r.EmBranco ? " — ⚠ " + L.T("todos em branco (sem dado nenhum)") : ""));
+                }
+                mudou?.Invoke(c);
+            }
+            var espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+            espera.Tick += (_, _) => { espera.Stop(); Conferir(); };
+            campo.TextChanged += (_, _) => { espera.Stop(); espera.Start(); };
+            var escolher = Estilo.Botao("📂 " + L.T("Escolher pasta…"), () =>
+            {
+                var atual = Pastas.Limpar(campo.Text);
+                var esc = EscolherPasta(janela(), titulo, Directory.Exists(atual) ? atual : null);
+                if (esc != null) campo.Text = esc;
+            });
+            var linha = new DockPanel();
+            escolher.Margin = new Thickness(8, 4, 0, 10); escolher.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(escolher, Dock.Right); linha.Children.Add(escolher);
+            linha.Children.Add(campo);
+            var tudo = new StackPanel();
+            tudo.Children.Add(linha); tudo.Children.Add(info);
+            Conferir();
+            return (tudo, () => Pastas.Limpar(campo.Text), f => { mudou = f; });
+        }
+
         void AdicionarJogo()
         {
             if (Motor == null) { EscolherNuvem(); if (Motor == null) return; }
             var p = new StackPanel();
+            Window w = null;
             p.Children.Add(Estilo.Txt(L.T("Adicionar jogo"), 18, Estilo.Texto, true));
             p.Children.Add(Estilo.Txt("\n" + L.T("Um \"jogo\" é uma pasta de saves: pode ser de um jogo só ou de um emulador inteiro (ex.: a pasta saves do RetroArch).\nSe o jogo já está na nuvem (veio de outro aparelho), não crie de novo: use \"Ligar a uma pasta deste aparelho\" no cartão dele."), 13, Estilo.Fraco));
             p.Children.Add(Estilo.Txt("\n" + L.T("Nome:"), 13));
             var nome = Estilo.Campo();
             p.Children.Add(nome);
             p.Children.Add(Estilo.Txt(L.T("Pasta de saves:"), 13));
-            var pasta = Estilo.Campo(); pasta.IsReadOnly = true;
-            p.Children.Add(pasta);
-            var info = Estilo.Txt("", 12, Estilo.Fraco);
-            Window w = null;
-            p.Children.Add(Estilo.Linha(Estilo.Botao("📂 " + L.T("Escolher pasta…"), () =>
-            {
-                var esc = EscolherPasta(w, L.T("Pasta de saves do jogo ou do emulador"));
-                if (esc == null) return;
-                pasta.Text = esc;
-                if (string.IsNullOrWhiteSpace(nome.Text)) nome.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(esc));
-                var r = Pastas.Olhar(esc);
-                info.Text = r.Erro ?? (r.Vazia ? L.T("A pasta está vazia.") : L.F("{0} arquivo(s), {1}", r.Arquivos.Count, Pastas.Tamanho(r.Bytes)) + (r.EmBranco ? " — ⚠ " + L.T("todos em branco (sem dado nenhum)") : ""));
-            })));
-            p.Children.Add(info);
+            var (campoPasta, pasta, aoMudar) = CampoDePasta(() => w, L.T("Pasta de saves do jogo ou do emulador"));
+            bool nomeDigitado = false;
+            nome.TextChanged += (_, _) => { if (nome.IsKeyboardFocused) nomeDigitado = true; };
+            aoMudar(c => { if (!nomeDigitado && c.Length > 0) nome.Text = Path.GetFileName(c); });
+            p.Children.Add(campoPasta);
             p.Children.Add(Estilo.Txt("\n" + L.T("Programa do emulador (opcional). Com ele aberto o GameModeSync não troca o save. Ex.: Cemu, pcsx2-qt, azahar, retroarch. Vários: separe por vírgula."), 12, Estilo.Fraco));
             var procs = Estilo.Campo();
             p.Children.Add(procs);
@@ -660,35 +840,40 @@ namespace GameModeSync.Ui
             {
                 if (!adicionar.IsEnabled) return;
                 adicionar.IsEnabled = false;   // dois cliques seguidos não criam o jogo duas vezes
-                var (id, erro) = await Motor.CriarJogoAsync(nome.Text, pasta.Text, procs.Text.Split(','));
+                var (id, erro) = await Motor.CriarJogoAsync(nome.Text, pasta(), procs.Text.Split(','));
                 if (erro != null) { adicionar.IsEnabled = true; Estilo.Avisar(w, L.T("Adicionar jogo"), erro, true); return; }
                 w.Close();
                 await Sincronizar(id, nome.Text.Trim(), Escolha.Auto);
             }, true);
             p.Children.Add(Estilo.Linha(adicionar, Estilo.Botao(L.T("Cancelar"), () => w.Close())));
-            w = Estilo.Janela(Dono, L.T("Adicionar jogo"), p);
+            w = Estilo.Janela(Dono, L.T("Adicionar jogo"), p, 620);
             w.ShowDialog();
         }
 
         void Ligar(EstadoJogo j)
         {
-            var pasta = EscolherPasta(Dono, L.F("Pasta de saves de \"{0}\" neste aparelho", j.Nome));
-            if (pasta == null) return;
-            var r = Pastas.Olhar(pasta);
-            var oque = r.Erro ?? (r.TemSave ? L.F("A pasta tem {0} arquivo(s) com save. Se for diferente do da nuvem, eu vou perguntar qual fica (nada é apagado).", r.Arquivos.Count)
-                                             : L.T("A pasta não tem save: o da nuvem vai ser baixado para ela."));
-            if (!Estilo.Perguntar(Dono, j.Nome, L.F("Ligar \"{0}\" à pasta\n{1}\n\n{2}\n\nContinuar?", j.Nome, pasta, oque))) return;
-            _ = Task.Run(async () =>
+            var p = new StackPanel();
+            Window w = null;
+            p.Children.Add(Estilo.Txt(L.F("Ligar \"{0}\" a uma pasta deste aparelho", j.Nome), 18, Estilo.Texto, true));
+            p.Children.Add(Estilo.Txt("\n" + L.T("Escolha (ou cole) a pasta de saves deste jogo NESTE aparelho. Se ela já tiver save diferente do da nuvem, eu pergunto qual fica (nada é apagado). Se estiver vazia, o da nuvem é baixado para ela."), 13, Estilo.Fraco));
+            var (campoPasta, pasta, _) = CampoDePasta(() => w, L.F("Pasta de saves de \"{0}\" neste aparelho", j.Nome));
+            p.Children.Add(new Border { Height = 8 });
+            p.Children.Add(campoPasta);
+            Button ligar = null;
+            ligar = Estilo.Botao(L.T("Ligar"), async () =>
             {
-                var erro = await Motor.LigarAsync(j.Id, pasta);
-                await Dispatcher.InvokeAsync(async () =>
-                {
-                    if (erro != null) { Estilo.Avisar(Dono, j.Nome, erro, true); return; }
-                    var est = (await Motor.VerTodosAsync()).FirstOrDefault(x => x.Id == j.Id);
-                    if (est?.Situacao is Situacao.Baixar or Situacao.Enviar) await Sincronizar(j.Id, j.Nome, Escolha.Auto);
-                    else await Atualizar();
-                });
-            });
+                if (!ligar.IsEnabled) return;
+                ligar.IsEnabled = false;
+                var erro = await Motor.LigarAsync(j.Id, pasta());
+                if (erro != null) { ligar.IsEnabled = true; Estilo.Avisar(w, j.Nome, erro, true); return; }
+                w.Close();
+                var est = (await Motor.VerTodosAsync()).FirstOrDefault(x => x.Id == j.Id);
+                if (est?.Situacao is Situacao.Baixar or Situacao.Enviar) await Sincronizar(j.Id, j.Nome, Escolha.Auto);
+                else await Atualizar();
+            }, true);
+            p.Children.Add(Estilo.Linha(ligar, Estilo.Botao(L.T("Cancelar"), () => w.Close())));
+            w = Estilo.Janela(Dono, L.T("Ligar"), p, 620);
+            w.ShowDialog();
         }
 
         void Versoes(EstadoJogo j)
@@ -731,10 +916,13 @@ namespace GameModeSync.Ui
             var auto = Estilo.Marcar(L.T("Automático (vale para todos os aparelhos)"), j.Nuvem?.Automatico ?? true);
             p.Children.Add(auto);
             TextBox procs = null;
+            TextBox copiasJogo = null;
             if (j.Local != null)
             {
                 p.Children.Add(Estilo.Txt(L.T("Programa do emulador neste aparelho (com ele aberto não troca o save; separe por vírgula):"), 13));
                 procs = Estilo.Campo(string.Join(", ", j.Local.Processos ?? new())); p.Children.Add(procs);
+                p.Children.Add(Estilo.Txt(L.F("Cópias de segurança deste jogo neste aparelho (1 a 50; vazio = o padrão, {0}):", Math.Clamp(Ambiente.Estado.CopiasPorJogo, 1, 50)), 13));
+                copiasJogo = Estilo.Campo(j.Local.Copias?.ToString() ?? ""); copiasJogo.Width = 80; copiasJogo.HorizontalAlignment = HorizontalAlignment.Left; p.Children.Add(copiasJogo);
             }
             Window w = null;
             var botoes = new List<UIElement>
@@ -746,7 +934,14 @@ namespace GameModeSync.Ui
                         var erro = await Motor.AlterarAsync(j.Id, nome.Text, auto.IsChecked == true);
                         if (erro != null) { Estilo.Avisar(w, j.Nome, erro, true); return; }
                     }
+                    int? copias = null;
+                    if (copiasJogo != null && copiasJogo.Text.Trim().Length > 0)
+                    {
+                        if (!int.TryParse(copiasJogo.Text.Trim(), out var c) || c < 1 || c > 50) { Estilo.Avisar(w, j.Nome, L.T("Use um número de 1 a 50."), true); return; }
+                        copias = c;
+                    }
                     if (procs != null) Motor.TrocarProcessos(j.Id, procs.Text.Split(','));
+                    if (copiasJogo != null) Motor.TrocarCopias(j.Id, copias);
                     w.Close(); await Atualizar();
                 }, true),
             };
@@ -780,6 +975,7 @@ namespace GameModeSync.Ui
         /// </summary>
         public async Task Fotografar(string pasta)
         {
+            var (idiomaAntes, temaAntes) = (Ambiente.Estado.Idioma, Ambiente.Estado.Tema);
             Directory.CreateDirectory(pasta);
             var j = Ambiente.Estado.Jogos.FirstOrDefault();
             if (j != null) _ocupados.Add(j.Id);
@@ -801,6 +997,7 @@ namespace GameModeSync.Ui
                 }
             }
             _ocupados.Clear();
+            Ambiente.Mudar(s => { s.Idioma = idiomaAntes; s.Tema = temaAntes; });   // volta como estava
         }
 
         static void AbrirPasta(string pasta)
