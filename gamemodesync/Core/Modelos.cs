@@ -1,0 +1,108 @@
+// ======================================================================================================
+//  ARQUIVO: GameModeSync/Core/Modelos.cs
+//  Os dados do GameModeSync, como ficam gravados (JSON).
+//  NA NUVEM (pasta "GameModeSync/" do provedor):
+//    aparelhos/<idAparelho>.json        -> AparelhoInfo (cada aparelho só escreve o seu; ninguém briga pelo mesmo arquivo)
+//    jogos/<idJogo>/jogo.json           -> JogoNuvem (nome, automático, versão atual e as anteriores)
+//    jogos/<idJogo>/locais/<ap>.json    -> LocalAparelho (a pasta deste jogo em cada aparelho, só para mostrar)
+//    jogos/<idJogo>/v000001-xxxx.zip    -> o conteúdo de cada versão (até 10)
+//  EM CADA APARELHO (<dados>\estado.json): EstadoLocal, com a "base" de cada jogo = a última versão enviada ou baixada
+//  por este aparelho (é com ela que o Motor decide quem mudou).
+// ======================================================================================================
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace GameModeSync
+{
+    /// <summary>Um arquivo de save: caminho relativo (com "/"), tamanho e SHA-256 em hexadecimal minúsculo.</summary>
+    public sealed class ArquivoInfo
+    {
+        public string Caminho { get; set; }
+        public long Tamanho { get; set; }
+        public string Sha256 { get; set; }
+    }
+
+    /// <summary>Uma versão de um jogo guardada na nuvem.</summary>
+    public sealed class Versao
+    {
+        public int Numero { get; set; }
+        public string Aparelho { get; set; }
+        public string NomeAparelho { get; set; }
+        public DateTime QuandoUtc { get; set; }
+        public string Zip { get; set; }
+        public long Bytes { get; set; }
+        /// <summary>Todos os arquivos sem dado nenhum (só 0x00/0xFF). Nunca vai por cima de save com conteúdo sem perguntar.</summary>
+        public bool EmBranco { get; set; }
+        public List<ArquivoInfo> Arquivos { get; set; } = new();
+    }
+
+    public sealed class JogoNuvem
+    {
+        public int Formato { get; set; } = 1;
+        public string Id { get; set; }
+        public string Nome { get; set; }
+        public bool Automatico { get; set; }
+        public DateTime CriadoUtc { get; set; }
+        public Versao Atual { get; set; }
+        /// <summary>Versões antigas, a mais nova primeiro (junto com a Atual, no máximo Motor.VersoesGuardadas).</summary>
+        public List<Versao> Anteriores { get; set; } = new();
+    }
+
+    public sealed class LocalAparelho
+    {
+        public string Aparelho { get; set; }
+        public string NomeAparelho { get; set; }
+        public string Pasta { get; set; }
+        public DateTime VistoUtc { get; set; }
+    }
+
+    public sealed class AparelhoInfo
+    {
+        public string Id { get; set; }
+        public string Nome { get; set; }
+        public string Sistema { get; set; }
+        public string Programa { get; set; }
+        public DateTime VistoUtc { get; set; }
+    }
+
+    // ---------------- o que fica só neste aparelho ----------------
+    public sealed class EstadoLocal
+    {
+        public int Formato { get; set; } = 1;
+        public string Aparelho { get; set; }
+        public string NomeAparelho { get; set; }
+        /// <summary>"pasta" (por enquanto) ou "google" (etapa 3).</summary>
+        public string Provedor { get; set; }
+        /// <summary>Para o provedor "pasta": a pasta que faz o papel da nuvem.</summary>
+        public string ProvedorPasta { get; set; }
+        public bool AutomaticoLigado { get; set; } = true;
+        public int MinutosAutomatico { get; set; } = 5;
+        public List<JogoLocal> Jogos { get; set; } = new();
+    }
+
+    public sealed class JogoLocal
+    {
+        public string Id { get; set; }
+        public string Pasta { get; set; }
+        /// <summary>Programas que, abertos, impedem trocar o save (ex.: "Cemu", "azahar"). Sem ".exe".</summary>
+        public List<string> Processos { get; set; } = new();
+        /// <summary>Número da versão da nuvem que esta pasta tinha da última vez (null = nunca sincronizou aqui).</summary>
+        public int? BaseNumero { get; set; }
+        public List<ArquivoInfo> BaseArquivos { get; set; }
+        public DateTime? UltimaSyncUtc { get; set; }
+    }
+
+    internal static class Json
+    {
+        public static readonly JsonSerializerOptions Opcoes = new()
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        };
+        public static byte[] Bytes<T>(T obj) => JsonSerializer.SerializeToUtf8Bytes(obj, Opcoes);
+        public static T Ler<T>(byte[] dados) => JsonSerializer.Deserialize<T>(dados, Opcoes);
+    }
+}

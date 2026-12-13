@@ -1,0 +1,324 @@
+// ======================================================================================================
+//  ARQUIVO: GameModeSync/Testes/Program.cs
+//  Testes do motor do GameModeSync com dois aparelhos de mentira ("PC" e "Deck") e uma pasta que faz o papel da nuvem,
+//  tudo numa pasta temporária (nunca toca saves de verdade). Cada cenário confere uma regra de docs/MOTOR-PROPRIO.md.
+//  Rodar: dotnet run -c Release   (sai com código 1 se algum falhar)
+// ======================================================================================================
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using GameModeSync;
+
+static class Program
+{
+    static int _ok, _falhas;
+    static string _raiz;
+
+    static async Task<int> Main(string[] args)
+    {
+        if (args.Length == 2 && args[0] == "cenario") { await Cenario(args[1]); return 0; }
+        if (args.Length == 3 && args[0] == "google") { await TesteGoogle.Rodar(args[1], args[2]); return TesteGoogle.Falhas == 0 ? 0 : 1; }
+        _raiz = Path.Combine(Path.GetTempPath(), "gms-teste-" + Guid.NewGuid().ToString("N")[..6]);
+        Directory.CreateDirectory(_raiz);
+        Console.WriteLine("Pasta de teste: " + _raiz);
+        try
+        {
+            await Basico();
+            await Conflito();
+            await Protecoes();
+            await Versoes();
+            await Estragado();
+            await Concorrencia();
+            Diversos();
+            await LoginVolta();
+            await ExcluirEDuploClique();
+        }
+        catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
+        finally { try { Directory.Delete(_raiz, true); } catch { } }
+        Console.WriteLine($"\n{_ok} certos, {_falhas} errados");
+        return _falhas == 0 ? 0 : 1;
+    }
+
+    static void Conferir(bool cond, string oque)
+    {
+        if (cond) { _ok++; Console.WriteLine("  ok   " + oque); }
+        else { _falhas++; Console.WriteLine("  FALHOU " + oque); }
+    }
+
+    sealed class Aparelho
+    {
+        public Motor M; public string Saves;
+    }
+
+    static int _n;
+    static (Aparelho pc, Aparelho deck, string nuvem) Montar()
+    {
+        var b = Path.Combine(_raiz, "c" + (++_n));
+        var nuvem = Path.Combine(b, "nuvem");
+        Aparelho Ap(string nome)
+        {
+            var a = new Ambiente(Path.Combine(b, nome, "dados"), "Testes");
+            a.Estado.NomeAparelho = nome;
+            var saves = Path.Combine(b, nome, "saves");
+            Directory.CreateDirectory(saves);
+            return new Aparelho { M = new Motor(a, new ProvedorPasta(nuvem)), Saves = saves };
+        }
+        return (Ap("PC"), Ap("Deck"), nuvem);
+    }
+
+    static void Escrever(string pasta, string nome, string texto) { var f = Path.Combine(pasta, nome); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, texto); }
+    static string Ler(string pasta, string nome) { var f = Path.Combine(pasta, nome); return File.Exists(f) ? File.ReadAllText(f) : null; }
+    static async Task<Situacao> Sit(Aparelho a, string id) => (await a.M.VerTodosAsync()).First(e => e.Id == id).Situacao;
+
+    static async Task Basico()
+    {
+        Console.WriteLine("\n[1] Enviar, baixar no outro aparelho, mudar e voltar");
+        var (pc, deck, _) = Montar();
+        Escrever(pc.Saves, "mario.srm", "save do PC 1");
+        Escrever(pc.Saves, "sub/zelda.sav", "zelda 1");
+        var (id, erro) = await pc.M.CriarJogoAsync("RetroArch", pc.Saves);
+        Conferir(erro == null, "criar jogo");
+        Conferir(await Sit(pc, id) == Situacao.Enviar, "PC: precisa enviar");
+        Conferir((await pc.M.SincronizarAsync(id)).Ok, "PC envia versão 1");
+        Conferir(await Sit(pc, id) == Situacao.EmDia, "PC: em dia");
+        Conferir(await Sit(deck, id) == Situacao.NaoLigado, "Deck: ainda não ligado");
+        Conferir(await deck.M.LigarAsync(id, deck.Saves) == null, "Deck liga a pasta vazia");
+        Conferir(await Sit(deck, id) == Situacao.Baixar, "Deck: precisa baixar");
+        Conferir((await deck.M.SincronizarAsync(id)).Ok, "Deck baixa");
+        Conferir(Ler(deck.Saves, "sub/zelda.sav") == "zelda 1", "Deck tem o save da subpasta");
+
+        Escrever(deck.Saves, "mario.srm", "save do Deck 2");
+        Conferir(await Sit(deck, id) == Situacao.Enviar, "Deck mudou: enviar");
+        Conferir((await deck.M.SincronizarAsync(id)).Ok, "Deck envia versão 2");
+        Conferir(await Sit(pc, id) == Situacao.Baixar, "PC: precisa baixar");
+        Conferir((await pc.M.SincronizarAsync(id)).Ok, "PC baixa");
+        Conferir(Ler(pc.Saves, "mario.srm") == "save do Deck 2", "PC recebeu o save do Deck");
+        var bk = pc.M.PastaDeBackups(id);
+        Conferir(bk != null && Directory.GetDirectories(bk).Any(d => Ler(d, "mario.srm") == "save do PC 1"), "PC guardou cópia do save antigo antes de baixar");
+
+        // arquivo que só existe num aparelho não é apagado ao baixar
+        Escrever(pc.Saves, "so-no-pc.txt", "extra");
+        Escrever(deck.Saves, "mario.srm", "save do Deck 3");
+        await deck.M.SincronizarAsync(id);
+        var r = await pc.M.SincronizarAsync(id);
+        Conferir(!r.Ok && (await Sit(pc, id)) == Situacao.Conflito, "PC com arquivo novo + nuvem mudou = conflito (não apaga nada)");
+        Conferir((await pc.M.SincronizarAsync(id, Escolha.FicarComNuvem)).Ok && Ler(pc.Saves, "so-no-pc.txt") == "extra" && Ler(pc.Saves, "mario.srm") == "save do Deck 3",
+            "Ficar com o da nuvem: traz o save e mantém o arquivo que só existe aqui");
+    }
+
+    static async Task Conflito()
+    {
+        Console.WriteLine("\n[2] Conflito: mudou nos dois lados");
+        var (pc, deck, _) = Montar();
+        Escrever(pc.Saves, "a.sav", "base");
+        var (id, _) = await pc.M.CriarJogoAsync("Jogo", pc.Saves);
+        await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        Escrever(pc.Saves, "a.sav", "PC jogou");
+        Escrever(deck.Saves, "a.sav", "Deck jogou");
+        await deck.M.SincronizarAsync(id);
+        Conferir(await Sit(pc, id) == Situacao.Conflito, "PC vê conflito");
+        var r = await pc.M.SincronizarAsync(id);
+        Conferir(!r.Ok && Ler(pc.Saves, "a.sav") == "PC jogou", "Automático NÃO resolve conflito sozinho");
+        Conferir(await pc.M.CicloAutomaticoAsync() == 0 && Ler(pc.Saves, "a.sav") == "PC jogou", "Ciclo automático também não");
+        Conferir((await pc.M.SincronizarAsync(id, Escolha.GuardarOsDois)).Ok && Ler(pc.Saves, "a.sav") == "Deck jogou", "Guardar os dois: traz o da nuvem");
+        var bk = pc.M.PastaDeBackups(id);
+        Conferir(Directory.GetDirectories(bk).Any(d => d.EndsWith("-conflito") && Ler(d, "a.sav") == "PC jogou"), "...e o do PC fica guardado como -conflito");
+
+        // primeira vez com save diferente nos dois = conflito; ficar com este
+        var (pc2, deck2, _) = Montar();
+        Escrever(pc2.Saves, "b.sav", "PC"); var (id2, _) = await pc2.M.CriarJogoAsync("J2", pc2.Saves); await pc2.M.SincronizarAsync(id2);
+        Escrever(deck2.Saves, "b.sav", "Deck"); await deck2.M.LigarAsync(id2, deck2.Saves);
+        Conferir(await Sit(deck2, id2) == Situacao.Conflito, "Ligar pasta com save diferente = conflito");
+        Conferir((await deck2.M.SincronizarAsync(id2, Escolha.FicarComEste)).Ok, "Ficar com o deste aparelho envia");
+        await pc2.M.SincronizarAsync(id2);
+        Conferir(Ler(pc2.Saves, "b.sav") == "Deck", "PC recebe o escolhido");
+    }
+
+    static async Task Protecoes()
+    {
+        Console.WriteLine("\n[3] Proteções: pasta vazia, save em branco, emulador aberto, pastas proibidas");
+        var (pc, deck, _) = Montar();
+        Escrever(pc.Saves, "card.ps2", "dados de verdade");
+        var (id, _) = await pc.M.CriarJogoAsync("PS2", pc.Saves);
+        await pc.M.SincronizarAsync(id);
+        foreach (var f in Directory.GetFiles(pc.Saves)) File.Delete(f);
+        Conferir(await Sit(pc, id) == Situacao.PastaVazia, "Pasta esvaziou: aviso, não envia");
+        Conferir(!(await pc.M.SincronizarAsync(id)).Ok, "Sincronizar recusa");
+        File.WriteAllBytes(Path.Combine(pc.Saves, "card.ps2"), new byte[8192]);
+        Conferir(await Sit(pc, id) == Situacao.PastaVazia, "Memory card em branco (zeros): aviso, não envia");
+        var r = await pc.M.SincronizarAsync(id, Escolha.FicarComNuvem);
+        Conferir(r.Ok && Ler(pc.Saves, "card.ps2") == "dados de verdade", "Ficar com o da nuvem recupera o save");
+
+        // ligar pasta em branco num jogo com save: baixa, não envia
+        File.WriteAllBytes(Path.Combine(deck.Saves, "card.ps2"), Enumerable.Repeat((byte)0xFF, 8192).ToArray());
+        await deck.M.LigarAsync(id, deck.Saves);
+        Conferir(await Sit(deck, id) == Situacao.Baixar, "Deck com card em branco: baixa o da nuvem");
+
+        // emulador aberto: este próprio programa faz o papel do emulador
+        var eu = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
+        pc.M.TrocarProcessos(id, new[] { eu });
+        Escrever(deck.Saves, "card.ps2", "Deck jogou"); await deck.M.SincronizarAsync(id, Escolha.FicarComEste);
+        r = await pc.M.SincronizarAsync(id);
+        Conferir(!r.Ok && r.Mensagem.Contains("Feche") && Ler(pc.Saves, "card.ps2") == "dados de verdade", "Emulador aberto: não troca o save");
+        pc.M.TrocarProcessos(id, Array.Empty<string>());
+
+        Conferir(Pastas.Proibida(@"C:\") != null, "Recusa C:\\");
+        Conferir(Pastas.Proibida(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) != null, "Recusa a pasta do usuário inteira");
+        Conferir(Pastas.Proibida(@"C:\x\..\Windows") != null, "Recusa caminho com ..");
+        var (id3, e3) = await pc.M.CriarJogoAsync("Outro", Path.Combine(pc.Saves, "sub"));
+        Conferir(e3 != null, "Recusa pasta dentro da pasta de outro jogo");
+
+        // GBA com 16 bytes de relógio no fim (Fulldex/mGBA)
+        var gba = Path.Combine(_raiz, "gba.sav");
+        var bytes = new byte[65536 + 16]; for (int i = 65536; i < bytes.Length; i++) bytes[i] = (byte)(i * 7);
+        File.WriteAllBytes(gba, bytes);
+        Conferir(Pastas.Hash(gba).emBranco, "Save de GBA vazio com relógio no fim conta como em branco");
+        bytes[10] = 3; File.WriteAllBytes(gba, bytes);
+        Conferir(!Pastas.Hash(gba).emBranco, "Save de GBA com dado conta como save");
+    }
+
+    static async Task Versoes()
+    {
+        Console.WriteLine("\n[4] Versões: guarda 10 e volta para uma antiga");
+        var (pc, deck, nuvem) = Montar();
+        Escrever(pc.Saves, "s.sav", "v1");
+        var (id, _) = await pc.M.CriarJogoAsync("Versões", pc.Saves);
+        await pc.M.SincronizarAsync(id);
+        for (int i = 2; i <= 13; i++) { Escrever(pc.Saves, "s.sav", "v" + i); await pc.M.SincronizarAsync(id); }
+        var zips = Directory.GetFiles(Path.Combine(nuvem, "GameModeSync", "jogos", id), "*.zip");
+        Conferir(zips.Length == Motor.VersoesGuardadas, $"Só {Motor.VersoesGuardadas} zips na nuvem (tem {zips.Length})");
+        var j = (await pc.M.JogosDaNuvemAsync()).First();
+        Conferir(j.Atual.Numero == 13 && j.Anteriores.Count == 9 && j.Anteriores.Last().Numero == 4, "Lista de versões certa (13 a 4)");
+        var r = await pc.M.RestaurarAsync(id, 6);
+        Conferir(r.Ok && Ler(pc.Saves, "s.sav") == "v6", "Voltou para a versão 6");
+        j = (await pc.M.JogosDaNuvemAsync()).First();
+        Conferir(j.Atual.Numero == 14 && await Sit(pc, id) == Situacao.EmDia, "Versão 6 virou a 14 para todos");
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        Conferir(Ler(deck.Saves, "s.sav") == "v6", "Deck recebe a versão restaurada");
+    }
+
+    static async Task Estragado()
+    {
+        Console.WriteLine("\n[5] Cópia estragada na nuvem");
+        var (pc, deck, nuvem) = Montar();
+        Escrever(pc.Saves, "s.sav", "bom");
+        var (id, _) = await pc.M.CriarJogoAsync("Estragado", pc.Saves);
+        await pc.M.SincronizarAsync(id);
+        Escrever(deck.Saves, "s.sav", "do deck"); await deck.M.LigarAsync(id, deck.Saves);
+        var zip = Directory.GetFiles(Path.Combine(nuvem, "GameModeSync", "jogos", id), "*.zip").Single();
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Update)) { z.GetEntry("s.sav").Delete(); using var w = new StreamWriter(z.CreateEntry("s.sav").Open()); w.Write("MAL"); }
+        var r = await deck.M.SincronizarAsync(id, Escolha.FicarComNuvem);
+        Conferir(!r.Ok && Ler(deck.Saves, "s.sav") == "do deck", "Hash não bate: recusa e não mexe no save");
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Update)) z.CreateEntry("../../fora.txt");
+        r = await deck.M.SincronizarAsync(id, Escolha.FicarComNuvem);
+        Conferir(!r.Ok && !File.Exists(Path.Combine(deck.Saves, "..", "..", "fora.txt")), "Zip com caminho para fora: recusa");
+    }
+
+    static async Task Concorrencia()
+    {
+        Console.WriteLine("\n[6] Dois aparelhos gravando ao mesmo tempo");
+        var (pc, _, _) = Montar();
+        Escrever(pc.Saves, "s.sav", "x");
+        var (id, _) = await pc.M.CriarJogoAsync("Corrida", pc.Saves);
+        var prov = pc.M.Provedor;
+        var lido = await prov.LerAsync($"jogos/{id}/jogo.json");
+        await prov.GravarAsync($"jogos/{id}/jogo.json", lido.Dados.Concat(new byte[] { (byte)' ' }).ToArray(), lido.Etiqueta);
+        bool conflito = false;
+        try { await prov.GravarAsync($"jogos/{id}/jogo.json", lido.Dados, lido.Etiqueta); } catch (ConflitoNaNuvemException) { conflito = true; }
+        Conferir(conflito, "Gravar com etiqueta velha dá conflito em vez de sobrescrever");
+        bool existe = false;
+        try { await prov.GravarAsync($"jogos/{id}/jogo.json", lido.Dados, ""); } catch (ConflitoNaNuvemException) { existe = true; }
+        Conferir(existe, "Criar por cima de jogo existente dá conflito");
+    }
+
+    /// <summary>
+    /// "dotnet run -- cenario <pasta>": monta uma cópia de teste para olhar a TELA: <pasta>\PC\dados (use com GMS_DADOS),
+    /// uma nuvem de mentira e jogos em todas as situações (em dia, conflito, vai baixar, pasta vazia, não ligado).
+    /// </summary>
+    static async Task Cenario(string pasta)
+    {
+        _raiz = pasta; _n = 0;
+        var b = Path.Combine(pasta, "c1");
+        if (Directory.Exists(b)) Directory.Delete(b, true);
+        var (pc, deck, _) = Montar();
+        async Task<string> Jogo(string nome, string conteudo)
+        {
+            var sp = Path.Combine(pc.Saves, nome); var sd = Path.Combine(deck.Saves, nome);
+            Escrever(sp, "save.sav", conteudo);
+            var (id, _) = await pc.M.CriarJogoAsync(nome, sp); await pc.M.SincronizarAsync(id);
+            Directory.CreateDirectory(sd); await deck.M.LigarAsync(id, sd); await deck.M.SincronizarAsync(id);
+            return id;
+        }
+        await Jogo("Dolphin (Wii)", "em dia");
+        var c = await Jogo("PCSX2 (PS2)", "base");
+        Escrever(Path.Combine(pc.Saves, "PCSX2 (PS2)"), "save.sav", "jogou no PC"); Escrever(Path.Combine(deck.Saves, "PCSX2 (PS2)"), "save.sav", "jogou no Deck"); await deck.M.SincronizarAsync(c);
+        var bx = await Jogo("RetroArch", "v1");
+        Escrever(Path.Combine(deck.Saves, "RetroArch"), "save.sav", "v2 do deck"); await deck.M.SincronizarAsync(bx);
+        await Jogo("Azahar (3DS)", "dados");
+        File.Delete(Path.Combine(pc.Saves, "Azahar (3DS)", "save.sav"));
+        var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
+        var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
+        Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    static async Task ExcluirEDuploClique()
+    {
+        Console.WriteLine("\n[9] Duplo clique em Adicionar e Excluir da nuvem");
+        var (pc, deck, nuvem) = Montar();
+        Escrever(pc.Saves, "s.sav", "save");
+        var t1 = pc.M.CriarJogoAsync("Duplo", pc.Saves);
+        var t2 = pc.M.CriarJogoAsync("Duplo", pc.Saves);
+        var r = await Task.WhenAll(t1, t2);
+        Conferir(r.Count(x => x.erro == null) == 1 && (await pc.M.JogosDaNuvemAsync()).Count == 1, "Dois cliques seguidos criam o jogo uma vez só");
+        var id = r.First(x => x.erro == null).id;
+        await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        Conferir(await pc.M.ExcluirDaNuvemAsync(id) == null, "Excluir da nuvem");
+        Conferir((await pc.M.JogosDaNuvemAsync()).Count == 0 && pc.M.Ambiente.Jogo(id) == null, "Sumiu da nuvem e deste aparelho");
+        Conferir(Ler(pc.Saves, "s.sav") == "save" && Ler(deck.Saves, "s.sav") == "save", "Saves das pastas dos aparelhos continuam");
+        Conferir(Directory.GetDirectories(Path.Combine(nuvem, "GameModeSync-lixeira")).Length == 1, "Foi para a lixeira (nada apagado de vez)");
+        Conferir((await deck.M.VerTodosAsync()).Single(e => e.Id == id).Situacao == Situacao.Erro, "Outro aparelho vê \"sumiu da nuvem\" sem mexer no save");
+    }
+
+    sealed class CofreMemoria : ICofre { public byte[] D; public byte[] Ler() => D; public void Gravar(byte[] d) => D = d; public void Apagar() => D = null; }
+
+    /// <summary>A volta do navegador (sem Google de verdade): pedido com "state" errado é ignorado; "não autorizei" é entendido.</summary>
+    static async Task LoginVolta()
+    {
+        Console.WriteLine("\n[8] Login do Google: volta do navegador (sem Google de verdade)");
+        var chave = ChaveGoogle.Ler(Encoding.UTF8.GetBytes("{\"installed\":{\"client_id\":\"teste.apps.googleusercontent.com\",\"client_secret\":\"x\"}}"));
+        Conferir(chave?.ClientId == "teste.apps.googleusercontent.com", "Lê o JSON baixado do Google Cloud");
+        using var http = new System.Net.Http.HttpClient();
+        var login = new LoginGoogle(chave, new CofreMemoria(), http);
+        Conferir(!login.Conectado, "Sem token = não conectado");
+        string url = null; var pronto = new TaskCompletionSource();
+        var t = login.EntrarAsync(u => { url = u; pronto.SetResult(); });
+        await pronto.Task;
+        var q = new Uri(url).Query;
+        string Valor(string k) => Uri.UnescapeDataString(q.TrimStart('?').Split('&').First(p => p.StartsWith(k + "=")).Substring(k.Length + 1));
+        Conferir(Valor("scope") == LoginGoogle.Escopo && Valor("code_challenge_method") == "S256" && Valor("redirect_uri").StartsWith("http://127.0.0.1:"), "Endereço do Google pede só drive.file, com PKCE e volta para 127.0.0.1");
+        var volta = Valor("redirect_uri");
+        var r1 = await http.GetAsync(volta + "/?state=errado&code=abc");
+        Conferir((int)r1.StatusCode == 400 && !t.IsCompleted, "Pedido com state errado é ignorado");
+        var r2 = await http.GetAsync(volta + "/?state=" + Uri.EscapeDataString(Valor("state")) + "&error=access_denied");
+        var resultado = await t;
+        Conferir(resultado != null && resultado.Contains("não autorizou") && !login.Conectado, "Não autorizar no Google = mensagem clara, nada guardado");
+    }
+
+    static void Diversos()
+    {
+        Console.WriteLine("\n[7] Diversos");
+        bool fora = false;
+        try { Pastas.Dentro(_raiz, "../x"); } catch (InvalidDataException) { fora = true; }
+        Conferir(fora, "Caminho com .. recusado");
+        Conferir(Pastas.Ignorado("steam_autocloud.vdf") && Pastas.Ignorado("a/desktop.ini") && !Pastas.Ignorado("a/save.srm"), "Arquivos de sistema ficam de fora");
+        var dono1 = new Ambiente(Path.Combine(_raiz, "dono"), "T").TentarSerDono();
+        Conferir(dono1 != null, "Primeiro processo vira dono do automático");
+        dono1?.Dispose();
+    }
+}
