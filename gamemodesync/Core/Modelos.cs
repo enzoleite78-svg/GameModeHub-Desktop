@@ -90,6 +90,22 @@ namespace GameModeSync
         public DateTime VistoUtc { get; set; }
     }
 
+    /// <summary>0.8: um save do cartão R4 (Rel = caminho no cartão) ligado a um arquivo de um jogo da nuvem. Base = "miolo do cartão|miolo da nuvem" da última vez que ficaram iguais.</summary>
+    public sealed class R4Ligacao
+    {
+        public string Rel { get; set; }
+        public string Jogo { get; set; }
+        public string Caminho { get; set; }
+        public string Base { get; set; }
+    }
+
+    public sealed class Pareado
+    {
+        public string Nome { get; set; }
+        public string Token { get; set; }
+        public DateTime QuandoUtc { get; set; }
+    }
+
     /// <summary>Uma linha do histórico DESTE aparelho (historico.json): o que foi enviado ou baixado, quando e por quê.</summary>
     public sealed class EntradaHistorico
     {
@@ -135,6 +151,31 @@ namespace GameModeSync
         /// <summary>Última vez que "Procurar jogos neste PC" rodou, e quantos achou.</summary>
         public DateTime? UltimaProcuraUtc { get; set; }
         public int AchadosNaUltimaProcura { get; set; }
+        /// <summary>Servidor da rede de casa ligado (3DS e outros aparelhos conversam com o GameModeSync).</summary>
+        public bool ServidorLigado { get; set; }
+        public int ServidorPorta { get; set; } = 5060;
+        /// <summary>Aparelhos pareados pelo código (3DS...). O token fica só aqui e no aparelho.</summary>
+        public List<Pareado> Pareados { get; set; } = new();
+        /// <summary>Jogo da nuvem que o 3DS usa (a pasta title\00040000 do Azahar/Citra). null = acha sozinho.</summary>
+        public string Ponte3dsJogo { get; set; }
+        /// <summary>Jogo "Saves do Switch" da nuvem (criado sozinho na primeira vez).</summary>
+        public string PonteSwitchJogo { get; set; }
+        /// <summary>0.8: o RetroArch (Sincronização na nuvem, WebDAV) conversa com o GameModeSync. Usuário "retroarch" + esta senha.</summary>
+        public bool RetroArchLigado { get; set; }
+        public string RetroArchSenha { get; set; }
+        /// <summary>Jogos da nuvem que fazem o papel das pastas saves/ e states/ do RetroArch. null = acha ou cria sozinho.</summary>
+        public string RetroArchSaves { get; set; }
+        public string RetroArchStates { get; set; }
+        /// <summary>0.8: cartão R4 no leitor do PC: os saves vão sozinhos para a nuvem (jogo "Saves do R4") quando o cartão entra.</summary>
+        public bool R4Ligado { get; set; } = true;
+        public string R4Jogo { get; set; }
+        /// <summary>Cada save do cartão ligado a um arquivo de outro jogo da nuvem (ex.: RetroArch - Saves / melonDS/x.sav).</summary>
+        public List<R4Ligacao> R4Ligacoes { get; set; } = new();
+        /// <summary>Ligar sozinho os saves do cartão: Pokémon no Fulldex, o resto (DS) no melonDS.</summary>
+        public bool R4LigarSozinho { get; set; } = true;
+        /// <summary>Pasta "saves" do Pokémon Fulldex e pasta de saves do melonDS (achadas sozinhas ou escolhidas).</summary>
+        public string R4FulldexPasta { get; set; }
+        public string R4MelonDsPasta { get; set; }
         public List<JogoLocal> Jogos { get; set; } = new();
     }
 

@@ -58,6 +58,11 @@ static class Program
             await MaisSeguroTeste();
             await SegundosTeste();
             await SoOQueMudouTeste();
+            await Ponte3dsTeste();
+            await PonteSwitchTeste();
+            await PonteRetroArchTeste();
+            await PonteR4Teste();
+            await R4RegraTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -286,6 +291,378 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[22] 0.8: a regra do R4 — Pokémon no Pokémon Fulldex, o resto do DS no melonDS (os dois de mentira).</summary>
+    static async Task R4RegraTeste()
+    {
+        Console.WriteLine("\n[22] R4: Pokémon no Fulldex, o resto no melonDS (0.8)");
+        var (pc, _, _) = Montar();
+        var m = pc.M; var amb = m.Ambiente;
+        var raiz = Path.Combine(Path.GetTempPath(), "gms-r4r-" + Guid.NewGuid().ToString("N"));
+        string cartao = Path.Combine(raiz, "cartao"), fd = Path.Combine(raiz, "fulldex", "saves"), mel = Path.Combine(raiz, "melonDS"), melSaves = Path.Combine(raiz, "melonDS-saves");
+        foreach (var d in new[] { Path.Combine(cartao, "R4iMenu"), Path.Combine(cartao, "PTBR 4", "saves"), fd, mel, melSaves }) Directory.CreateDirectory(d);
+        byte[] S(string t, int kb = 512) { var b = Enumerable.Repeat((byte)0xFF, kb * 1024).ToArray(); Encoding.UTF8.GetBytes(t).CopyTo(b, 0); return b; }
+        File.WriteAllBytes(Path.Combine(fd, "heartgold.sav"), S("hg do fulldex"));
+        File.WriteAllBytes(Path.Combine(fd, "hack-pokemon-heartgold-version.sav"), S("hg traduzido do fulldex"));
+        File.WriteAllBytes(Path.Combine(fd, "firmware.bin"), new byte[1024]);
+        File.WriteAllText(Path.Combine(mel, "melonDS.toml"), "[Instance0]\nSaveFilePath = \"" + melSaves.Replace("\\", "\\\\") + "\"\n");
+        File.WriteAllBytes(Path.Combine(cartao, "Pokemon HeartGold.sav"), S("hg do cartao"));
+        File.WriteAllBytes(Path.Combine(cartao, "PTBR 4", "saves", "Pokemon HeartGold.sav"), S("hg traduzido do cartao"));
+        File.WriteAllBytes(Path.Combine(cartao, "Pokemon Platinum.sav"), S("platina"));
+        File.WriteAllBytes(Path.Combine(cartao, "Super Mario 64 DS.sav"), S("mario"));
+        File.WriteAllBytes(Path.Combine(cartao, "Pokemon Hack Desconhecido.sav"), S("hack"));
+        Environment.SetEnvironmentVariable("GMS_R4_TESTE", cartao);
+        Environment.SetEnvironmentVariable("GMS_FULLDEX_TESTE", fd);
+        Environment.SetEnvironmentVariable("GMS_MELONDS_TESTE", mel);
+        try
+        {
+            Conferir(PonteR4.NomeFulldex("Pokemon - Black Version 2 (USA)") == "black2.sav" && PonteR4.NomeFulldex("Pokemon - White Version") == "white.sav" && PonteR4.NomeFulldex("Super Mario 64 DS") == null, "Sabe o nome que o Fulldex dá a cada Pokémon oficial");
+            var r4 = new PonteR4(amb);
+            var c = PonteR4.Cartoes().Single();
+            var saves = PonteR4.Listar(c.Raiz).Saves;
+            Conferir(r4.PastaFulldex() == fd && r4.PastaMelonDs().pasta == melSaves, "Acha a pasta de saves do Fulldex e a do melonDS (pelo melonDS.toml)");
+            var d0 = await r4.DestinoDe(m, saves.First(s => s.Nome == "Super Mario 64 DS"));
+            Conferir(d0.Jogo == null && d0.Motivo != null, "Antes de pôr o melonDS no GameModeSync: não liga (e diz por quê)");
+            Conferir(await r4.PrepararAsync(m, true) == null && await r4.PrepararAsync(m, false) == null && r4.JogoDaPasta(fd) != null && r4.JogoDaPasta(melSaves) != null, "Põe o Fulldex e o melonDS no GameModeSync (um botão cada)");
+            var naNuvem = await m.JogosDaNuvemAsync();
+            Conferir(naNuvem.Any(j => j.Nome == "Pokémon Fulldex" && j.Atual.Arquivos.Any(a => a.Caminho == "heartgold.sav")) && naNuvem.Any(j => j.Nome == "melonDS"), "Os dois foram para a nuvem");
+
+            var (resumo, atencao) = await r4.CartaoEntrou(m, c);
+            string Ligado(string rel) => r4.Ligacao(rel)?.Caminho;
+            Conferir(Ligado("Pokemon HeartGold.sav") == "heartgold.sav", "Pokémon oficial → arquivo do Fulldex (heartgold.sav)");
+            Conferir(Ligado("PTBR 4/saves/Pokemon HeartGold.sav") == "hack-pokemon-heartgold-version.sav", "Tradução (pasta PTBR) → o save \"hack-...\" parecido do Fulldex");
+            Conferir(Ligado("Pokemon Platinum.sav") == "platinum.sav" && r4.Ligacao("Pokemon Platinum.sav").Jogo == r4.JogoDaPasta(fd), "Pokémon que o Fulldex ainda não tem → arquivo novo com o nome dele (platinum.sav)");
+            Conferir(Ligado("Super Mario 64 DS.sav") == "Super Mario 64 DS.sav" && r4.Ligacao("Super Mario 64 DS.sav").Jogo == r4.JogoDaPasta(melSaves), "Outro jogo de DS → melonDS (mesmo nome do save)");
+            Conferir(Ligado("Pokemon Hack Desconhecido.sav") == null, "Hack sem save parecido no Fulldex: não liga sozinho (a pessoa escolhe)");
+            var fdId = r4.JogoDaPasta(fd); var melId = r4.JogoDaPasta(melSaves);
+            var plat = await m.LerArquivoDaNuvemAsync(fdId, "platinum.sav");
+            var mario = await m.LerArquivoDaNuvemAsync(melId, "Super Mario 64 DS.sav");
+            Conferir(plat != null && Encoding.UTF8.GetString(plat, 0, 7) == "platina" && mario != null && Encoding.UTF8.GetString(mario, 0, 5) == "mario", "Os que não existiam no PC foram sozinhos para a nuvem (Fulldex e melonDS)");
+            Conferir(atencao.Count == 2 && atencao.All(a => a.Estado == "conflito") && Encoding.UTF8.GetString((await m.LerArquivoDaNuvemAsync(fdId, "heartgold.sav")), 0, 13) == "hg do fulldex", "HeartGold diferente nos dois lugares: conflito, nada trocado sozinho");
+            Conferir(resumo.Contains("1"), "O aviso conta o que ficou sem destino");
+            File.WriteAllText(Path.Combine(mel, "melonDS.toml"), "[Instance0]\nSaveFilePath = \"\"\n");
+            Conferir(r4.PastaMelonDs() == (null, true), "melonDS sem pasta de saves escolhida: avisa (não usa a pasta das ROMs)");
+        }
+        finally
+        {
+            foreach (var v in new[] { "GMS_R4_TESTE", "GMS_FULLDEX_TESTE", "GMS_MELONDS_TESTE" }) Environment.SetEnvironmentVariable(v, null);
+            try { Directory.Delete(raiz, true); } catch { }
+        }
+    }
+
+    /// <summary>[21] 0.8: cartão R4 de mentira no leitor do PC (saves de DS indo para a nuvem e voltando).</summary>
+    static async Task PonteR4Teste()
+    {
+        Console.WriteLine("\n[21] Cartão R4 (0.8)");
+        var (pc, _, _) = Montar();
+        var m = pc.M; var amb = m.Ambiente;
+        var cartao = Path.Combine(Path.GetTempPath(), "gms-r4-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(cartao, "R4iMenu")); Directory.CreateDirectory(Path.Combine(cartao, "roms", "saves"));
+        File.WriteAllBytes(Path.Combine(cartao, "R4iMenu", "R4I.SAV"), new byte[38401]);
+        byte[] Save512(string texto) { var b = Enumerable.Repeat((byte)0xFF, 512 * 1024).ToArray(); Encoding.UTF8.GetBytes(texto).CopyTo(b, 0); return b; }
+        byte[] Save8k(string texto) { var b = Enumerable.Repeat((byte)0xFF, 8192).ToArray(); Encoding.UTF8.GetBytes(texto).CopyTo(b, 0); return b; }
+        var hg = Path.Combine(cartao, "roms", "saves", "Pokemon HeartGold.sav");
+        File.WriteAllBytes(hg, Save512("treinador nivel 10"));
+        File.WriteAllBytes(Path.Combine(cartao, "roms", "Mario.sav"), Enumerable.Repeat((byte)0xFF, 512 * 1024).ToArray());
+        Environment.SetEnvironmentVariable("GMS_R4_TESTE", cartao);
+        try
+        {
+            var c = PonteR4.Cartoes().Single();
+            var leitura = PonteR4.Listar(c.Raiz);
+            Conferir(leitura.Saves.Count == 2 && leitura.Saves.Single(s => s.Nome == "Mario").Branco && !leitura.Saves.Any(s => s.Rel.Contains("R4iMenu")), "Acha o cartão e lista os saves (menu do R4 fora, save em branco marcado)");
+            var r4 = new PonteR4(amb);
+            // o jogo dos saves do RetroArch na nuvem, com o HeartGold do PC (8 KB, mesmo progresso)
+            var ra = await m.CriarJogoSoNaNuvemAsync("RetroArch - Saves");
+            var pastaPc = Path.Combine(Path.GetTempPath(), "gms-r4pc-" + Guid.NewGuid().ToString("N"));
+            async Task NoPc(string texto)
+            {
+                Directory.CreateDirectory(Path.Combine(pastaPc, "melonDS"));
+                File.WriteAllBytes(Path.Combine(pastaPc, "melonDS", "Pokemon HeartGold.sav"), Save8k(texto));
+                await m.MudarNaNuvemAsync(ra, pastaPc, new[] { "melonDS/Pokemon HeartGold.sav" }, Array.Empty<string>(), "PC", "teste");
+            }
+            await NoPc("treinador nivel 10");
+
+            var (resumo, _) = await r4.CartaoEntrou(m, c);
+            var sr4 = (await m.JogosDaNuvemAsync()).Single(j => j.Nome == "Saves do R4");
+            Conferir(resumo != null && sr4.Atual.Arquivos.Count == 1 && sr4.Atual.Arquivos[0].Caminho == "roms/saves/Pokemon HeartGold.sav", "Cartão entrou: saves com conteúdo foram para \"Saves do R4\" (o em branco não)");
+            var s = PonteR4.Listar(c.Raiz).Saves.Single(x => x.Nome == "Pokemon HeartGold");
+            var sug = await r4.Sugestoes(m, s);
+            Conferir(sug.Count > 0 && sug[0].Jogo == ra && sug[0].Caminho == "melonDS/Pokemon HeartGold.sav", "Sugere o save do PC de mesmo nome (no jogo do RetroArch)");
+            r4.Ligar(s.Rel, ra, "melonDS/Pokemon HeartGold.sav");
+            var l = r4.Ligacao(s.Rel);
+            Conferir((await r4.Comparar(m, s, l)).Estado == "igual", "512 KB no cartão e 8 KB no PC com o mesmo progresso: iguais");
+
+            // jogou no 3DS: o cartão volta ao PC e o save vai sozinho para o arquivo do RetroArch (com 8 KB)
+            File.WriteAllBytes(hg, Save512("treinador nivel 20"));
+            (resumo, var atencao) = await r4.CartaoEntrou(m, c);
+            var noPc = await m.LerArquivoDaNuvemAsync(ra, "melonDS/Pokemon HeartGold.sav");
+            Conferir(atencao.Count == 0 && noPc.Length == 8192 && Encoding.UTF8.GetString(noPc, 0, 18) == "treinador nivel 20", "Jogou no 3DS: levado sozinho para o save do PC na nuvem, no tamanho dele (8 KB)");
+            Conferir((await m.JogoAsync(sr4.Id)).Atual.Numero == 2, "E o \"Saves do R4\" guardou a versão nova");
+
+            // jogou no PC: a nuvem fica mais nova -> trazer para o cartão (manual)
+            await NoPc("treinador nivel 30");
+            Conferir((await r4.Comparar(m, s, l)).Estado == "paracartao", "Jogou no PC: \"a nuvem está mais nova\"");
+            (_, atencao) = await r4.CartaoEntrou(m, c);
+            Conferir(atencao.Count == 1 && Encoding.UTF8.GetString(File.ReadAllBytes(hg), 0, 18) == "treinador nivel 20", "Ao entrar o cartão, NÃO grava nele sozinho (só avisa)");
+            var (ok, _) = await r4.TrazerParaCartao(m, c, s, l);
+            var agora = File.ReadAllBytes(hg);
+            Conferir(ok && agora.Length == 512 * 1024 && Encoding.UTF8.GetString(agora, 0, 18) == "treinador nivel 30" && agora[^1] == 0xFF, "Trazer para o cartão: grava no tamanho do cartão (512 KB) e confere");
+            var bkp = Directory.GetFiles(Path.Combine(amb.Pasta, "ponte-r4", "backup"), "*.sav", SearchOption.AllDirectories);
+            Conferir(bkp.Length == 1 && Encoding.UTF8.GetString(File.ReadAllBytes(bkp[0]), 0, 18) == "treinador nivel 20", "O save que estava no cartão ficou guardado neste PC");
+            Conferir((await r4.Comparar(m, s, l)).Estado == "igual", "Depois de trazer: iguais");
+
+            // mudou nos dois: conflito, nada automático
+            File.WriteAllBytes(hg, Save512("treinador nivel 41"));
+            await NoPc("treinador nivel 42");
+            (_, atencao) = await r4.CartaoEntrou(m, c);
+            Conferir(atencao.Count == 1 && atencao[0].Estado == "conflito" && Encoding.UTF8.GetString((await m.LerArquivoDaNuvemAsync(ra, "melonDS/Pokemon HeartGold.sav")), 0, 18) == "treinador nivel 42", "Mudou nos dois: conflito, nada é trocado sozinho");
+
+            // seguranças
+            File.WriteAllBytes(Path.Combine(pastaPc, "melonDS", "Vazio.sav"), Enumerable.Repeat((byte)0xFF, 8192).ToArray());
+            await m.MudarNaNuvemAsync(ra, pastaPc, new[] { "melonDS/Vazio.sav" }, Array.Empty<string>(), "PC", "teste");
+            r4.Ligar(s.Rel, ra, "melonDS/Vazio.sav");
+            var (okB, _) = await r4.TrazerParaCartao(m, c, s, r4.Ligacao(s.Rel));
+            r4.Ligar(s.Rel, ra, "melonDS/Pokemon HeartGold.sav"); l = r4.Ligacao(s.Rel);
+            Conferir(!okB && Encoding.UTF8.GetString(File.ReadAllBytes(hg), 0, 18) == "treinador nivel 41", "Save em branco da nuvem: não vai para o cartão");
+            var grande = Save512(new string('x', 9000));
+            File.WriteAllBytes(hg, grande);
+            await NoPc("pequeno");
+            var (okG, _) = await r4.LevarParaNuvem(m, s, l);
+            Conferir(!okG && Encoding.UTF8.GetString((await m.LerArquivoDaNuvemAsync(ra, "melonDS/Pokemon HeartGold.sav")), 0, 7) == "pequeno", "Save do cartão maior que o arquivo do PC: recusa (não parece o mesmo jogo)");
+            try { Directory.Delete(pastaPc, true); } catch { }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GMS_R4_TESTE", null);
+            try { Directory.Delete(cartao, true); } catch { }
+        }
+    }
+
+    /// <summary>[20] 0.8: RetroArch de mentira (Sincronização na nuvem por WebDAV) mandando saves direto para a nuvem.</summary>
+    static async Task PonteRetroArchTeste()
+    {
+        Console.WriteLine("\n[20] RetroArch pela rede (0.8)");
+        var (pc, _, _) = Montar();
+        var amb = pc.M.Ambiente;
+        amb.Mudar(s => s.RetroArchLigado = true);
+        var ponte = new PonteRetroArch(amb, () => pc.M) { Espera = TimeSpan.FromSeconds(1) };
+        var srv = new Servidor(amb, _ => Task.FromResult<Servidor.Resposta>(null), Array.Empty<string>()) { Propria = ponte };
+        int porta = 54000 + new Random().Next(3000);
+        Conferir(srv.Ligar(porta, soEstePC: true) == null, "Servidor liga");
+        using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porta}"), Timeout = TimeSpan.FromSeconds(60) };
+        string senha = ponte.Senha;
+        async Task<(int st, string txt, System.Net.Http.HttpResponseMessage r)> Pedir(string metodo, string rota, byte[] corpo = null, string login = "certo", Dictionary<string, string> cab = null)
+        {
+            var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(metodo), rota);
+            if (corpo != null) req.Content = new System.Net.Http.ByteArrayContent(corpo);
+            if (login == "certo") req.Headers.TryAddWithoutValidation("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("retroarch:" + senha)));
+            else if (login == "errado") req.Headers.TryAddWithoutValidation("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("retroarch:errada")));
+            else if (login != null) req.Headers.TryAddWithoutValidation("Authorization", login);
+            if (cab != null) foreach (var (k, v) in cab) req.Headers.TryAddWithoutValidation(k, v);
+            var r = await http.SendAsync(req);
+            return ((int)r.StatusCode, await r.Content.ReadAsStringAsync(), r);
+        }
+        string Md5(string s) => Convert.ToHexString(System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();
+        async Task<JogoNuvem> Nuvem(string nome) => (await pc.M.JogosDaNuvemAsync()).FirstOrDefault(x => x.Nome == nome);
+
+        var sem = await Pedir("GET", "/retroarch/manifest.server", login: null);
+        Conferir(sem.st == 401 && sem.r.Headers.WwwAuthenticate.Any(h => h.Scheme == "Digest") && sem.r.Headers.WwwAuthenticate.Any(h => h.Scheme == "Basic"), "Sem senha: pede login (Digest e Basic)");
+        Conferir((await Pedir("PUT", "/retroarch/saves/x.srm", Encoding.UTF8.GetBytes("abc"), login: "errado")).st == 401, "Senha errada: recusa (até com arquivo)");
+        var op = await Pedir("OPTIONS", "/retroarch/");
+        Conferir(op.st == 200 && op.r.Headers.Contains("DAV"), "OPTIONS responde como WebDAV");
+        var m0 = await Pedir("GET", "/retroarch/manifest.server");
+        Conferir(m0.st == 200 && m0.txt.Trim().StartsWith("[") && await Nuvem("RetroArch - Saves") != null && await Nuvem("RetroArch - States") != null, "Manifesto vazio; jogos \"RetroArch - Saves\" e \"- States\" criados na nuvem");
+        Conferir((await Pedir("MKCOL", "/retroarch/saves")).st == 405, "MKCOL de pasta que já existe: 405 (o RetroArch espera isso)");
+        const string Mario = "Super Mario World (USA).srm";
+        Conferir((await Pedir("PUT", "/retroarch/saves/" + Uri.EscapeDataString(Mario), Encoding.UTF8.GetBytes("mario v1"))).st == 201, "PUT de um save (nome com espaço e parênteses)");
+        Conferir((await Pedir("PUT", "/retroarch/states/Mario.state1", Encoding.UTF8.GetBytes("estado"))).st == 201, "PUT de um state");
+        Conferir(ponte.Pendentes == 2, "Fica anotado até o fim da sincronização");
+        Conferir((await Pedir("PUT", "/retroarch/manifest.server", Encoding.UTF8.GetBytes("[]"))).st == 201, "RetroArch grava o manifesto no fim");
+        var sv = await Nuvem("RetroArch - Saves");
+        var st = await Nuvem("RetroArch - States");
+        Conferir(ponte.Pendentes == 0 && sv.Atual.Arquivos.Any(a => a.Caminho == Mario) && sv.Atual.NomeAparelho == "RetroArch" && st.Atual.Arquivos.Any(a => a.Caminho == "Mario.state1"), "Foi direto para a nuvem (uma versão por jogo, nome exato)");
+
+        // outro aparelho (um PC) muda a nuvem: o RetroArch vê na próxima sincronização
+        var outro = Path.Combine(Path.GetTempPath(), "gms-ra-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(outro);
+        File.WriteAllText(Path.Combine(outro, "Zelda.srm"), "zelda do pc");
+        var (e1, _, _) = await pc.M.MudarNaNuvemAsync(sv.Id, outro, new[] { "Zelda.srm" }, Array.Empty<string>(), "PC", "teste");
+        var m1 = await Pedir("GET", "/retroarch/manifest.server");
+        var z = await Pedir("GET", "/retroarch/saves/Zelda.srm");
+        Conferir(e1 == null && m1.txt.Contains("\"saves/Zelda.srm\"") && m1.txt.Contains(Md5("zelda do pc")) && m1.txt.Contains(Md5("mario v1")) && z.txt == "zelda do pc", "Save mandado por outro aparelho aparece no manifesto (MD5) e baixa certinho");
+        Conferir((await Pedir("HEAD", "/retroarch/saves/Zelda.srm")).st == 200 && (await Pedir("GET", "/retroarch/saves/nao-existe.srm")).st == 404, "HEAD e 404 para o que não existe");
+
+        // segurança
+        Conferir((await Pedir("PUT", "/retroarch/saves/" + Uri.EscapeDataString(Mario), new byte[4096])).st == 409, "Save em branco por cima de save com conteúdo: recusa (409)");
+        Conferir((await Pedir("GET", "/retroarch/saves/..%2F..%2Festado.json")).st == 400 && (await Pedir("GET", "/retroarch/../estado.json")).st != 200, "Caminho para fora da pasta: recusa");
+        Conferir((await Pedir("GET", "/retroarch/manifest.server", cab: new() { ["Origin"] = "http://site.com" })).st == 403, "Pedido de site (navegador): recusa");
+        Conferir((await Pedir("PUT", "/retroarch/saves/steam_autocloud.vdf", Encoding.UTF8.GetBytes("x"))).st == 403, "Arquivo da Steam: protegido");
+
+        // Digest (RetroArch antigo)
+        var desafio = (await Pedir("GET", "/retroarch/manifest.server", login: null)).r.Headers.WwwAuthenticate.First(h => h.Scheme == "Digest").Parameter;
+        var nonce = System.Text.RegularExpressions.Regex.Match(desafio, "nonce=\"([^\"]+)\"").Groups[1].Value;
+        string H(string s) => Md5(s);
+        var resp = H($"{H($"retroarch:GameModeSync RetroArch:{senha}")}:{nonce}:00000001:abc:auth:{H("GET:/retroarch/saves/Zelda.srm")}");
+        var dg = await Pedir("GET", "/retroarch/saves/Zelda.srm", login: $"Digest username=\"retroarch\", realm=\"GameModeSync RetroArch\", nonce=\"{nonce}\", uri=\"/retroarch/saves/Zelda.srm\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"{resp}\", algorithm=MD5");
+        Conferir(dg.st == 200 && dg.txt == "zelda do pc", "Login Digest também funciona");
+
+        // apagar: um sai da nuvem; muitos de uma vez, não
+        foreach (var n in new[] { "a.srm", "b.srm", "c.srm", "d.srm" }) await Pedir("PUT", "/retroarch/saves/" + n, Encoding.UTF8.GetBytes("save " + n));
+        await Pedir("PUT", "/retroarch/manifest.server", Encoding.UTF8.GetBytes("[]"));
+        Conferir((await Pedir("DELETE", "/retroarch/saves/a.srm")).st == 204, "DELETE responde");
+        await Pedir("PUT", "/retroarch/manifest.server", Encoding.UTF8.GetBytes("[]"));
+        var depois = (await Nuvem("RetroArch - Saves")).Atual.Arquivos;
+        Conferir(!depois.Any(a => a.Caminho == "a.srm") && depois.Any(a => a.Caminho == "b.srm") && depois.Count == 5, "Apagar um save: sai da nuvem (a versão antiga fica guardada)");
+        await Pedir("GET", "/retroarch/manifest.server");
+        foreach (var n in new[] { "b.srm", "c.srm", "d.srm", "Zelda.srm" }) await Pedir("DELETE", "/retroarch/saves/" + n);
+        await Pedir("PUT", "/retroarch/manifest.server", Encoding.UTF8.GetBytes("[]"));
+        Conferir((await Nuvem("RetroArch - Saves")).Atual.Arquivos.Count == 5, "Pedido para apagar quase tudo de uma vez: a nuvem não apaga nada");
+        var m2 = await Pedir("GET", "/retroarch/manifest.server");
+        Conferir(m2.txt.Contains("\"saves/b.srm\"") && (await Pedir("GET", "/retroarch/saves/b.srm")).txt == "save b.srm", "E os saves voltam para o RetroArch na próxima sincronização");
+
+        // MOVE para deleted/ (a cópia que o RetroArch faz antes de trocar) e envio sem o manifesto no fim (vai sozinho)
+        Conferir((await Pedir("MKCOL", "/retroarch/deleted")).st == 201, "MKCOL cria pasta fora de saves/states");
+        var mv = await Pedir("MOVE", "/retroarch/saves/c.srm", cab: new() { ["Destination"] = $"http://127.0.0.1:{porta}/retroarch/deleted/c.srm-261213-101010" });
+        Conferir(mv.st == 201 && (await Pedir("GET", "/retroarch/deleted/c.srm-261213-101010")).txt == "save c.srm", "MOVE para deleted/ (fica só neste PC)");
+        await Pedir("PUT", "/retroarch/saves/c.srm", Encoding.UTF8.GetBytes("save c novo"));
+        await Task.Delay(3500);
+        var fim = (await Nuvem("RetroArch - Saves")).Atual.Arquivos;
+        Conferir(ponte.Pendentes == 0 && fim.Any(a => a.Caminho == "c.srm") && fim.Count == 5, "Sem o aviso de fim, manda sozinho depois de um tempo");
+        var pf = await Pedir("PROPFIND", "/retroarch/", cab: new() { ["Depth"] = "1" });
+        Conferir(pf.st == 207 && pf.txt.Contains("/retroarch/saves/") && pf.txt.Contains("/retroarch/states/"), "PROPFIND lista as pastas");
+        amb.Mudar(s => s.RetroArchLigado = false);
+        Conferir((await Pedir("GET", "/retroarch/manifest.server")).st == 404, "Desligado nas Configurações: não responde");
+        srv.Dispose();
+        try { Directory.Delete(outro, true); } catch { }
+    }
+
+    /// <summary>[19] 0.8: Switch de mentira conversando pela rede (mesmo texto com TAB do app GameModeHub-Switch).</summary>
+    static async Task PonteSwitchTeste()
+    {
+        Console.WriteLine("\n[19] Switch pela rede (0.8)");
+        var (pc, _, _) = Montar();
+        var ponte = new PonteSwitch(pc.M.Ambiente, () => pc.M);
+        var srv = new Servidor(pc.M.Ambiente, p => p.Caminho.StartsWith("/switch/") ? ponte.Responder(p) : Task.FromResult<Servidor.Resposta>(null), PonteSwitch.Uploads);
+        int porta = 57000 + new Random().Next(3000);
+        Conferir(srv.Ligar(porta, soEstePC: true) == null, "Servidor liga");
+        using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porta}"), Timeout = TimeSpan.FromSeconds(60) };
+        string token = null;
+        async Task<(int st, string txt, byte[] bytes)> Pedir(string metodo, string rota, byte[] corpo = null)
+        {
+            var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(metodo), rota);
+            if (corpo != null) req.Content = new System.Net.Http.ByteArrayContent(corpo);
+            if (token != null) req.Headers.Add("X-GMH-Token", token);
+            var r = await http.SendAsync(req);
+            var b = await r.Content.ReadAsByteArrayAsync();
+            return ((int)r.StatusCode, Encoding.UTF8.GetString(b), b);
+        }
+        var par = await Pedir("POST", "/pair", Encoding.UTF8.GetBytes($"code={srv.Codigo}&nome=Nintendo%20Switch"));
+        token = System.Text.Json.JsonDocument.Parse(par.txt).RootElement.GetProperty("token").GetString();
+        Conferir(pc.M.Ambiente.Estado.Pareados.Any(x => x.Nome == "Nintendo Switch"), "Switch pareia");
+        var j0 = await Pedir("GET", "/switch/jogos");
+        Conferir(j0.st == 200 && j0.txt.StartsWith("E\t") && !j0.txt.Contains("\nJ\t"), "Lista em texto (linha E) e nenhum jogo ainda");
+
+        string Hex(byte[] b) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(b));
+        async Task<string> Enviar(string chave, string usuario, Dictionary<string, byte[]> arquivos, string shaErrado = null)
+        {
+            var c = await Pedir("POST", $"/switch/comecar?id={chave}&jogo=Zelda%20TOTK&usuario={Uri.EscapeDataString(usuario)}&n={arquivos.Count}&bytes={arquivos.Values.Sum(x => (long)x.Length)}");
+            if (!c.txt.StartsWith("OK")) return c.txt;
+            foreach (var pasta in arquivos.Keys.Where(k => k.Contains('/')).Select(k => k[..k.LastIndexOf('/')]).Distinct())
+                await Pedir("POST", $"/switch/pasta?id={chave}&nome={Uri.EscapeDataString(pasta)}");
+            foreach (var (nome, dados) in arquivos)
+            {
+                var e = await Pedir("POST", $"/switch/enviar?id={chave}&sha={shaErrado ?? Hex(dados)}&nome={Uri.EscapeDataString(nome)}", dados.Length == 0 ? null : dados);
+                if (!e.txt.StartsWith("OK")) return e.txt;
+            }
+            return (await Pedir("POST", $"/switch/confirmar?id={chave}&quieto=0")).txt;
+        }
+        const string Z = "0100F2C0115B6000";
+        var r1 = await Enviar(Z, "Enzo", new() { ["main"] = Encoding.UTF8.GetBytes("zelda versão 1"), ["sub/x.dat"] = Encoding.UTF8.GetBytes("extra"), ["vazio.bin"] = Array.Empty<byte>() });
+        Conferir(r1.StartsWith("OK\tguardado\t"), "Envia (com pasta e arquivo de 0 byte) e confirma: \"guardado\" na nuvem");
+        var jogo = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Nome == "Saves do Switch");
+        Conferir(jogo.Atual.Arquivos.Any(a => a.Caminho == $"{Z}/Enzo/main") && jogo.Atual.Arquivos.Any(a => a.Caminho == $"{Z}/Enzo/sub/x.dat") && jogo.Atual.NomeAparelho == "Nintendo Switch (Enzo)", "Na nuvem: jogo \"Saves do Switch\" criado sozinho, pasta código/usuário");
+        var r2 = await Enviar(Z, "Enzo", new() { ["main"] = Encoding.UTF8.GetBytes("zelda versão 2"), ["sub/x.dat"] = Encoding.UTF8.GetBytes("extra"), ["vazio.bin"] = Array.Empty<byte>() });
+        var lista = await Pedir("GET", "/switch/jogos");
+        Conferir(r2.StartsWith("OK") && lista.txt.Contains($"\nJ\t{Z}\t") && lista.txt.TrimEnd().EndsWith("\tEnzo"), "Lista o jogo com o usuário (o Switch reconhece o dele)");
+        var vers = (await Pedir("GET", $"/switch/versoes?id={Z}")).txt.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Conferir(vers.Length == 2 && vers[0].StartsWith("n2.") && vers[1].StartsWith("n1."), "Versões para trazer: a mais nova e a anterior");
+        var v1 = vers[1].Split('\t')[0];
+        var arqs = await Pedir("GET", $"/switch/arquivos?id={Z}&v={v1}");
+        var linhaMain = arqs.txt.Split('\n').First(l => l.EndsWith("\tmain"));
+        var b1 = await Pedir("GET", $"/switch/baixar?id={Z}&v={v1}&nome=main");
+        Conferir(arqs.txt.Contains("D\tsub") && b1.txt == "zelda versão 1" && linhaMain.Split('\t')[2] == Hex(b1.bytes), "Traz a versão antiga certinha (lista com SHA-256 que o Switch confere)");
+        var v2 = vers[0].Split('\t')[0];
+        await Pedir("GET", $"/switch/arquivos?id={Z}&v={v2}");
+        Conferir((await Pedir("GET", $"/switch/baixar?id={Z}&v={v2}&nome=main")).txt == "zelda versão 2", "Traz a versão mais nova");
+
+        Conferir((await Enviar(Z, "Enzo", new() { ["main"] = Encoding.UTF8.GetBytes("x") }, shaErrado: new string('0', 64))).StartsWith("ERRO"), "Arquivo que chega diferente (SHA-256): recusa");
+        Conferir((await Enviar(Z, "Enzo", new() { ["main"] = new byte[4096] })).StartsWith("ERRO") && (await pc.M.JogosDaNuvemAsync()).Single(x => x.Nome == "Saves do Switch").Atual.Numero == 2, "Save em branco: recusa e a nuvem fica como estava");
+        await Pedir("POST", $"/switch/comecar?id={Z}&jogo=Z&usuario=Enzo&n=2&bytes=10");
+        await Pedir("POST", $"/switch/enviar?id={Z}&sha={Hex(Encoding.UTF8.GetBytes("12345"))}&nome=a", Encoding.UTF8.GetBytes("12345"));
+        Conferir((await Pedir("POST", $"/switch/confirmar?id={Z}")).txt.StartsWith("ERRO"), "Save que chegou pela metade: recusa");
+        await Pedir("POST", $"/switch/comecar?id={Z}&jogo=Z&usuario=Enzo&n=1&bytes=1");
+        Conferir((await Pedir("POST", $"/switch/enviar?id={Z}&sha=00&nome=..%2Ffora", Encoding.UTF8.GetBytes("1"))).txt.StartsWith("ERRO"), "Caminho para fora da pasta: recusa");
+        Conferir((await Pedir("GET", $"/switch/baixar?id={Z}&v=n1.2E2E2F2E2E&nome=main")).txt.StartsWith("ERRO"), "Usuário falso com \"../\" na versão: recusa");
+        srv.Dispose();
+    }
+
+    /// <summary>[18] 0.8: 3DS de mentira conversando pela rede com o servidor do GameModeSync.</summary>
+    static async Task Ponte3dsTeste()
+    {
+        Console.WriteLine("\n[18] 3DS pela rede (0.8)");
+        var (pc, deck, _) = Montar();
+        var tituloPc = Path.Combine(pc.Saves, "title", "00040000"); var tituloDeck = Path.Combine(deck.Saves, "title", "00040000");
+        Escrever(Path.Combine(tituloPc, "00055d00", "data", "00000001"), "main", "save do pc");
+        Escrever(Path.Combine(tituloPc, "00030800", "data", "00000001"), "main", "outro jogo");
+        var (id, _) = await pc.M.CriarJogoAsync("Azahar (3DS)", tituloPc); await pc.M.SincronizarAsync(id);
+        Directory.CreateDirectory(tituloDeck); await deck.M.LigarAsync(id, tituloDeck); await deck.M.SincronizarAsync(id);
+
+        var ponte = new Ponte3ds(pc.M.Ambiente, () => pc.M);
+        var srv = new Servidor(pc.M.Ambiente, p => p.Caminho.StartsWith("/3ds/") ? ponte.Responder(p) : Task.FromResult<Servidor.Resposta>(null), Ponte3ds.Uploads);
+        int porta = 52000 + new Random().Next(5000);
+        Conferir(srv.Ligar(porta, soEstePC: true) == null, "Servidor liga numa porta");
+        using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porta}"), Timeout = TimeSpan.FromSeconds(60) };
+        async Task<(int st, string txt)> Pedir(string metodo, string rota, byte[] corpo = null, string token = null, bool origem = false)
+        {
+            var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(metodo), rota);
+            if (corpo != null) req.Content = new System.Net.Http.ByteArrayContent(corpo);
+            if (token != null) req.Headers.Add("X-GMH-Token", token);
+            if (origem) req.Headers.Add("Origin", "http://site-malvado");
+            var r = await http.SendAsync(req);
+            return ((int)r.StatusCode, await r.Content.ReadAsStringAsync());
+        }
+        Conferir((await Pedir("GET", "/ping")).txt.Contains("GameModeSync"), "/ping responde sem senha");
+        Conferir((await Pedir("POST", "/pair", Encoding.UTF8.GetBytes("code=000000&nome=Nintendo 3DS"))).st == 401 || srv.Codigo == "000000", "Código errado: recusa");
+        var par = await Pedir("POST", "/pair", Encoding.UTF8.GetBytes($"code={srv.Codigo}&nome=Nintendo 3DS"));
+        var token = System.Text.Json.JsonDocument.Parse(par.txt).RootElement.GetProperty("token").GetString();
+        Conferir(par.st == 200 && token.Length > 20 && pc.M.Ambiente.Estado.Pareados.Any(x => x.Nome == "Nintendo 3DS"), "Pareia com o código certo e guarda o aparelho");
+        Conferir((await Pedir("GET", "/3ds/jogos")).st == 401 && (await Pedir("GET", "/3ds/jogos", token: token, origem: true)).st == 403, "Sem token = recusa; pedido de site (Origin) = recusa");
+
+        var lista = await Pedir("GET", "/3ds/jogos", token: token);
+        Conferir(lista.st == 200 && lista.txt.Contains("{\"id\":\"00055d00\"") && lista.txt.Contains("\"curto\":\"0055D\"") && lista.txt.Contains("\"nome\":\"main\""), "Lista os jogos da NUVEM no formato que o app do 3DS entende");
+
+        // 3DS -> nuvem
+        var env = await Pedir("POST", "/3ds/enviar?id=0x55D&nome=main&jogo=Pokemon%20Y&limpar=1", Encoding.UTF8.GetBytes("jogou no 3ds"), token);
+        var conf = await Pedir("POST", "/3ds/confirmar?id=0x55D", Array.Empty<byte>(), token);
+        Conferir(env.st == 200 && conf.st == 200 && conf.txt.Contains("Pokemon Y"), "3DS envia o save e confirma: \"foi para a nuvem\"");
+        var jn = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id);
+        Conferir(jn.Atual.NomeAparelho == "Nintendo 3DS" && jn.Atual.Arquivos.Any(a => a.Caminho == "00055d00/data/00000001/main") && jn.Atual.Arquivos.Any(a => a.Caminho == "00030800/data/00000001/main"), "Na nuvem: versão nova \"de Nintendo 3DS\" com o save trocado e o outro jogo intacto");
+        Conferir(Ler(Path.Combine(tituloPc, "00055d00", "data", "00000001"), "main") == "save do pc", "A pasta do Azahar deste PC NÃO foi mexida pela rede…");
+        await pc.M.SincronizarAsync(id); await deck.M.SincronizarAsync(id);
+        Conferir(Ler(Path.Combine(tituloPc, "00055d00", "data", "00000001"), "main") == "jogou no 3ds" && Ler(Path.Combine(tituloDeck, "00055d00", "data", "00000001"), "main") == "jogou no 3ds", "…o Azahar de cada aparelho baixa da nuvem pelo caminho normal");
+
+        // nuvem -> 3DS (manual)
+        Escrever(Path.Combine(tituloPc, "00055d00", "data", "00000001"), "main", "jogou no azahar"); await pc.M.SincronizarAsync(id);
+        var b = await Pedir("GET", "/3ds/baixar?id=55D&nome=main", token: token);
+        Conferir(b.st == 200 && b.txt == "jogou no azahar", "Puxar para o 3DS entrega o save MAIS NOVO da nuvem");
+
+        // proteções
+        await Pedir("POST", "/3ds/enviar?id=0x55D&nome=main&limpar=1", new byte[512], token);
+        var branco = await Pedir("POST", "/3ds/confirmar?id=0x55D", Array.Empty<byte>(), token);
+        Conferir(branco.st == 400 && (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id).Atual.NomeAparelho != "Nintendo 3DS", "Save em branco do 3DS é recusado (a nuvem fica como estava)");
+        Conferir((await Pedir("POST", "/3ds/enviar?id=0xABCDE&nome=main&limpar=1", Encoding.UTF8.GetBytes("x"), token)).st == 404, "Jogo que não existe: recusa");
+        Conferir((await Pedir("POST", "/3ds/enviar?id=0x55D&nome=..%2Fsaiu&limpar=1", Encoding.UTF8.GetBytes("x"), token)).st == 400, "Caminho com \"..\": recusa");
+        srv.Dispose();
     }
 
     /// <summary>[17] 0.7: só o que mudou vai para a nuvem; formato velho (zip inteiro) e novo (pacotes) juntos; limpeza segura.</summary>
