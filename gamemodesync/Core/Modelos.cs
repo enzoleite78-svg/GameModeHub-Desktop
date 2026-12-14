@@ -22,6 +22,13 @@ namespace GameModeSync
         public string Caminho { get; set; }
         public long Tamanho { get; set; }
         public string Sha256 { get; set; }
+        /// <summary>
+        /// Formato 2 (0.7): em qual pacote (zip na pasta do jogo na nuvem) está o conteúdo deste arquivo e com que nome lá
+        /// dentro. Cada versão nova só leva num pacote os arquivos que mudaram; os iguais apontam para pacotes antigos.
+        /// null = formato 1 (o arquivo está no Zip da própria versão, com o nome = Caminho).
+        /// </summary>
+        public string Pacote { get; set; }
+        public string Entrada { get; set; }
     }
 
     /// <summary>Uma versão de um jogo guardada na nuvem.</summary>
@@ -145,6 +152,8 @@ namespace GameModeSync
         public int? Copias { get; set; }
         /// <summary>"normal" (ou null), "soEnviar" (backup deste aparelho: nunca baixa) ou "soBaixar" (só recebe: nunca envia).</summary>
         public string Modo { get; set; }
+        /// <summary>O app já tentou descobrir sozinho o "programa do emulador" (para não preencher de novo o que você apagou).</summary>
+        public bool ProcessosAuto { get; set; }
     }
 
     internal static class Json

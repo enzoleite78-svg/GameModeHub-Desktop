@@ -84,6 +84,7 @@ namespace GameModeSync.Ui
             Loaded += async (_, _) => { Estilo.BarraDeTitulo(Dono); await Atualizar(); };
             // só depois que a tela começa a rodar (assim a resposta volta para a tela, mesmo com a janela escondida)
             Dispatcher.BeginInvoke(new Action(() => _ = ProcurarAtualizacaoSozinho()));
+            Dispatcher.BeginInvoke(new Action(() => _ = PreencherProgramasSozinho()));
         }
 
         /// <summary>Quem hospeda chama ao fechar: para o automático e solta a trava de dono.</summary>
@@ -478,7 +479,12 @@ namespace GameModeSync.Ui
             if (Motor == null) return;
             if (_dono == null) { _dono = Ambiente.TentarSerDono(); AtualizarTextoAuto(); }
             if (DateTime.UtcNow - _ultimoAnuncio > TimeSpan.FromMinutes(30)) { _ultimoAnuncio = DateTime.UtcNow; _ = Motor.AnunciarAparelhoAsync().ContinueWith(_ => { }); }
-            if (_dono != null && Ambiente.Estado.AutomaticoLigado && DateTime.Now >= _proximoCiclo && !_cicloRodando)
+            // o "bilhetinho": outro aparelho enviou algo? então sincroniza JÁ (sem esperar os minutos do automático)
+            bool chegou = false;
+            if (_dono != null && Ambiente.Estado.AutomaticoLigado && !_cicloRodando)
+                try { chegou = await Motor.MudouNaNuvemAsync(); } catch { }
+            if (chegou) Ambiente.Registro.Info(L.T("Chegou save novo de outro aparelho: sincronizando agora."));
+            if (_dono != null && Ambiente.Estado.AutomaticoLigado && (DateTime.Now >= _proximoCiclo || chegou) && !_cicloRodando)
             {
                 _cicloRodando = true; AtualizarTextoAuto();
                 _proximoCiclo = DateTime.Now.AddMinutes(Math.Max(1, Ambiente.Estado.MinutosAutomatico));
@@ -520,6 +526,7 @@ namespace GameModeSync.Ui
                     return;
                 }
                 Esquecer("__login"); Esquecer("__nuvem");
+                if (Ambiente.Estado.Jogos.Any(x => !x.ProcessosAuto && (x.Processos?.Count ?? 0) == 0)) _ = PreencherProgramasSozinho();
                 _ultimos = jogos;
                 var bloq = await Motor.BloqueioAsync();
                 if (bloq != null)
@@ -537,6 +544,51 @@ namespace GameModeSync.Ui
                     _lista.Children.Add(CartaoJogo(j));
             }
             finally { _atualizando = false; }
+        }
+
+        bool _preenchendo;
+
+        /// <summary>
+        /// Descobre sozinho o "programa do emulador" dos jogos que estão sem (uma vez por jogo; se você apagar, fica apagado).
+        /// Usa os emuladores conhecidos e, se já foi baixado, o banco Ludusavi. Roda por trás, sem travar a tela.
+        /// </summary>
+        async Task PreencherProgramasSozinho()
+        {
+            if (_preenchendo) return;
+            var faltam = Ambiente.Estado.Jogos.Where(x => !x.ProcessosAuto && (x.Processos?.Count ?? 0) == 0).Select(x => (x.Id, x.Pasta)).ToList();
+            if (faltam.Count == 0) return;
+            _preenchendo = true;
+            try
+            {
+                var raizes = Raizes.Atuais();
+                var arq = Ludusavi.ArquivoExistente(Ambiente.Pasta);
+                var achados = await Task.Run(() =>
+                {
+                    List<Ludusavi.Jogo> banco = null;
+                    var r = new List<(string id, List<string> procs)>();
+                    foreach (var (id, pasta) in faltam)
+                    {
+                        var p = Detector.ProcessosPara(pasta, raizes);
+                        if (p.Count == 0 && arq != null) { banco ??= Ludusavi.Ler(arq); p = Detector.ProcessosPara(pasta, raizes, banco); }
+                        r.Add((id, p));
+                    }
+                    return r;
+                });
+                foreach (var (id, procs) in achados)
+                {
+                    Ambiente.Mudar(s =>
+                    {
+                        var x = s.Jogos.FirstOrDefault(j => j.Id == id);
+                        if (x == null) return;
+                        x.ProcessosAuto = true;
+                        if (procs.Count > 0 && (x.Processos?.Count ?? 0) == 0) x.Processos = procs;
+                    });
+                    if (procs.Count > 0)
+                        Ambiente.Registro.Info(L.F("\"{0}\": programa descoberto sozinho: {1}", _ultimos?.FirstOrDefault(j => j.Id == id)?.Nome ?? id, string.Join(", ", procs)));
+                }
+            }
+            catch (Exception ex) { Ambiente.Registro.Erro(L.F("Não consegui descobrir o programa dos jogos: {0}", ex.Message)); }
+            finally { _preenchendo = false; }
         }
 
         // =============================== AO ABRIR / AO FECHAR O EMULADOR ===============================
@@ -1409,10 +1461,17 @@ namespace GameModeSync.Ui
             var (campoPasta, pasta, aoMudar) = CampoDePasta(() => w, L.T("Pasta de saves do jogo ou do emulador"));
             bool nomeDigitado = false;
             nome.TextChanged += (_, _) => { if (nome.IsKeyboardFocused) nomeDigitado = true; };
-            aoMudar(c => { if (!nomeDigitado && c.Length > 0) nome.Text = Path.GetFileName(c); });
-            p.Children.Add(campoPasta);
-            p.Children.Add(Estilo.Txt("\n" + L.T("Programa do emulador (opcional). Com ele aberto o GameModeSync não troca o save. Ex.: Cemu, pcsx2-qt, azahar, retroarch. Vários: separe por vírgula."), 12, Estilo.Fraco));
             var procs = Estilo.Campo();
+            bool procsDigitado = false;
+            procs.TextChanged += (_, _) => { if (procs.IsKeyboardFocused) procsDigitado = true; };
+            aoMudar(c =>
+            {
+                if (!nomeDigitado && c.Length > 0) nome.Text = Path.GetFileName(c);
+                // o programa do emulador é descoberto sozinho (dá para trocar)
+                if (!procsDigitado && c.Length > 0) procs.Text = string.Join(", ", Detector.ProcessosPara(c, Raizes.Atuais()));
+            });
+            p.Children.Add(campoPasta);
+            p.Children.Add(Estilo.Txt("\n" + L.T("Programa do emulador ou do jogo (o GameModeSync descobre sozinho quando consegue; pode trocar). Com ele aberto o save não é trocado, e quando ele fecha o save é enviado na hora. Vários: separe por vírgula."), 12, Estilo.Fraco));
             p.Children.Add(procs);
             Button adicionar = null;
             adicionar = Estilo.Botao(L.T("Adicionar e enviar"), async () =>

@@ -567,6 +567,19 @@ namespace GameModeSync
             A("Este aparelho não pode ser tirado daqui.", "This device can't be removed from here.", "Este dispositivo no se puede quitar desde aquí.");
             A("Aparelho tirado da lista: {0}", "Device removed from the list: {0}", "Dispositivo quitado de la lista: {0}");
 
+            // ---------- 0.6.1: save chega em segundos, programa automático ----------
+            A("Chegou save novo de outro aparelho: sincronizando agora.", "A new save arrived from another device: syncing now.", "Llegó una partida nueva de otro dispositivo: sincronizando ahora.");
+            A("Não consegui descobrir o programa dos jogos: {0}", "Couldn't find out the games' programs: {0}", "No pude descubrir el programa de los juegos: {0}");
+            A("Programa do emulador ou do jogo (o GameModeSync descobre sozinho quando consegue; pode trocar). Com ele aberto o save não é trocado, e quando ele fecha o save é enviado na hora. Vários: separe por vírgula.",
+              "Emulator or game program (GameModeSync finds it by itself when it can; you can change it). While it's open the save isn't replaced, and when it closes the save is uploaded right away. Several: separate with commas.",
+              "Programa del emulador o del juego (GameModeSync lo descubre solo cuando puede; puedes cambiarlo). Mientras esté abierto la partida no se reemplaza, y al cerrarse se sube al momento. Varios: sepáralos con comas.");
+            A("\"{0}\": programa descoberto sozinho: {1}", "\"{0}\": program found automatically: {1}", "\"{0}\": programa descubierto solo: {1}");
+
+            // ---------- 0.7: só o que mudou ----------
+            A("— só {0} mudaram ({1})", "— only {0} changed ({1})", "— solo cambiaron {0} ({1})");
+            A("O save mudou enquanto eu enviava (o jogo ainda está gravando?). Tento de novo na próxima vez.", "The save changed while I was uploading (is the game still writing?). I'll try again next time.", "La partida cambió mientras la subía (¿el juego sigue guardando?). Lo intento de nuevo la próxima vez.");
+            A("a versão não diz onde estão os arquivos.", "the version doesn't say where its files are.", "la versión no dice dónde están sus archivos.");
+
             // ---------- login do Google ----------
             A("O login do Google venceu. Clique em \"Entrar no Google\" de novo.", "Your Google sign-in expired. Click \"Sign in to Google\" again.", "La sesión de Google caducó. Haz clic en \"Iniciar sesión en Google\" de nuevo.");
             A("O Google não respondeu em 5 minutos. Tente de novo.", "Google didn't answer within 5 minutes. Try again.", "Google no respondió en 5 minutos. Inténtalo de nuevo.");

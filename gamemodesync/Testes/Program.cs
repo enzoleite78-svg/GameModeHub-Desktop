@@ -1,4 +1,4 @@
-// ======================================================================================================
+﻿// ======================================================================================================
 //  ARQUIVO: GameModeSync/Testes/Program.cs
 //  Testes do motor do GameModeSync com dois aparelhos de mentira ("PC" e "Deck") e uma pasta que faz o papel da nuvem,
 //  tudo numa pasta temporária (nunca toca saves de verdade). Cada cenário confere uma regra de docs/MOTOR-PROPRIO.md.
@@ -21,6 +21,12 @@ static class Program
     static async Task<int> Main(string[] args)
     {
         if (args.Length == 2 && args[0] == "cenario") { await Cenario(args[1]); return 0; }
+        if (args.Length >= 3 && args[0] == "programa")   // SÓ LÊ: qual programa o app descobre para cada pasta
+        {
+            var banco = Ludusavi.Ler(args[1]); var r = Raizes.DoWindows();
+            foreach (var pasta in args.Skip(2)) Console.WriteLine($"  {pasta} -> [{string.Join(", ", Detector.ProcessosPara(pasta, r, banco))}]");
+            return 0;
+        }
         if (args.Length == 2 && args[0] == "procurar")   // SÓ LÊ: procura no PC de verdade com o banco dado e mostra
         {
             var t0 = DateTime.Now; var banco = Ludusavi.Ler(args[1]); Console.WriteLine($"banco: {banco.Count} jogos em {(DateTime.Now - t0).TotalSeconds:0.0}s");
@@ -50,6 +56,8 @@ static class Program
             await DetalhesTeste();
             await VersaoTeste();
             await MaisSeguroTeste();
+            await SegundosTeste();
+            await SoOQueMudouTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -225,7 +233,7 @@ static class Program
         await pc.M.SincronizarAsync(id);
         Escrever(deck.Saves, "s.sav", "do deck"); await deck.M.LigarAsync(id, deck.Saves);
         var zip = Directory.GetFiles(Path.Combine(nuvem, "GameModeSync", "jogos", id), "*.zip").Single();
-        using (var z = ZipFile.Open(zip, ZipArchiveMode.Update)) { z.GetEntry("s.sav").Delete(); using var w = new StreamWriter(z.CreateEntry("s.sav").Open()); w.Write("MAL"); }
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Update)) { var nomeE = z.Entries[0].FullName; z.Entries[0].Delete(); using var w = new StreamWriter(z.CreateEntry(nomeE).Open()); w.Write("MAL"); }
         var r = await deck.M.SincronizarAsync(id, Escolha.FicarComNuvem);
         Conferir(!r.Ok && Ler(deck.Saves, "s.sav") == "do deck", "Hash não bate: recusa e não mexe no save");
         using (var z = ZipFile.Open(zip, ZipArchiveMode.Update)) z.CreateEntry("../../fora.txt");
@@ -278,6 +286,99 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[17] 0.7: só o que mudou vai para a nuvem; formato velho (zip inteiro) e novo (pacotes) juntos; limpeza segura.</summary>
+    static async Task SoOQueMudouTeste()
+    {
+        Console.WriteLine("\n[17] Só o que mudou (0.7)");
+        var (pc, deck, nuvem) = Montar();
+        var pastaJogo = () => Path.Combine(nuvem, "GameModeSync", "jogos");
+        // 20 jogos de 50 KB numa pasta só (como a pasta inteira de um emulador)
+        for (int i = 0; i < 20; i++) Escrever(pc.Saves, $"jogo{i:D2}.sav", new string((char)('a' + i % 26), 50_000) + i);
+        var (id, _) = await pc.M.CriarJogoAsync("Pasta grande", pc.Saves); await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        long Tamanho() => Directory.GetFiles(Path.Combine(pastaJogo(), id), "*.zip").Sum(f => new FileInfo(f).Length);
+        var antes = Tamanho();
+        Escrever(pc.Saves, "jogo05.sav", "jogou só este");
+        await pc.M.SincronizarAsync(id);
+        var j = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id);
+        var pacoteNovo = j.Atual.Arquivos.Single(a => a.Caminho == "jogo05.sav").Pacote;
+        Conferir(j.Atual.Arquivos.Count(a => a.Pacote == pacoteNovo) == 1 && j.Atual.Arquivos.Count == 20, "Mudou 1 de 20 arquivos: a versão nova leva SÓ esse no pacote novo (os outros 19 apontam para o pacote antigo)");
+        Conferir(new FileInfo(Path.Combine(pastaJogo(), id, pacoteNovo)).Length < 2000 && Tamanho() - antes < 2000, "O envio foi de poucos bytes, não da pasta inteira");
+        var r = await deck.M.SincronizarAsync(id);
+        Conferir(r.Ok && Ler(deck.Saves, "jogo05.sav") == "jogou só este" && Ler(deck.Saves, "jogo06.sav") == Ler(pc.Saves, "jogo06.sav"), "O outro aparelho baixa e fica igual");
+        Conferir((await pc.M.RestaurarAsync(id, 1)).Ok && Ler(pc.Saves, "jogo05.sav") != "jogou só este", "Voltar para a versão 1 (que usa o pacote antigo) funciona");
+
+        // formato velho: jogo com zip inteiro (como as versões até a 0.6.1) e depois envio novo
+        var (pc2, deck2, nuvem2) = Montar();
+        Escrever(pc2.Saves, "a.sav", "velho a"); Escrever(pc2.Saves, "b.sav", "velho b");
+        var (id2, _) = await pc2.M.CriarJogoAsync("Misturado", pc2.Saves); await pc2.M.SincronizarAsync(id2);
+        // transforma a versão 1 em formato velho (zip com nomes = caminho, sem pacote)
+        var dirJogo = Path.Combine(nuvem2, "GameModeSync", "jogos", id2);
+        var jj = (await pc2.M.JogosDaNuvemAsync()).Single(x => x.Id == id2);
+        var velhoZip = "v000001-velho.zip";
+        using (var z = ZipFile.Open(Path.Combine(dirJogo, velhoZip), ZipArchiveMode.Create))
+            foreach (var a in jj.Atual.Arquivos) { using var w = new StreamWriter(z.CreateEntry(a.Caminho).Open()); w.Write(Ler(pc2.Saves, a.Caminho)); }
+        foreach (var f in Directory.GetFiles(dirJogo, "p*.zip")) File.Delete(f);
+        var json = File.ReadAllText(Path.Combine(dirJogo, "jogo.json"));
+        var doc = System.Text.Json.Nodes.JsonNode.Parse(json);
+        doc["atual"]["zip"] = velhoZip;
+        foreach (var a in doc["atual"]["arquivos"].AsArray()) { a.AsObject().Remove("pacote"); a.AsObject().Remove("entrada"); }
+        File.WriteAllText(Path.Combine(dirJogo, "jogo.json"), doc.ToJsonString());
+        await deck2.M.LigarAsync(id2, deck2.Saves);
+        Conferir((await deck2.M.SincronizarAsync(id2)).Ok && Ler(deck2.Saves, "b.sav") == "velho b", "Versão no formato velho (zip inteiro) continua baixando");
+        Escrever(pc2.Saves, "a.sav", "novo a"); await pc2.M.SincronizarAsync(id2);
+        jj = (await pc2.M.JogosDaNuvemAsync()).Single(x => x.Id == id2);
+        Conferir(jj.Atual.Arquivos.Single(a => a.Caminho == "b.sav").Pacote == velhoZip && jj.Atual.Arquivos.Single(a => a.Caminho == "a.sav").Pacote.StartsWith("p"), "Envio novo reaproveita o arquivo que está no zip velho");
+        Conferir((await deck2.M.SincronizarAsync(id2)).Ok && Ler(deck2.Saves, "a.sav") == "novo a" && Ler(deck2.Saves, "b.sav") == "velho b", "Versão misturada (pacote novo + zip velho) baixa certo");
+        Conferir(await pc2.M.ConferirNaNuvemAsync(jj) == null, "Vistoria confere os pacotes que a versão usa");
+
+        // limpeza: depois de 12 versões, os pacotes que ninguém usa somem; o zip velho fica enquanto for usado
+        for (int i = 0; i < 12; i++) { Escrever(pc2.Saves, "a.sav", "a " + i); await pc2.M.SincronizarAsync(id2); }
+        jj = (await pc2.M.JogosDaNuvemAsync()).Single(x => x.Id == id2);
+        var usados = jj.Anteriores.Prepend(jj.Atual).SelectMany(v => v.Arquivos.Select(a => a.Pacote ?? v.Zip)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var naNuvem = Directory.GetFiles(dirJogo, "*.zip").Select(Path.GetFileName).ToList();
+        Conferir(naNuvem.All(usados.Contains) && usados.All(naNuvem.Contains) && naNuvem.Contains(velhoZip), $"Na nuvem ficam só os pacotes usados ({naNuvem.Count}); o zip velho continua porque o b.sav ainda está nele");
+        // pacote de outro aparelho "no meio do envio" (número maior que o da versão atual) nunca é apagado
+        var noMeio = $"p{jj.Atual.Numero + 2:D6}-outroap.zip"; File.WriteAllText(Path.Combine(dirJogo, noMeio), "x");
+        Escrever(pc2.Saves, "a.sav", "mais uma"); await pc2.M.SincronizarAsync(id2);
+        Conferir(File.Exists(Path.Combine(dirJogo, noMeio)), "A limpeza não apaga pacote de outro aparelho que está enviando agora");
+    }
+
+    /// <summary>[16] 0.6.1: bilhetinho de mudança e programa descoberto sozinho.</summary>
+    static async Task SegundosTeste()
+    {
+        Console.WriteLine("\n[16] Save em segundos e programa automático (0.6.1)");
+        var (pc, deck, _) = Montar();
+        Escrever(pc.Saves, "s.sav", "v1");
+        var (id, _) = await pc.M.CriarJogoAsync("Bilhete", pc.Saves); await pc.M.SincronizarAsync(id);
+        await deck.M.LigarAsync(id, deck.Saves); await deck.M.SincronizarAsync(id);
+        Conferir(!await deck.M.MudouNaNuvemAsync(), "Primeira olhada no bilhetinho: só guarda (não dispara)");
+        Conferir(!await deck.M.MudouNaNuvemAsync(), "Nada mudou: não dispara");
+        Escrever(pc.Saves, "s.sav", "v2"); await pc.M.SincronizarAsync(id);
+        Conferir(await deck.M.MudouNaNuvemAsync(), "PC enviou: o Deck percebe na próxima olhada (30 s na tela)");
+        Conferir(!await deck.M.MudouNaNuvemAsync(), "…e só uma vez");
+        await pc.M.MudouNaNuvemAsync();
+        Escrever(pc.Saves, "s.sav", "v3"); await pc.M.SincronizarAsync(id);
+        Conferir(!await pc.M.MudouNaNuvemAsync(), "O próprio envio não dispara no aparelho que enviou");
+
+        // programa do emulador descoberto sozinho
+        var p = Path.Combine(_raiz, "pc-programas");
+        if (Directory.Exists(p)) Directory.Delete(p, true);
+        void F(string rel, string c = "x") { var f = Path.Combine(p, rel); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, c); }
+        F(@"emuladores\CemuPortatil\Cemu.exe"); F(@"emuladores\CemuPortatil\mlc01\usr\save\00050000\a.sav");
+        F(@"AppData\Roaming\PCSX2\memcards\Mcd001.ps2");
+        F(@"AppData\Roaming\Jogo Solto\save.dat");
+        F(@"Documents\Coisas\save.dat");
+        var r = Raizes.DeTeste(p);
+        Conferir(Detector.ProcessosPara(Path.Combine(p, @"emuladores\CemuPortatil\mlc01\usr\save"), r).SequenceEqual(new[] { "Cemu" }), "Cemu portátil: acha o Cemu.exe numa pasta acima");
+        Conferir(Detector.ProcessosPara(Path.Combine(p, @"AppData\Roaming\PCSX2\memcards"), r).Contains("pcsx2-qt"), "PCSX2: reconhece pelo nome no caminho");
+        var yaml = "---\n\"Jogo Solto\":\n  files:\n    \"<winAppData>/Jogo Solto\":\n      tags:\n        - save\n  launch:\n    \"<base>/JogoSolto.exe\":\n      - when:\n          - os: windows\n    \"<base>/Launcher.exe\":\n      - when:\n          - os: windows\n";
+        var banco = Ludusavi.Ler(new StringReader(yaml));
+        Conferir(banco.Single().Exes.SequenceEqual(new[] { "JogoSolto" }), "Banco Ludusavi: lê o programa do jogo (e ignora o launcher)");
+        Conferir(Detector.ProcessosPara(Path.Combine(p, @"AppData\Roaming\Jogo Solto"), r, banco).SequenceEqual(new[] { "JogoSolto" }), "Jogo de PC: descobre o programa pelo banco");
+        Conferir(Detector.ProcessosPara(Path.Combine(p, @"Documents\Coisas"), r, banco).Count == 0, "Pasta que não é de nenhum jogo conhecido: fica vazio (sem chutar)");
     }
 
     /// <summary>[15] 0.6: juntar sozinho, save estranho, só enviar / só baixar, tirar aparelho velho.</summary>
@@ -362,7 +463,7 @@ static class Program
         // vistoria: confere se o arquivo da versão está mesmo na nuvem
         var jn = (await pc.M.JogosDaNuvemAsync()).Single(x => x.Id == id);
         Conferir(await pc.M.ConferirNaNuvemAsync(jn) == null, "Vistoria: arquivos da versão atual estão na nuvem");
-        var zip = Directory.GetFiles(Path.Combine(nuvemV, "GameModeSync", "jogos", id), jn.Atual.Zip).Single(); File.Delete(zip);
+        var zip = Directory.GetFiles(Path.Combine(nuvemV, "GameModeSync", "jogos", id), jn.Atual.Arquivos[0].Pacote ?? jn.Atual.Zip).Single(); File.Delete(zip);
         var falta = await pc.M.ConferirNaNuvemAsync(jn);
         Conferir(falta != null && falta.Contains(jn.Atual.Numero.ToString()), "Vistoria: percebe quando falta o arquivo de uma versão na nuvem");
     }

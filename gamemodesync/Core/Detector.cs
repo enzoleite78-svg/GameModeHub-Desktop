@@ -108,9 +108,20 @@ namespace GameModeSync
             public bool SteamCloud;
             /// <summary>Caminhos de SAVE que valem no Windows (com as marcas &lt;winAppData&gt; etc.).</summary>
             public List<string> Saves = new();
+            /// <summary>Nomes dos programas do jogo no Windows (sem ".exe"), da parte "launch" do banco.</summary>
+            public List<string> Exes = new();
         }
 
         public static string Arquivo(string pastaDados) => Path.Combine(pastaDados, "ludusavi", "manifest.yaml");
+
+        /// <summary>O banco já baixado (ou o de teste), sem baixar nada. null = ainda não tem.</summary>
+        public static string ArquivoExistente(string pastaDados)
+        {
+            var teste = Environment.GetEnvironmentVariable("GMS_LUDUSAVI_TESTE");
+            if (!string.IsNullOrWhiteSpace(teste)) return File.Exists(teste) ? teste : null;
+            var a = Arquivo(pastaDados);
+            return File.Exists(a) ? a : null;
+        }
 
         /// <summary>Baixa (ou atualiza, se tiver mais de 7 dias) o banco. Sem internet, usa o que já tem. Devolve (arquivo, erro).</summary>
         public static async Task<(string arquivo, string erro)> BaixarAsync(string pastaDados, HttpClient http, bool forcar = false, CancellationToken ct = default)
@@ -193,6 +204,19 @@ namespace GameModeSync
                             else if (sub == "when") { var d = new Dictionary<string, string>(); var (k, v) = Chave(item); if (k != null) d[k] = Valor(v); quando.Add(d); }
                         }
                         else if (ind == 10 && sub == "when" && quando.Count > 0) { var (k, v) = Chave(c); if (k != null) quando[^1][k] = Valor(v); }
+                        break;
+                    case "launch":
+                        if (ind == 4)
+                        {
+                            var k = Chave(c).chave;
+                            var nome = k == null ? null : Path.GetFileName(k.Replace('\\', '/'));
+                            if (nome != null && nome.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var semExe = nome[..^4];
+                                if (!Regex.IsMatch(semExe, "launcher|unins|setup|crash|redist|vcredist|dxsetup", RegexOptions.IgnoreCase) && !j.Exes.Contains(semExe, StringComparer.OrdinalIgnoreCase))
+                                    j.Exes.Add(semExe);
+                            }
+                        }
                         break;
                     case "steam":
                         if (ind == 4) { var (k, v) = Chave(c); if (k == "id" && int.TryParse(Valor(v), out var id)) j.SteamId = id; }
@@ -470,7 +494,7 @@ namespace GameModeSync
                     if (Lixo(pasta)) continue;
                     var ret = Pastas.Olhar(pasta);
                     if (!ret.TemSave) continue;   // jogo: só pasta com save de verdade (emulador pode vir vazio)
-                    achados.Add(new Achado { Tipo = "steam", Nome = nome, Pasta = pasta, SteamId = id, SteamCloud = nuvem, Retrato = ret });
+                    achados.Add(new Achado { Tipo = "steam", Nome = nome, Pasta = pasta, SteamId = id, SteamCloud = nuvem, Retrato = ret, Processos = j.Exes.ToList() });
                 }
             }
 
@@ -487,7 +511,7 @@ namespace GameModeSync
                         var ret = Pastas.Olhar(pasta);
                         if (!ret.TemSave) continue;
                         bool nuvem = j.SteamCloud || j.SteamId is { } sid && SteamCloudNaPasta(r, sid);
-                        achados.Add(new Achado { Tipo = "pc", Nome = j.Nome, Pasta = pasta, SteamId = j.SteamId, SteamCloud = nuvem, Retrato = ret });
+                        achados.Add(new Achado { Tipo = "pc", Nome = j.Nome, Pasta = pasta, SteamId = j.SteamId, SteamCloud = nuvem, Retrato = ret, Processos = j.Exes.ToList() });
                     }
                 }
             }
@@ -503,6 +527,46 @@ namespace GameModeSync
         {
             var n = Path.GetFileName(pasta);
             return n.StartsWith('.') || n.Equals("Unity", StringComparison.OrdinalIgnoreCase) || n.Equals("Crashes", StringComparison.OrdinalIgnoreCase) || n.Equals("Logs", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Palavras no caminho da pasta que entregam o emulador (para quando não dá para achar o .exe).</summary>
+        static readonly (string palavra, string emulador)[] PistasNoCaminho =
+        {
+            ("cemu", "Cemu (Wii U)"), ("dolphin", "Dolphin (Wii)"), ("pcsx2", "PCSX2 (PS2)"), ("duckstation", "DuckStation (PS1)"), ("ppsspp", "PPSSPP (PSP)"),
+            ("rpcs3", "RPCS3 (PS3)"), ("dev_hdd0", "RPCS3 (PS3)"), ("vita3k", "Vita3K (PS Vita)"), ("azahar", "Azahar (3DS)"), ("lime3ds", "Lime3DS (3DS)"),
+            ("citra", "Citra (3DS)"), ("retroarch", "RetroArch"), ("eden", "Eden (Switch)"), ("ryujinx", "Ryujinx (Switch)"),
+        };
+
+        /// <summary>
+        /// Descobre SOZINHO qual programa usa esta pasta de saves (sem ".exe"), para o app não trocar o save com ele aberto e
+        /// sincronizar quando ele fechar. 1) um .exe de emulador conhecido numa pasta acima (instalação portátil); 2) o nome do
+        /// emulador no caminho (ex.: ...\Cemu\mlc01\...); 3) o banco Ludusavi (jogos de PC). Nada achado = lista vazia.
+        /// </summary>
+        public static List<string> ProcessosPara(string pasta, Raizes r, List<Ludusavi.Jogo> banco = null)
+        {
+            if (string.IsNullOrWhiteSpace(pasta)) return new();
+            string cheia;
+            try { cheia = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pasta)); } catch { return new(); }
+            // 1) .exe de emulador numa pasta acima (até 6 níveis)
+            var d = new DirectoryInfo(cheia);
+            for (int i = 0; i < 6 && d != null; i++, d = d.Parent)
+                foreach (var e in Emuladores)
+                    if (e.Exes.Any(x => File.Exists(Path.Combine(d.FullName, x)))) return e.Processos.ToList();
+            // 2) nome do emulador no caminho
+            var partes = cheia.ToLowerInvariant().Split('\\', '/');
+            foreach (var (palavra, emu) in PistasNoCaminho)
+                if (partes.Any(p => p == palavra || p.StartsWith(palavra + " ") || p.StartsWith(palavra + "-") || p.StartsWith(palavra + "_")))
+                    return Emuladores.First(x => x.Nome == emu).Processos.ToList();
+            // 3) banco Ludusavi: o jogo cuja pasta de save é esta (ou está dentro dela)
+            if (banco != null)
+                foreach (var j in banco)
+                {
+                    if (j.Exes.Count == 0 || j.Saves.Count == 0) continue;
+                    foreach (var s in j.Saves)
+                        foreach (var p in PastasDe(s, r, j.SteamId))
+                            if (Dentro(cheia, p) || Dentro(p, cheia)) return j.Exes.ToList();
+                }
+            return new();
         }
 
         static bool Dentro(string a, string b) =>

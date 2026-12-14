@@ -90,6 +90,18 @@ static class TesteGoogle
         try { await g.GravarAsync($"jogos/{id}/jogo.json", lido.Dados, lido.Etiqueta); } catch (ConflitoNaNuvemException) { conflito = true; }
         Conferir(conflito, "Gravar com etiqueta velha no Drive dá conflito");
 
+        Console.WriteLine("\n[G5] Só o que mudou (0.7) no Google Drive");
+        for (int i = 0; i < 8; i++) File.WriteAllText(Path.Combine(fake, $"jogo{i}.sav"), new string((char)('a' + i), 30_000) + i);
+        Conferir((await m.SincronizarAsync(id, Escolha.FicarComEste)).Ok, "Enviar 8 arquivos");
+        File.WriteAllText(Path.Combine(fake, "jogo3.sav"), "mudou só o 3");
+        Conferir((await m.SincronizarAsync(id)).Ok, "Enviar com 1 arquivo mudado");
+        var j5 = (await m.JogosDaNuvemAsync()).First(x => x.Id == id);
+        Conferir(j5.Atual.Arquivos.Count(a => a.Pacote == j5.Atual.Arquivos.First(b => b.Caminho == "jogo3.sav").Pacote) == 1, "A versão nova leva só o arquivo que mudou");
+        var outra = Path.Combine(trabalho, "outra-pasta"); Directory.CreateDirectory(outra);
+        await m.DesligarAsync(id); await m.LigarAsync(id, outra);
+        Conferir((await m.SincronizarAsync(id)).Ok && File.ReadAllText(Path.Combine(outra, "jogo3.sav")) == "mudou só o 3" && File.Exists(Path.Combine(outra, "jogo7.sav")), "Baixa juntando pacotes novos e antigos do Drive");
+        Conferir(await m.ConferirNaNuvemAsync(j5) == null, "Vistoria no Drive: os pacotes estão lá");
+        Conferir(await m.ExcluirDaNuvemAsync(id) == null, "Jogo de teste foi para a lixeira do Drive");
         Console.WriteLine($"\nGoogle: {Certos} certos, {Falhas} errados. Jogo de teste na nuvem: {id}");
     }
 }

@@ -345,6 +345,7 @@ namespace GameModeSync
             var (j, _) = await LerJogoAsync(id);
             try { await Provedor.ApagarPastaAsync($"jogos/{id}"); }
             catch (Exception ex) { return L.F("Não consegui tirar da nuvem: {0}", ex.Message); }
+            await AvisarMudancaAsync(id, 0);
             Ambiente.Mudar(s => s.Jogos.RemoveAll(x => x.Id == id));
             Reg.Info(L.F("\"{0}\" excluído da nuvem (foi para a lixeira; os saves dos aparelhos não foram mexidos)", j?.Nome ?? id));
             return null;
@@ -485,76 +486,170 @@ namespace GameModeSync
                 j.BaseNumero = numero; j.BaseArquivos = arquivos; j.UltimaSyncUtc = DateTime.UtcNow;
             });
 
+        /// <summary>No máximo quantos pacotes diferentes uma versão pode usar; passou disso, a versão nova leva tudo num pacote só.</summary>
+        const int PacotesMaximo = 12;
+
+        /// <summary>
+        /// ENVIAR (formato 2, 0.7): olha a pasta, e SÓ os arquivos que a nuvem ainda não tem (pelo SHA-256) vão num "pacote"
+        /// novo (p000012-xxxxxx.zip). Os iguais apontam para os pacotes (ou zips antigos) onde já estão. Depois grava o
+        /// jogo.json (com etiqueta: dois aparelhos nunca se atropelam) e tira da nuvem os pacotes que nenhuma versão usa mais.
+        /// </summary>
         async Task<Resultado> EnviarAsync(JogoLocal l, JogoNuvem n, string et, bool escolhido, CancellationToken ct, string causa = "mudou", bool automatico = false)
         {
             Directory.CreateDirectory(Ambiente.PastaTemp);
             var zip = Path.Combine(Ambiente.PastaTemp, Guid.NewGuid().ToString("N") + ".zip");
-            string nomeZip = null; bool gravou = false;
+            string nomePacote = null; bool gravou = false;
             try
             {
-                var (arquivos, bytes, branco) = await Task.Run(() => CriarZip(l.Pasta, zip), ct);
-                if (arquivos.Count == 0) return Falha(n, L.T("A pasta está vazia: não há o que enviar."));
-                if (branco && n.Atual != null && !n.Atual.EmBranco && !escolhido)
+                var ret = await Task.Run(() => Pastas.Olhar(l.Pasta), ct);
+                if (ret.Erro != null) return Falha(n, ret.Erro);
+                if (ret.Arquivos.Count == 0) return Falha(n, L.T("A pasta está vazia: não há o que enviar."));
+                if (ret.EmBranco && n.Atual != null && !n.Atual.EmBranco && !escolhido)
                     return Falha(n, L.T("RECUSEI enviar: os arquivos deste aparelho estão em branco e a nuvem tem save com conteúdo."));
                 int num = (n.Atual?.Numero ?? 0) + 1;
-                nomeZip = $"v{num:D6}-{EsteAparelho.Substring(0, 6)}.zip";
-                await Provedor.EnviarArquivoAsync($"jogos/{n.Id}/{nomeZip}", zip, ct);
+                nomePacote = $"p{num:D6}-{EsteAparelho.Substring(0, 6)}.zip";
 
-                var removidas = new List<Versao>();
+                // onde cada conteúdo (SHA-256) já está na nuvem
+                var conhecido = new Dictionary<string, (string pacote, string entrada)>(StringComparer.Ordinal);
+                foreach (var v in Versoes(n))
+                    foreach (var a in v.Arquivos)
+                    {
+                        var onde = a.Pacote ?? v.Zip;
+                        if (onde != null && !conhecido.ContainsKey(a.Sha256)) conhecido[a.Sha256] = (onde, a.Entrada ?? a.Caminho);
+                    }
+                bool tudoNovo = ret.Arquivos.Where(a => conhecido.ContainsKey(a.Sha256)).Select(a => conhecido[a.Sha256].pacote).Distinct().Count() > PacotesMaximo;
+                var novos = ret.Arquivos.Where(a => tudoNovo || !conhecido.ContainsKey(a.Sha256)).GroupBy(a => a.Sha256).Select(g => g.First()).ToList();
+
+                var arquivos = new List<ArquivoInfo>();
+                if (novos.Count > 0)
+                {
+                    var erro = await Task.Run(() => CriarPacote(l.Pasta, novos, zip), ct);
+                    if (erro != null) return new(false, erro);
+                    await Provedor.EnviarArquivoAsync($"jogos/{n.Id}/{nomePacote}", zip, ct);
+                }
+                var noNovo = new HashSet<string>(novos.Select(a => a.Sha256), StringComparer.Ordinal);
+                foreach (var a in ret.Arquivos)
+                {
+                    var (p, e) = noNovo.Contains(a.Sha256) ? (nomePacote, a.Sha256) : conhecido[a.Sha256];
+                    arquivos.Add(new ArquivoInfo { Caminho = a.Caminho, Tamanho = a.Tamanho, Sha256 = a.Sha256, Pacote = p, Entrada = e });
+                }
+                long bytes = ret.Bytes;
+
                 if (n.Atual != null) n.Anteriores.Insert(0, n.Atual);
                 // as "guardar para sempre" não entram na conta das 10 (e nunca saem sozinhas)
                 var comuns = n.Anteriores.Where(x => !x.ParaSempre).ToList();
-                while (comuns.Count > VersoesGuardadas - 1) { var velha = comuns[^1]; comuns.RemoveAt(comuns.Count - 1); n.Anteriores.Remove(velha); removidas.Add(velha); }
+                while (comuns.Count > VersoesGuardadas - 1) { var velha = comuns[^1]; comuns.RemoveAt(comuns.Count - 1); n.Anteriores.Remove(velha); }
                 n.Atual = new Versao
                 {
                     Numero = num, Aparelho = EsteAparelho, NomeAparelho = Ambiente.Estado.NomeAparelho, QuandoUtc = DateTime.UtcNow,
-                    Zip = nomeZip, Bytes = bytes, EmBranco = branco, Arquivos = arquivos, Motivo = causa, Automatico = automatico,
+                    Zip = null, Bytes = bytes, EmBranco = ret.EmBranco, Arquivos = arquivos, Motivo = causa, Automatico = automatico,
                 };
+                n.Formato = 2;
                 if (Minha is { } vm) n.VersaoApp = vm.ToString(3);
                 try { await Provedor.GravarAsync(CJogo(n.Id), Json.Bytes(n), et, ct); gravou = true; }
                 catch (ConflitoNaNuvemException) { return Falha(n, L.T("Outro aparelho enviou este jogo ao mesmo tempo. Nada foi perdido: sincronize de novo para ver quem ficou.")); }
 
                 GravarBase(l.Id, num, arquivos);
-                foreach (var v in removidas) { try { await Provedor.ApagarAsync($"jogos/{n.Id}/{v.Zip}"); } catch { } }
-                Reg.Info(L.F("\"{0}\": enviado (versão {1}, {2} arquivo(s), {3})", n.Nome, num, arquivos.Count, Pastas.Tamanho(bytes)));
+                await LimparPacotesAsync(n);
+                var enviado = novos.Sum(a => a.Tamanho);
+                Reg.Info(L.F("\"{0}\": enviado (versão {1}, {2} arquivo(s), {3})", n.Nome, num, arquivos.Count, Pastas.Tamanho(bytes))
+                    + (novos.Count < ret.Arquivos.Count ? " " + L.F("— só {0} mudaram ({1})", novos.Count, Pastas.Tamanho(enviado)) : ""));
+                await AvisarMudancaAsync(n.Id, num);
                 Ambiente.Anotar(new EntradaHistorico { JogoId = n.Id, Tipo = "enviado", Versao = num, Bytes = bytes, Arquivos = arquivos.Count, DeQuem = Ambiente.Estado.NomeAparelho, Motivo = causa, Automatico = automatico });
                 return new(true, L.F("Enviado para a nuvem (versão {0}).", num));
             }
             finally
             {
                 try { File.Delete(zip); } catch { }
-                if (!gravou && nomeZip != null) { try { await Provedor.ApagarAsync($"jogos/{n.Id}/{nomeZip}"); } catch { } }
+                if (!gravou && nomePacote != null) { try { await Provedor.ApagarAsync($"jogos/{n.Id}/{nomePacote}"); } catch { } }
             }
         }
 
-        /// <summary>Monta o zip lendo cada arquivo UMA vez (o hash do manifesto é do que foi para o zip).</summary>
-        static (List<ArquivoInfo> arquivos, long bytes, bool branco) CriarZip(string pasta, string zip)
+        /// <summary>A versão atual e as anteriores (as que a nuvem guarda).</summary>
+        static IEnumerable<Versao> Versoes(JogoNuvem n) => (n.Atual != null ? new[] { n.Atual } : Array.Empty<Versao>()).Concat(n.Anteriores ?? new());
+
+        /// <summary>Monta o pacote com os arquivos novos (nome dentro = SHA-256), conferindo que cada um não mudou desde que foi olhado.</summary>
+        static string CriarPacote(string pasta, List<ArquivoInfo> novos, string zip)
         {
-            var lista = new List<ArquivoInfo>(); long bytes = 0; bool algumComDado = false;
-            var raiz = Path.GetFullPath(pasta);
-            var op = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 16, AttributesToSkip = FileAttributes.ReparsePoint };
-            using (var fs = new FileStream(zip, FileMode.Create, FileAccess.ReadWrite))
-            using (var z = new ZipArchive(fs, ZipArchiveMode.Create))
+            using var fs = new FileStream(zip, FileMode.Create, FileAccess.ReadWrite);
+            using var z = new ZipArchive(fs, ZipArchiveMode.Create);
+            foreach (var a in novos)
             {
-                foreach (var arq in Directory.EnumerateFiles(raiz, "*", op))
+                var e = z.CreateEntry(a.Sha256, CompressionLevel.Optimal);
+                using var de = new FileStream(Pastas.Dentro(pasta, a.Caminho), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                string sha;
+                using (var para = e.Open()) (sha, _) = Pastas.Hash(de, de.Length, para);
+                if (sha != a.Sha256) return L.T("O save mudou enquanto eu enviava (o jogo ainda está gravando?). Tento de novo na próxima vez.");
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Tira da nuvem os pacotes/zips que NENHUMA versão guardada usa mais. Só os com número até o da versão atual: um
+        /// pacote mais novo pode ser de outro aparelho enviando agora (ainda sem o jogo.json gravado).
+        /// </summary>
+        async Task LimparPacotesAsync(JogoNuvem n)
+        {
+            try
+            {
+                var usados = new HashSet<string>(Versoes(n).SelectMany(v => v.Arquivos.Select(a => a.Pacote ?? v.Zip)).Where(x => x != null), StringComparer.OrdinalIgnoreCase);
+                int atual = n.Atual?.Numero ?? 0;
+                foreach (var nome in await Provedor.ListarAsync($"jogos/{n.Id}"))
                 {
-                    var rel = Path.GetRelativePath(raiz, arq).Replace('\\', '/');
-                    if (Pastas.Ignorado(rel)) continue;
-                    if (lista.Count >= Pastas.MaxArquivos) throw new IOException(L.T("Arquivos demais na pasta."));
-                    var e = z.CreateEntry(rel, CompressionLevel.Optimal);
-                    e.LastWriteTime = File.GetLastWriteTime(arq);
-                    using var de = new FileStream(arq, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    long tam = de.Length;
-                    string sha; bool branco;
-                    using (var para = e.Open()) (sha, branco) = Pastas.Hash(de, tam, para);
-                    if (!branco) algumComDado = true;
-                    bytes += tam;
-                    if (bytes > Pastas.MaxBytes) throw new IOException(L.T("A pasta passa de 4 GB."));
-                    lista.Add(new ArquivoInfo { Caminho = rel, Tamanho = tam, Sha256 = sha });
+                    var m = System.Text.RegularExpressions.Regex.Match(nome, @"^[pv](\d{6})-.*\.zip$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (!m.Success || usados.Contains(nome) || int.Parse(m.Groups[1].Value) > atual) continue;
+                    try { await Provedor.ApagarAsync($"jogos/{n.Id}/{nome}"); } catch { }
                 }
             }
-            lista.Sort((a, b) => string.CompareOrdinal(a.Caminho.ToLowerInvariant(), b.Caminho.ToLowerInvariant()));
-            return (lista, bytes, lista.Count > 0 && !algumComDado);
+            catch { }
+        }
+
+        /// <summary>
+        /// Monta em "destino" os arquivos da versão v (menos os de "pular", que este aparelho já tem iguais), baixando só os
+        /// pacotes necessários e conferindo tamanho e SHA-256 de cada arquivo. Serve para o formato 1 (zip da versão) e o 2.
+        /// Devolve (erro, quantos arquivos, quantos bytes baixados).
+        /// </summary>
+        async Task<(string erro, int arquivos, long baixado)> MontarVersaoAsync(JogoNuvem n, Versao v, string destino, ISet<string> pular, CancellationToken ct)
+        {
+            Directory.CreateDirectory(destino);
+            int qtd = 0; long baixado = 0;
+            foreach (var g in v.Arquivos.Where(a => pular == null || !pular.Contains(a.Caminho)).GroupBy(a => a.Pacote ?? v.Zip, StringComparer.OrdinalIgnoreCase))
+            {
+                if (g.Key == null) return (L.T("a versão não diz onde estão os arquivos."), qtd, baixado);
+                var zip = Path.Combine(destino, "..", Guid.NewGuid().ToString("N") + ".zip");
+                try
+                {
+                    await Provedor.BaixarArquivoAsync($"jogos/{n.Id}/{g.Key}", zip, ct);
+                    baixado += new FileInfo(zip).Length;
+                    var erro = await Task.Run(() =>
+                    {
+                        try
+                        {
+                            using var z = ZipFile.OpenRead(zip);
+                            foreach (var a in g)
+                            {
+                                var e = z.GetEntry(a.Entrada ?? a.Caminho);
+                                if (e == null) return L.F("falta um arquivo na cópia da nuvem ({0}).", a.Caminho);
+                                var alvo = Pastas.Dentro(destino, a.Caminho);
+                                Directory.CreateDirectory(Path.GetDirectoryName(alvo));
+                                string sha;
+                                using (var de = e.Open())
+                                using (var para = new FileStream(alvo, FileMode.Create, FileAccess.Write))
+                                    (sha, _) = Pastas.Hash(de, e.Length, para);
+                                if (sha != a.Sha256 || new FileInfo(alvo).Length != a.Tamanho) return L.F("a cópia da nuvem está estragada ({0}).", a.Caminho);
+                                if (a.Pacote == null) File.SetLastWriteTime(alvo, e.LastWriteTime.DateTime);
+                                qtd++;
+                            }
+                            return null;
+                        }
+                        catch (InvalidDataException ex) { return L.F("a cópia da nuvem está estragada ({0}).", ex.Message); }
+                    }, ct);
+                    if (erro != null) return (erro, qtd, baixado);
+                }
+                catch (FileNotFoundException) { return (L.F("falta um arquivo na cópia da nuvem ({0}).", g.Key), qtd, baixado); }
+                finally { try { File.Delete(zip); } catch { } }
+            }
+            return (null, qtd, baixado);
         }
 
         /// <summary>
@@ -569,16 +664,16 @@ namespace GameModeSync
             try
             {
                 Directory.CreateDirectory(temp);
-                var zip = Path.Combine(temp, "v.zip");
                 var ext = Path.Combine(temp, "x");
-                await Provedor.BaixarArquivoAsync($"jogos/{n.Id}/{v.Zip}", zip, ct);
-                var erroZip = await Task.Run(() => ExtrairConferindo(zip, ext, v), ct);
-                if (erroZip != null) return Falha(n, L.F("RECUSEI baixar: {0} O save deste aparelho não foi mexido.", erroZip));
-
                 var r = await Task.Run(() => Pastas.Olhar(l.Pasta), ct);
                 if (r.Erro != null) return Falha(n, r.Erro);
                 if (v.EmBranco && r.TemSave && !escolhido)
                     return Falha(n, L.T("RECUSEI baixar: a nuvem só tem arquivos em branco e este aparelho tem save com conteúdo."));
+                // só o que é DIFERENTE daqui é baixado (os arquivos iguais já estão na pasta)
+                var aqui = r.Arquivos.ToDictionary(x => x.Caminho, x => x.Sha256, StringComparer.OrdinalIgnoreCase);
+                var iguais = new HashSet<string>(v.Arquivos.Where(a => aqui.TryGetValue(a.Caminho, out var s) && s == a.Sha256).Select(a => a.Caminho), StringComparer.OrdinalIgnoreCase);
+                var (erroMontar, _, _) = await MontarVersaoAsync(n, v, ext, iguais, ct);
+                if (erroMontar != null) return Falha(n, L.F("RECUSEI baixar: {0} O save deste aparelho não foi mexido.", erroMontar));
 
                 string copia = null;
                 if (r.Arquivos.Count > 0) copia = await Task.Run(() => Backup(l, n.Nome, motivo), ct);
@@ -587,6 +682,7 @@ namespace GameModeSync
                 {
                     foreach (var a in v.Arquivos)
                     {
+                        if (iguais.Contains(a.Caminho)) continue;
                         var de = Pastas.Dentro(ext, a.Caminho);
                         var para = Pastas.Dentro(l.Pasta, a.Caminho);
                         Directory.CreateDirectory(Path.GetDirectoryName(para));
@@ -621,15 +717,15 @@ namespace GameModeSync
             try
             {
                 Directory.CreateDirectory(temp);
-                var zip = Path.Combine(temp, "v.zip"); var ext = Path.Combine(temp, "x");
-                await Provedor.BaixarArquivoAsync($"jogos/{n.Id}/{v.Zip}", zip, ct);
-                var erroZip = await Task.Run(() => ExtrairConferindo(zip, ext, v), ct);
-                if (erroZip != null) return Falha(n, L.F("RECUSEI baixar: {0} O save deste aparelho não foi mexido.", erroZip));
+                var ext = Path.Combine(temp, "x");
                 var r = await Task.Run(() => Pastas.Olhar(l.Pasta), ct);
                 if (r.Erro != null) return Falha(n, r.Erro);
-                if (!PodeJuntar(l.BaseArquivos, r.Arquivos, v.Arquivos))   // mudou de novo enquanto baixava
+                if (!PodeJuntar(l.BaseArquivos, r.Arquivos, v.Arquivos))   // mudou de novo enquanto lia
                     return new(false, L.F("O save mudou AQUI e também na nuvem (em {0}). Escolha qual fica.", v.NomeAparelho));
                 var trazer = ArquivosMudados(l.BaseArquivos, v.Arquivos, false).ToList();
+                var naoTrazer = new HashSet<string>(v.Arquivos.Select(a => a.Caminho).Where(p => !trazer.Contains(p, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+                var (erroMontar, _, _) = await MontarVersaoAsync(n, v, ext, naoTrazer, ct);
+                if (erroMontar != null) return Falha(n, L.F("RECUSEI baixar: {0} O save deste aparelho não foi mexido.", erroMontar));
                 await Task.Run(() =>
                 {
                     Backup(l, n.Nome, "antes-de-juntar");
@@ -653,34 +749,6 @@ namespace GameModeSync
             return e.Ok ? new(true, L.F("Juntou: trouxe {0} arquivo(s) de {1}, manteve os daqui e enviou o resultado como versão nova.", trazidos, v.NomeAparelho)) : e;
         }
 
-        /// <summary>Extrai o zip conferindo que bate com o manifesto (mesmos arquivos, tamanho e SHA-256). null = tudo certo.</summary>
-        static string ExtrairConferindo(string zip, string destino, Versao v)
-        {
-            var esperado = v.Arquivos.ToDictionary(a => a.Caminho, StringComparer.OrdinalIgnoreCase);
-            var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                using var z = ZipFile.OpenRead(zip);
-                foreach (var e in z.Entries)
-                {
-                    if (e.FullName.EndsWith("/")) continue;
-                    if (!esperado.TryGetValue(e.FullName, out var a)) return L.F("a cópia da nuvem tem um arquivo que não está na lista ({0}).", e.FullName);
-                    var alvo = Pastas.Dentro(destino, e.FullName);
-                    Directory.CreateDirectory(Path.GetDirectoryName(alvo));
-                    string sha;
-                    using (var de = e.Open())
-                    using (var para = new FileStream(alvo, FileMode.Create, FileAccess.Write))
-                        (sha, _) = Pastas.Hash(de, e.Length, para);
-                    if (sha != a.Sha256 || new FileInfo(alvo).Length != a.Tamanho) return L.F("a cópia da nuvem está estragada ({0}).", e.FullName);
-                    File.SetLastWriteTime(alvo, e.LastWriteTime.DateTime);
-                    vistos.Add(e.FullName);
-                }
-            }
-            catch (InvalidDataException ex) { return L.F("a cópia da nuvem está estragada ({0}).", ex.Message); }
-            var falta = esperado.Keys.FirstOrDefault(k => !vistos.Contains(k));
-            return falta != null ? L.F("falta um arquivo na cópia da nuvem ({0}).", falta) : null;
-        }
-
         /// <summary>Volta o jogo para uma versão antiga: baixa ela (com cópia do atual) e envia como versão nova para todos.</summary>
         public async Task<Resultado> RestaurarAsync(string id, int numero, CancellationToken ct = default)
         {
@@ -700,6 +768,34 @@ namespace GameModeSync
             return e.Ok ? new(true, L.F("Voltou para a versão {0}; ela foi enviada como versão nova para todos os aparelhos.", numero)) : e;
         }
 
+        // =============================== "BILHETINHO" DE MUDANÇA ===============================
+        /// <summary>Arquivo pequeno na nuvem que muda a cada envio: os outros aparelhos olham SÓ ele a cada 30 s (bem leve).</summary>
+        const string Bilhete = "mudancas.json";
+        sealed class Mudanca { public string Aparelho { get; set; } public string Jogo { get; set; } public int Versao { get; set; } public DateTime QuandoUtc { get; set; } }
+        string _bilheteVisto;
+
+        /// <summary>Depois de enviar (ou excluir): "mudou algo". Se falhar, tudo bem: o automático de 5 min continua.</summary>
+        async Task AvisarMudancaAsync(string jogo, int versao)
+        {
+            try { await Provedor.GravarAsync(Bilhete, Json.Bytes(new Mudanca { Aparelho = EsteAparelho, Jogo = jogo, Versao = versao, QuandoUtc = DateTime.UtcNow }), null); }
+            catch { }
+        }
+
+        /// <summary>
+        /// Outro aparelho enviou algo desde a última olhada? (lê só o bilhetinho). A primeira olhada só guarda como está.
+        /// Mudança feita por este mesmo aparelho não conta.
+        /// </summary>
+        public async Task<bool> MudouNaNuvemAsync()
+        {
+            Lido l;
+            try { l = await Provedor.LerAsync(Bilhete); } catch { return false; }
+            var agora = l == null ? "" : System.Text.Encoding.UTF8.GetString(l.Dados);
+            var antes = _bilheteVisto;
+            _bilheteVisto = agora;
+            if (antes == null || antes == agora || l == null) return false;
+            try { return Json.Ler<Mudanca>(l.Dados)?.Aparelho != EsteAparelho; } catch { return true; }
+        }
+
         // =============================== VISTORIA ===============================
         /// <summary>
         /// Confere se os arquivos de um jogo estão mesmo na nuvem: o zip da versão atual e os das versões "para sempre".
@@ -711,8 +807,9 @@ namespace GameModeSync
             List<string> tem;
             try { tem = await Provedor.ListarAsync($"jogos/{n.Id}"); }
             catch (Exception ex) { return L.F("Não consegui ler a nuvem: {0}", ex.Message); }
+            // cada versão precisa de TODOS os pacotes/zips que ela usa (formato 2: um arquivo pode estar num pacote antigo)
             var faltam = new[] { n.Atual }.Concat(n.Anteriores.Where(v => v.ParaSempre))
-                .Where(v => !string.IsNullOrEmpty(v.Zip) && !tem.Contains(v.Zip, StringComparer.OrdinalIgnoreCase)).Select(v => v.Numero).ToList();
+                .Where(v => v.Arquivos.Select(a => a.Pacote ?? v.Zip).Where(x => x != null).Distinct().Any(p => !tem.Contains(p, StringComparer.OrdinalIgnoreCase))).Select(v => v.Numero).ToList();
             return faltam.Count == 0 ? null : L.F("Falta na nuvem o arquivo da(s) versão(ões) {0}. Sincronize de um aparelho que tenha o save certo para enviar de novo.", string.Join(", ", faltam));
         }
 
