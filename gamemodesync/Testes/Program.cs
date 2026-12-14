@@ -21,6 +21,8 @@ static class Program
     static async Task<int> Main(string[] args)
     {
         if (args.Length == 2 && args[0] == "cenario") { await Cenario(args[1]); return 0; }
+        // empacotar para o Linux: tar.gz com permissão de executar (o tar do Windows não guarda isso). Uso: tar <saida.tar.gz> <pasta dentro> <arquivos...>
+        if (args.Length >= 4 && args[0] == "tar") { Empacotar(args[1], args[2], args.Skip(3).ToArray()); return 0; }
         if (args.Length >= 3 && args[0] == "programa")   // SÓ LÊ: qual programa o app descobre para cada pasta
         {
             var banco = Ludusavi.Ler(args[1]); var r = Raizes.DoWindows();
@@ -63,6 +65,7 @@ static class Program
             await PonteRetroArchTeste();
             await PonteR4Teste();
             await R4RegraTeste();
+            await SteamDeckTeste();
         }
         catch (Exception ex) { _falhas++; Console.WriteLine("ERRO INESPERADO: " + ex); }
         finally { try { Directory.Delete(_raiz, true); } catch { } }
@@ -82,6 +85,24 @@ static class Program
     }
 
     static int _n;
+    static void Empacotar(string saida, string pastaDentro, string[] arquivos)
+    {
+        using var fs = File.Create(saida);
+        using var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionLevel.Optimal);
+        using var tw = new System.Formats.Tar.TarWriter(gz, System.Formats.Tar.TarEntryFormat.Pax);
+        var dir = new System.Formats.Tar.PaxTarEntry(System.Formats.Tar.TarEntryType.Directory, pastaDentro + "/") { Mode = (UnixFileMode)0b111_101_101 };
+        tw.WriteEntry(dir);
+        foreach (var a in arquivos)
+        {
+            var nome = Path.GetFileName(a);
+            var e = new System.Formats.Tar.PaxTarEntry(System.Formats.Tar.TarEntryType.RegularFile, pastaDentro + "/" + nome)
+            { Mode = nome.EndsWith(".txt") || nome.EndsWith(".md") ? (UnixFileMode)0b110_100_100 : (UnixFileMode)0b111_101_101, DataStream = File.OpenRead(a) };
+            tw.WriteEntry(e);
+            e.DataStream.Dispose();
+        }
+        Console.WriteLine("ok " + saida);
+    }
+
     static (Aparelho pc, Aparelho deck, string nuvem) Montar()
     {
         var b = Path.Combine(_raiz, "c" + (++_n));
@@ -291,6 +312,83 @@ static class Program
         var sd2 = Path.Combine(deck.Saves, "Pokémon (Fulldex)"); Escrever(sd2, "heartgold.sav", "pokemon");
         var (idp, _) = await deck.M.CriarJogoAsync("Pokémon (Fulldex)", sd2); await deck.M.SincronizarAsync(idp);
         Console.WriteLine(Path.Combine(b, "PC", "dados"));
+    }
+
+    /// <summary>[23] 0.9: Steam Deck — achar as pastas (EmuDeck/Flatpak), o núcleo sem tela e a API do plugin do Decky.</summary>
+    static async Task SteamDeckTeste()
+    {
+        Console.WriteLine("\n[23] Steam Deck: pastas, núcleo e API do plugin (0.9)");
+        var casa = Path.Combine(Path.GetTempPath(), "gms-deck-" + Guid.NewGuid().ToString("N"));
+        string P(string rel) { var p = Path.Combine(casa, rel.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(p); return p; }
+        var raSaves = P("Emulation/saves/retroarch/saves"); P("Emulation/saves/retroarch/states"); P("Emulation/saves/cemu/saves");
+        var dolphin = P(".var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/GC");
+        var azahar = P(".local/share/azahar-emu/sdmc/Nintendo 3DS/0000/1111/title/00040000");
+        var eden = P(".local/share/eden/nand/user/save");
+        Environment.SetEnvironmentVariable("GMS_HOME_TESTE", casa);
+        Nucleo nuc = null;
+        try
+        {
+            var lugares = DetectorLinux.Procurar();
+            Conferir(lugares.Any(l => l.Pasta == raSaves && l.Nome.StartsWith("RetroArch (saves)") && l.Processos.Contains("retroarch")) && lugares.Any(l => l.Nome.StartsWith("Cemu")), "EmuDeck: acha as pastas de ~/Emulation/saves (com o programa de cada uma)");
+            Conferir(lugares.Any(l => l.Pasta == dolphin && l.Nome == "Dolphin (GameCube)") && lugares.Any(l => l.Pasta == azahar) && lugares.Any(l => l.Pasta == eden && l.Processos.Contains("eden")), "Flatpak e AppImage: Dolphin, Azahar (com * no caminho) e Eden");
+            Conferir(DetectorLinux.SugestoesPara("RetroArch - States", lugares).FirstOrDefault()?.Nome.Contains("states") == true && DetectorLinux.SugestoesPara("RetroArch", lugares).FirstOrDefault()?.Nome.Contains("(saves)") == true, "Jogo da nuvem \"RetroArch - States\" sugere a pasta states; \"RetroArch\" sugere saves");
+            Conferir(DetectorLinux.SugestoesPara("Cemu (Wii U)", lugares).FirstOrDefault()?.Nome.StartsWith("Cemu") == true && DetectorLinux.SugestoesPara("Azahar (3DS)", lugares).FirstOrDefault()?.Pasta == azahar && DetectorLinux.SugestoesPara("Jogo Qualquer", lugares).Count == 0, "Cemu e Azahar sugerem as pastas certas; jogo sem emulador conhecido não sugere nada");
+
+            // núcleo sem tela + API do plugin, com um jogo de verdade (nuvem de mentira)
+            var (pc, deck, nuvemTeste) = Montar();
+            Escrever(pc.Saves, "mario.srm", "do pc");
+            var (id, _) = await pc.M.CriarJogoAsync("RetroArch", pc.Saves); await pc.M.SincronizarAsync(id);
+            await deck.M.LigarAsync(id, deck.Saves);
+            nuc = new Nucleo(deck.M.Ambiente, () => null, new CofreLinux(deck.M.Ambiente.Pasta)) { Versao = "0.9 beta" };
+            var porta = 56000 + new Random().Next(2000);
+            Environment.SetEnvironmentVariable("GMS_API_PORTA", porta.ToString());
+            deck.M.Ambiente.Mudar(s => { s.Provedor = "pasta"; s.ProvedorPasta = nuvemTeste; });
+            nuc.MontarMotor();
+            nuc.Comecar();
+            for (int i = 0; i < 40 && !nuc.EhDono; i++) await Task.Delay(250);
+            await Task.Delay(1000);
+            var token = File.ReadAllText(nuc.ArquivoToken).Trim();
+            Conferir(nuc.EhDono && token.Length >= 32, "Núcleo vira o dono do automático e cria a senha do plugin (api-token)");
+            using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porta}"), Timeout = TimeSpan.FromSeconds(60) };
+            async Task<System.Text.Json.JsonElement> Api(string metodo, string rota, string tk = null)
+            {
+                var req = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(metodo), rota);
+                req.Headers.Add("X-GMH-Token", tk ?? token);
+                if (metodo == "POST") req.Content = new System.Net.Http.ByteArrayContent(Array.Empty<byte>());
+                var r = await http.SendAsync(req);
+                return System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement;
+            }
+            var e0 = await Api("GET", "/api/estado");
+            var jogo0 = e0.GetProperty("jogos")[0];
+            Conferir(e0.GetProperty("ok").GetBoolean() && jogo0.GetProperty("nome").GetString() == "RetroArch" && jogo0.GetProperty("situacao").GetString() == "Baixar", "API: /api/estado lista o jogo deste aparelho com o estado (precisa baixar)");
+            Conferir(!(await Api("GET", "/api/estado", "errado")).GetProperty("ok").GetBoolean(), "API: senha errada é recusada");
+            var r1 = await Api("POST", "/api/pendentes?tipo=baixar");
+            Conferir(r1.GetProperty("ok").GetBoolean() && File.Exists(Path.Combine(deck.Saves, "mario.srm")) && File.ReadAllText(Path.Combine(deck.Saves, "mario.srm")) == "do pc", "\"Baixar agora\" do plugin: o save do PC chegou no Deck");
+            Escrever(deck.Saves, "mario.srm", "do deck");
+            var r2 = await Api("POST", "/api/pendentes?tipo=enviar");
+            var naNuvem = await pc.M.JogoAsync(id);
+            Conferir(r2.GetProperty("ok").GetBoolean() && naNuvem.Atual.Numero == 2, "\"Enviar agora\" do plugin: o save do Deck foi para a nuvem");
+            await pc.M.SincronizarAsync(id);   // o PC baixa o do Deck primeiro
+            Escrever(pc.Saves, "mario.srm", "pc de novo"); await pc.M.SincronizarAsync(id); Escrever(deck.Saves, "mario.srm", "deck de novo");
+            var e1 = await Api("GET", "/api/estado");
+            Conferir(e1.GetProperty("jogos")[0].GetProperty("situacao").GetString() == "Conflito", "Mudou nos dois: o plugin mostra conflito (" + e1.GetProperty("jogos")[0].GetProperty("situacao").GetString() + ")");
+            var r3 = await Api("POST", $"/api/enviar?id={id}");
+            Conferir(r3.GetProperty("ok").GetBoolean() && (await pc.M.JogoAsync(id)).Atual.NomeAparelho == deck.M.Ambiente.Estado.NomeAparelho, "\"Vale o do Deck\": o save do Deck vai para a nuvem");
+
+            // cofre do login (Linux)
+            var cofre = new CofreLinux(Path.Combine(casa, "cofre")); Directory.CreateDirectory(Path.Combine(casa, "cofre"));
+            cofre.Gravar(Encoding.UTF8.GetBytes("token-secreto"));
+            var cru = File.ReadAllBytes(Path.Combine(casa, "cofre", "google.bin"));
+            Conferir(Encoding.UTF8.GetString(cofre.Ler()) == "token-secreto" && !Encoding.UTF8.GetString(cru).Contains("token-secreto"), "Cofre do Linux: o login fica cifrado e volta certinho");
+
+        }
+        finally
+        {
+            nuc?.Dispose();
+            Environment.SetEnvironmentVariable("GMS_HOME_TESTE", null);
+            Environment.SetEnvironmentVariable("GMS_API_PORTA", null);
+            try { Directory.Delete(casa, true); } catch { }
+        }
     }
 
     /// <summary>[22] 0.8: a regra do R4 — Pokémon no Pokémon Fulldex, o resto do DS no melonDS (os dois de mentira).</summary>
@@ -975,7 +1073,7 @@ static class Program
         if (raiz == null) { Conferir(false, "Achar o código do GameModeSync"); return; }
         var chaves = new SortedSet<string>(StringComparer.Ordinal);
         var re = new System.Text.RegularExpressions.Regex(@"\bL\.[TF]\(\s*""((?:[^""\\]|\\.)*)""");
-        foreach (var pasta in new[] { "Core", "Ui", "App" })
+        foreach (var pasta in new[] { "Core", "Ui", "App", "Linux" })
             foreach (var arq in Directory.GetFiles(Path.Combine(raiz.FullName, pasta), "*.cs"))
                 foreach (System.Text.RegularExpressions.Match m in re.Matches(File.ReadAllText(arq)))
                     chaves.Add(System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value));
