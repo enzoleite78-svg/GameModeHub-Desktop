@@ -54,14 +54,8 @@
                     <RadioButton x:Name="NavProgramas" Style="{StaticResource NavItem}" GroupName="nav" Tag="programas" Content="🧩   Programas" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavHdr" Style="{StaticResource NavItem}" GroupName="nav" Tag="hdr" Content="✨   HDR nos jogos" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavControles" Style="{StaticResource NavItem}" GroupName="nav" Tag="controles" Content="🕹   Controle e atalhos" Checked="Nav_Checked"/>
-                    <!-- 3.4.27: na Padrão, Saves do 3DS / Saúde / Emuladores / EmuSync ficam juntos em "Sincronizar na nuvem" (Views/NuvemView.cs).
-                         NavSaves3ds só aparece na Lite (MainWindow.Lite.cs). -->
-                    <RadioButton x:Name="NavNuvem" Style="{StaticResource NavItem}" GroupName="nav" Tag="nuvem" Content="☁   Sincronizar na nuvem" Checked="Nav_Checked"
-                                 ToolTip="Saves na nuvem (EmuSync), emuladores, saúde dos saves e saves do 3DS num lugar só"/>
                     <RadioButton x:Name="NavSegundaTela" Style="{StaticResource NavItem}" GroupName="nav" Tag="segundatela" Content="📺   Segunda Tela" Checked="Nav_Checked" Visibility="Collapsed"
                                  ToolTip="Wii U e 3DS com duas telas: uma na TV e a outra no Switch"/>
-                    <RadioButton x:Name="NavSaves3ds" Style="{StaticResource NavItem}" GroupName="nav" Tag="saves3ds" Content="🎮   Saves do 3DS" Checked="Nav_Checked" Visibility="Collapsed"
-                                 ToolTip="Leva os backups do Checkpoint do Nintendo 3DS para o emulador do PC e de volta"/>
                     <RadioButton x:Name="NavAparencia" Style="{StaticResource NavItem}" GroupName="nav" Tag="aparencia" Content="🎨   Aparência" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavGeral" Style="{StaticResource NavItem}" GroupName="nav" Tag="geral" Content="⚙   Geral" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavAddons" Style="{StaticResource NavItem}" GroupName="nav" Tag="addons" Content="🛒   Addons" Checked="Nav_Checked"
@@ -377,19 +371,6 @@
                 <ContentControl x:Name="ConteudoHdr" Focusable="False"/>
             </ScrollViewer>
 
-            <!-- ===== SAVES DO 3DS (NOVO 3.4.22: Views/Saves3dsView.cs) ===== -->
-            <ScrollViewer x:Name="PgSaves3ds" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="34,28">
-                <StackPanel MaxWidth="780" HorizontalAlignment="Left">
-                    <TextBlock Text="Saves do 3DS" Style="{StaticResource Titulo}"/>
-                    <TextBlock Text="Leve os backups do Checkpoint do seu Nintendo 3DS para o emulador do PC (Azahar) e de volta, pela rede local." Style="{StaticResource Sub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                    <ContentControl x:Name="ConteudoSaves3ds" Focusable="False"/>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ===== SINCRONIZAR NA NUVEM (3.4.27: Views/NuvemView.cs) — abas Jogos, Emuladores, Saúde, Saves do 3DS, EmuSync.
-                 Substitui as telas soltas "Saúde dos saves" e "Emuladores". Só na Padrão. ===== -->
-            <ContentControl x:Name="PgNuvem" Visibility="Collapsed" Focusable="False"/>
-
             <!-- ===== SEGUNDA TELA (3.4.34: Views/SegundaTelaView.cs). Só na Padrão e só com a chave ligada em Geral ===== -->
             <ContentControl x:Name="PgSegundaTela" Visibility="Collapsed" Focusable="False"/>
 
@@ -529,7 +510,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 3.4.34: liga/desliga Sincronizações e Segunda Tela (Views/OpcoesInstalacaoView.cs). Escondido na Lite -->
+                    <!-- 3.4.34: liga/desliga a Segunda Tela; 3.4.45: aviso de que os saves foram para o GameModeSync (Views/OpcoesInstalacaoView.cs). Escondido na Lite -->
                     <TextBlock x:Name="TxtOpcoes" Text="OPÇÕES DE INSTALAÇÃO" Style="{StaticResource Rotulo}"/>
                     <ContentControl x:Name="ConteudoOpcoes" Focusable="False"/>
 

@@ -14,8 +14,8 @@ Vá em **[Releases](../../releases/latest)** e baixe:
 |---|---|
 | `GameModeHub-Setup.exe` | **Instalador** da edição Padrão (recomendado): instala só para o seu usuário, cria atalho no Menu Iniciar e permite atualizar pelo próprio app |
 | `GameModeOn-Setup.exe` | **Instalador** do **GameModeOn** |
-| `GameModeHub.exe` | Edição **Padrão** portátil (tudo: addons, loja de temas, HDR por jogo, EmuSync, limpeza) |
-| `GameModeOn.exe` | **GameModeOn** portátil, bem pequeno (~1,4 MB): só o de videogame (modos, programas, celular, controle e atalhos, HDR nos jogos), sem nuvem nem addons. **Precisa do [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)** |
+| `GameModeHub.exe` | Edição **Padrão** portátil (tudo: addons, loja de temas, HDR por jogo, Segunda Tela, limpeza) |
+| `GameModeOn.exe` | **GameModeOn** portátil, bem pequeno (~1,4 MB): só o de videogame (modos, programas, celular, controle e atalhos, HDR nos jogos), sem addons. **Precisa do [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)** |
 | `GameModeHub-Lite.exe`, `GameModeHub-Lite-Setup.exe` | Os mesmos arquivos do GameModeOn com o nome antigo (para as versões já instaladas acharem a atualização) |
 | `GameModeHub.apk` | App do **celular** (Android) |
 | `SHA256SUMS.txt` | Códigos para conferir se o arquivo baixado está íntegro |
@@ -46,17 +46,13 @@ Versões antigas (4.x) só abrem a página da release para você baixar à mão.
 - **Segunda Tela** (Padrão): jogos de **Wii U** (Cemu) e **3DS** (Azahar) com duas telas: uma na TV e a outra no Switch, pelo Moonlight, ou em outro monitor. Quando um jogo abre, o app pausa, pergunta como você quer jogar e arruma controle e telas sozinho.
 - **Bateria e botões extras** (Padrão): o menu HOME da Segunda Tela mostra a bateria do controle e programa os botões de trás e os dois pequenos de cima do **GameSir G7 Pro 8K** e do **8BitDo Ultimate 2**. Vale só enquanto um emulador está aberto (em todos, ou só naquele jogo); ao fechar, o controle volta ao que estava no programa do fabricante.
 - **Opções de instalação** (Padrão): em Geral, ligue só o que usa (Sincronizações, Segunda Tela) e libere espaço.
-- **Sincronizar na nuvem** (Padrão): uma tela só, com abas, para os saves: a lista de jogos do EmuSync no visual do app (estado de cada jogo, sincronizar agora, automático), Emuladores, Saúde dos saves, Saves do Switch, Saves do 3DS, **Saves do R4** (o microSD do cartão R4 no leitor do PC: copia os saves de DS e GBA, avisa os em branco, devolve ao cartão e liga cada save ao do PC (Pokémon Fulldex, melonDS ou RetroArch): o que você jogou no PC volta ao cartão por um botão) e **RetroArch** (o RetroArch do Switch desbloqueado, do Steam Deck ou de outro PC guarda os saves no seu PC pela rede de casa, com a Sincronização na nuvem que já vem nele; dá para ligar às pastas do RetroArch do PC, e aí o save do Switch vai junto para os outros aparelhos pelo EmuSync).
-- **Emuladores** (Padrão): acha as pastas de save de uns 20 emuladores (RetroArch, Dolphin, PCSX2, PPSSPP, Azahar, Cemu, RPCS3, Ryujinx…), com tutorial para cada um, e liga cada pasta ao EmuSync com um clique (confere o conteúdo e faz cópia de segurança antes). Dá para acrescentar outros emuladores num arquivo de texto, sem programar.
-- **Saves do Nintendo 3DS** (experimental): o programa `3ds/` leva os backups do Checkpoint para o PC (Azahar/Lime3DS/Citra) e traz de volta pela rede local.
-- **Saves do Nintendo Switch** (Padrão, experimental): o programa `switch/`, para Switch desbloqueado, manda os saves dos jogos para o PC pela rede de casa. O PC guarda as 10 últimas cópias de cada jogo e, se houver o emulador Eden, coloca o save nele (com cópia do anterior). Também traz de volta, como backup do JKSV. O save do jogo é aberto só para leitura.
+- **Saves e nuvem**: ficam no app separado [GameModeSync](https://github.com/enzoleite78-svg/GameModeSync) (Google Drive, 3DS, Switch, RetroArch, cartão R4, Steam Deck). O GameModeHub não mexe em saves desde a 3.4.45.
 
 ## Pastas
 
 - `desktop/` — app do PC (WPF, .NET 10). Notas de cada versão em `desktop/MUDANCAS-*.md`.
 - `mobile/` — app do celular (Android, .NET 10).
-- `3ds/` — programa homebrew do Nintendo 3DS (C, devkitPro). A release traz o `GameModeHub-3DS.3dsx`.
-- `switch/` — programa homebrew do Nintendo Switch (C, libnx). A release traz o `GameModeHub-Switch.nro`.
+- `3ds/` e `switch/` — programas homebrew que antes falavam com o GameModeHub; hoje pareiam com o GameModeSync.
 - `installer/` — script do instalador (Inno Setup 6).
 - `ARQUITETURA.md` — **guia para quem for mexer no código**: o que cada parte faz, como se falam, como compilar e publicar.
 - `tools/AssinarAddon/` — ferramenta do criador para empacotar e **assinar** addons oficiais (a chave privada nunca vai para o GitHub).
@@ -84,7 +80,7 @@ O app do celular é assinado com uma chave privada que **não** está neste repo
 
 - **e_Almeida25** — criador e direção do projeto.
 - Desenvolvido com o **Claude Code** (Anthropic) e, no começo, com o Google Gemini.
-- Integrações de terceiros (cada uma com a licença do seu autor): [EmuSync](https://github.com/emu-sync/EmuSync), [BleachBit](https://github.com/bleachbit/bleachbit) (GPL-3.0), [term.ooo](https://term.ooo).
+- Integrações de terceiros (cada uma com a licença do seu autor): [BleachBit](https://github.com/bleachbit/bleachbit) (GPL-3.0), [term.ooo](https://term.ooo).
 - Comunicação com o 8BitDo Ultimate 2: baseada na documentação de [MiguelSanzBr/8bitdo-ultimate2-linux](https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux) (licença MIT). GameSir e 8BitDo são marcas dos seus donos; este projeto não tem ligação com elas.
 
 ## Licença

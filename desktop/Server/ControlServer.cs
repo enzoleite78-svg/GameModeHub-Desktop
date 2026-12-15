@@ -1,10 +1,10 @@
 ﻿// ======================================================================================================
 //  ARQUIVO: Server/ControlServer.cs
-//  Servidor HTTP proprio (TcpListener, so rede local) que o celular e o programa do 3DS usam para controlar o PC.
-//  Pareamento: POST /pair com codigo de 6 digitos (valido 10 min, mostrado na aba Celular / Saves do 3DS) devolve um token. Depois toda chamada leva o token (cabecalho X-GMH-Token, Bearer ou t=).
-//  Rotas (switch grande em Rotear): /status, /apps, /audio/*, /midia/*, /restaurar, /kill, /jogos, /mouse/*, /teclado, /tela, /arquivo (upload), /3ds/* (saves do 3DS), /switch/* (saves do Switch, em texto simples), /timer, /tv, /perfis, energia...
-//  Rotas de upload (/arquivo e /3ds/enviar) leem o corpo em streaming para um arquivo temporario (limites 300 MB e 64 MB). Qualquer rota nova que mude algo deve chamar Marcar(...) (avisa o usuario) e nao pode ser acionada sem token.
-//  Regras do 3DS ficam em Services/Saves3dsService.cs e as do Switch em Services/SavesSwitchService.cs; este arquivo so recebe, valida o token e repassa.
+//  Servidor HTTP proprio (TcpListener, so rede local) que o celular usa para controlar o PC.
+//  Pareamento: POST /pair com codigo de 6 digitos (valido 10 min, mostrado na aba Celular) devolve um token. Depois toda chamada leva o token (cabecalho X-GMH-Token, Bearer ou t=).
+//  Rotas (switch grande em Rotear): /status, /apps, /audio/*, /midia/*, /restaurar, /kill, /jogos, /mouse/*, /teclado, /tela, /arquivo (upload), /timer, /tv, /perfis, energia...
+//  A rota de upload (/arquivo) le o corpo em streaming para um arquivo temporario (ate 300 MB). Qualquer rota nova que mude algo deve chamar Marcar(...) (avisa o usuario) e nao pode ser acionada sem token.
+//  3.4.45: as rotas de saves (/3ds/*, /switch/*) e o servidor do RetroArch (/retroarch/) sairam: agora sao do app GameModeSync (porta 5060).
 // ======================================================================================================
 using System;
 using System.Collections.Generic;
@@ -48,7 +48,7 @@ namespace GameModeHub.Server
 
         // ações que mudam muito o PC: só por POST (um link aberto sem querer não desliga nada)
         private static readonly HashSet<string> SoPost = new(StringComparer.OrdinalIgnoreCase)
-            { "/desligar", "/reiniciar", "/suspender", "/kill", "/kill/ativo", "/timer", "/arquivo", "/3ds/enviar", "/3ds/confirmar", "/switch/comecar", "/switch/pasta", "/switch/enviar", "/switch/confirmar", "/switch/aplicar" };
+            { "/desligar", "/reiniciar", "/suspender", "/kill", "/kill/ativo", "/timer", "/arquivo" };
 
         public string CodigoPareamento
         {
@@ -111,7 +111,6 @@ namespace GameModeHub.Server
             public string Metodo, Caminho; public Dictionary<string, string> Query = new(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, string> Headers = new(StringComparer.OrdinalIgnoreCase); public string Corpo = "";
             public string ArquivoTemp;   // /arquivo: corpo gravado direto em disco
-            public bool Dav;             // 3.4.30: pedido do RetroArch (/retroarch/...), o corpo é lido por Server/RetroArchDav.cs
         }
 
         /// <summary>Resposta: corpo string = JSON; byte[] = imagem JPEG.</summary>
@@ -139,15 +138,6 @@ namespace GameModeHub.Server
                     {
                         var req = await LerRequisicao(ns, buf, pend, ct);
                         if (req == null) break;
-
-#if !LITE
-                        // ---- 3.4.30: saves do RetroArch (WebDAV em /retroarch/) ----
-                        if (req.Dav)
-                        {
-                            if (!await RetroArchDav.Atender(ns, req.Metodo, req.Caminho, req.Headers, pend, buf, remoto, ct)) return;
-                            continue;
-                        }
-#endif
 
                         // ---- WebSocket ----
                         if (req.Caminho.TrimEnd('/').Equals("/ws", StringComparison.OrdinalIgnoreCase) &&
@@ -211,18 +201,13 @@ namespace GameModeHub.Server
             {
                 int d = linhas[i].IndexOf(':'); if (d > 0) r.Headers[linhas[i].Substring(0, d).Trim()] = linhas[i].Substring(d + 1).Trim();
             }
-#if !LITE
-            if (RetroArchDav.Pega(r.Caminho)) { r.Dav = true; return r; }   // 3.4.30: o corpo fica para o RetroArchDav
-#endif
             if (r.Headers.TryGetValue("Content-Length", out var cl) && long.TryParse(cl, out long len) && len > 0)
             {
                 // NOVO 4.2: arquivo enviado pelo celular vai direto para o disco (até 300 MB), e só depois do token conferido
                 var caminhoUp = r.Caminho.TrimEnd('/');
-                bool sobe3ds = !Core.AppInfo.Lite && caminhoUp.Equals("/3ds/enviar", StringComparison.OrdinalIgnoreCase);   // 3.4.21: arquivo de save vindo do 3DS
-                bool sobeSwitch = !Core.AppInfo.Lite && caminhoUp.Equals("/switch/enviar", StringComparison.OrdinalIgnoreCase);   // 3.4.41: arquivo de save vindo do Switch
-                if (sobe3ds || sobeSwitch || caminhoUp.Equals("/arquivo", StringComparison.OrdinalIgnoreCase))
+                if (caminhoUp.Equals("/arquivo", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (len > (sobe3ds ? 64L : 300L) * 1024 * 1024 || !TokenValido(r)) return null;
+                    if (len > 300L * 1024 * 1024 || !TokenValido(r)) return null;
                     r.ArquivoTemp = Path.Combine(Path.GetTempPath(), "gmh-" + Guid.NewGuid().ToString("N"));
                     using var fs = File.Create(r.ArquivoTemp);
                     long falta = len;
@@ -282,8 +267,6 @@ namespace GameModeHub.Server
 
         private static string Json(object o) => JsonSerializer.Serialize(o, JsonOpt);
         private static Resp Ok(object o) => new Resp(200, Json(o));
-        private const string TipoTexto = "text/plain; charset=utf-8";
-        private static Resp Txt(bool ok, string texto) => new Resp(ok ? 200 : 400, Encoding.UTF8.GetBytes((ok ? "OK\t" : "ERRO\t") + texto), TipoTexto);   // /switch/*
 
         private static string Str(Req r, params string[] nomes)
         {
@@ -460,68 +443,6 @@ namespace GameModeHub.Server
                         Views.ToastWindow.Mostrar("Arquivo recebido do celular", Path.GetFileName(destino) + " · em Downloads\\GameModeHub", "📥");
                         return Ok(new { ok = true, caminho = destino });
                     }
-
-#if !LITE
-                // ---- 3.4.21: saves do Nintendo 3DS (app GameModeHub-3DS). 3.4.28: não existe na Lite ----
-                case var p3 when p3.StartsWith("/3ds/") && !RecursosService.NuvemLigada:   // 3.4.34
-                    return new Resp(403, Json(new { ok = false, erro = "As Sincronizações estão desligadas no PC (Geral > Opções de instalação)" }));
-                case "/3ds/jogos": return Ok(Saves3dsService.Listar());
-                case "/3ds/baixar":
-                    {
-                        var res = Saves3dsService.Baixar(Str(r, "id"), Str(r, "nome"));
-                        return res.ok ? new Resp(200, res.dados, "application/octet-stream") : new Resp(404, Json(new { ok = false, erro = res.erro }));
-                    }
-                case "/3ds/enviar":
-                    {
-                        if (r.ArquivoTemp == null) return new Resp(400, Json(new { ok = false, erro = "arquivo vazio" }));
-                        var res = Saves3dsService.Receber(Str(r, "id"), Str(r, "nome"), r.ArquivoTemp, Str(r, "limpar") == "1", Str(r, "jogo"));
-                        if (res.ok) r.ArquivoTemp = null;
-                        return res.ok ? Ok(new { ok = true }) : new Resp(400, Json(new { ok = false, erro = res.erro }));
-                    }
-                case "/3ds/confirmar":
-                    {
-                        var res = await Task.Run(() => Saves3dsService.Confirmar(Str(r, "id")));
-                        if (res.ok) { Marcar("Save do 3DS recebido"); Views.ToastWindow.Mostrar("Save do 3DS recebido", res.resumo, "🎮"); }
-                        return res.ok ? Ok(new { ok = true, resumo = res.resumo }) : new Resp(400, Json(new { ok = false, erro = res.resumo }));
-                    }
-
-                // ---- 3.4.41: saves do Nintendo Switch (app GameModeHub-Switch). Resposta em texto: "OK" ou "ERRO", TAB, mensagem ----
-                case var ps when ps.StartsWith("/switch/") && !RecursosService.NuvemLigada:
-                    return Txt(false, "As Sincronizações estão desligadas no PC (Geral > Opções de instalação)");
-                case "/switch/jogos": return new Resp(200, Encoding.UTF8.GetBytes(await Task.Run(SavesSwitchService.TextoJogos)), TipoTexto);
-                case "/switch/versoes": return new Resp(200, Encoding.UTF8.GetBytes(await Task.Run(() => SavesSwitchService.TextoVersoes(Str(r, "id")))), TipoTexto);
-                case "/switch/arquivos":
-                    {
-                        var res = await Task.Run(() => SavesSwitchService.TextoArquivos(Str(r, "id"), Str(r, "v")));
-                        return res.ok ? new Resp(200, Encoding.UTF8.GetBytes(res.texto), TipoTexto) : Txt(false, res.texto);
-                    }
-                case "/switch/baixar":
-                    {
-                        var b = await Task.Run(() => SavesSwitchService.Baixar(Str(r, "id"), Str(r, "v"), Str(r, "nome")));
-                        return b != null ? new Resp(200, b, "application/octet-stream") : Txt(false, "o PC não achou este arquivo");
-                    }
-                case "/switch/comecar":
-                    {
-                        _ = long.TryParse(Str(r, "bytes"), out var bytes);
-                        var res = SavesSwitchService.Comecar(Str(r, "id"), Str(r, "jogo"), Str(r, "usuario"), Int(r, 0, "n"), bytes);
-                        return Txt(res.ok, res.texto);
-                    }
-                case "/switch/pasta": { var res = SavesSwitchService.CriarPasta(Str(r, "id"), Str(r, "nome")); return Txt(res.ok, res.texto); }
-                case "/switch/enviar":
-                    {
-                        var res = await Task.Run(() => SavesSwitchService.Receber(Str(r, "id"), Str(r, "nome"), Str(r, "sha"), r.ArquivoTemp));
-                        if (res.ok) r.ArquivoTemp = null;
-                        return Txt(res.ok, res.texto);
-                    }
-                case "/switch/confirmar":
-                case "/switch/aplicar":
-                    {
-                        bool aplicar = rota.EndsWith("aplicar");
-                        var res = await Task.Run(() => aplicar ? SavesSwitchService.Aplicar(Str(r, "id"), Str(r, "usuario")) : SavesSwitchService.Confirmar(Str(r, "id")));
-                        if (res.ok) { Marcar("Save do Switch recebido"); if (Str(r, "quieto") != "1") Views.ToastWindow.Mostrar("Save do Switch recebido", res.texto, "🎮"); }
-                        return Txt(res.ok, res.estado + "\t" + res.texto);
-                    }
-#endif
 
                 // ---- energia / timer ----
                 case "/timer":

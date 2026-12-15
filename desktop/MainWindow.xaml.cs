@@ -186,9 +186,7 @@ namespace GameModeHub
             PgCelular.Visibility = nome == "celular" ? Visibility.Visible : Visibility.Collapsed;
             PgProgramas.Visibility = nome == "programas" ? Visibility.Visible : Visibility.Collapsed;
             PgControles.Visibility = nome == "controles" ? Visibility.Visible : Visibility.Collapsed;
-            PgSaves3ds.Visibility = nome == "saves3ds" ? Visibility.Visible : Visibility.Collapsed;
             PgHdr.Visibility = nome == "hdr" ? Visibility.Visible : Visibility.Collapsed;
-            PgNuvem.Visibility = nome == "nuvem" ? Visibility.Visible : Visibility.Collapsed;
             PgSegundaTela.Visibility = nome == "segundatela" ? Visibility.Visible : Visibility.Collapsed;
             PgAparencia.Visibility = nome == "aparencia" ? Visibility.Visible : Visibility.Collapsed;
             PgGeral.Visibility = nome == "geral" ? Visibility.Visible : Visibility.Collapsed;
@@ -204,14 +202,6 @@ namespace GameModeHub
                 case "programas": AtualizarProgramas(); BtnVarrer_Click(null, null); break;
                 case "controles": CarregarControles(); break;
 #if !LITE
-                case "saves3ds":
-                    if (ConteudoSaves3ds.Content is not Saves3dsView s3ds) ConteudoSaves3ds.Content = s3ds = new Saves3dsView(this, IrPara);
-                    s3ds.Atualizar();
-                    break;
-                case "nuvem":
-                    if (PgNuvem.Content is not NuvemView nuvem) PgNuvem.Content = nuvem = new NuvemView(this, IrPara, PaginaMotorNuvem);
-                    nuvem.Atualizar();
-                    break;
                 case "segundatela":   // 3.4.34
                     if (PgSegundaTela.Content is not SegundaTelaView st) PgSegundaTela.Content = st = new SegundaTelaView(this);
                     st.Atualizar();
@@ -229,18 +219,7 @@ namespace GameModeHub
 
         private void IrPara(string nome)
         {
-#if !LITE
-            // 3.4.27: as telas antigas viraram abas de "Sincronizar na nuvem" ("nuvem:<aba>" abre direto numa aba)
-            if (nome is "saude" or "emuladores" or "saves3ds" or "savesswitch" or "emusync" || nome.StartsWith("nuvem:"))
-            {
-                if (!RecursosService.NuvemLigada) { IrPara("geral"); return; }   // 3.4.34: desligada em Opções de instalação
-                var aba = nome.StartsWith("nuvem:") ? nome.Substring(6) : nome;
-                if (NavNuvem.IsChecked != true) NavNuvem.IsChecked = true; else MostrarPagina("nuvem");
-                (PgNuvem.Content as NuvemView)?.Abrir(aba);
-                return;
-            }
-#endif
-            var rb = nome switch { "celular" => NavCelular, "programas" => NavProgramas, "controles" => NavControles, "saves3ds" => NavSaves3ds, "hdr" => NavHdr, "nuvem" => NavNuvem, "segundatela" => NavSegundaTela, "aparencia" => NavAparencia, "geral" => NavGeral, "addons" => NavAddons, _ => NavInicio };
+            var rb = nome switch { "celular" => NavCelular, "programas" => NavProgramas, "controles" => NavControles, "hdr" => NavHdr, "segundatela" => NavSegundaTela, "aparencia" => NavAparencia, "geral" => NavGeral, "addons" => NavAddons, _ => NavInicio };
             if (rb.IsChecked == true) MostrarPagina(nome); else rb.IsChecked = true;
         }
 
@@ -559,7 +538,7 @@ namespace GameModeHub
             ValidarAtalhoEditor();
             MontarCores();
 
-            NavInicio.IsChecked = NavCelular.IsChecked = NavProgramas.IsChecked = NavControles.IsChecked = NavSaves3ds.IsChecked = NavNuvem.IsChecked = NavHdr.IsChecked = NavAparencia.IsChecked = NavGeral.IsChecked = false;
+            NavInicio.IsChecked = NavCelular.IsChecked = NavProgramas.IsChecked = NavControles.IsChecked = NavHdr.IsChecked = NavAparencia.IsChecked = NavGeral.IsChecked = false;
             MostrarPagina("modo");
             PgModo.ScrollToTop();
             _carregando = false;

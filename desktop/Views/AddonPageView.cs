@@ -29,7 +29,6 @@ namespace GameModeHub.Views
         public AddonManifest Addon { get; }
         readonly Window _dono;
         WebView2 _web;
-        ComponentePageView _comp;
         bool _iniciado;
 
         public AddonPageView(AddonManifest a, Window dono, bool embutido = false)
@@ -98,13 +97,7 @@ namespace GameModeHub.Views
 
             // ---------- conteúdo ----------
             bool temWeb = !string.IsNullOrWhiteSpace(p.Web);
-            if (a.Componente != null && a.Oficial)
-            {
-                // NOVO 4.4: addon oficial com programa integrado (ex.: EmuSync) — tudo dentro desta aba
-                _comp = new ComponentePageView(a, dono);
-                Children.Add(_comp);
-            }
-            else if (temWeb)
+            if (temWeb)
             {
                 // com página web, as seções viram uma barra de botões acima dela
                 var botoes = p.Secoes.SelectMany(s => s.Itens).Where(i => i.Tipo is "botao" or "link").ToList();
@@ -303,7 +296,6 @@ namespace GameModeHub.Views
 
         public void Liberar()
         {
-            try { _comp?.Liberar(); } catch { }
             try { _web?.Dispose(); } catch { }
             _web = null;
         }

@@ -75,7 +75,6 @@ namespace GameModeHub
             AddonService.Carregar();          // NOVO 4.3: antes do tema (o tema pode vir de um addon)
             TemaPacoteService.Carregar();     // NOVO 4.4: pacotes de tema baixados
             RecursosService.Preparar();       // 3.4.34: opções de instalação (e o addon do Cemu que virou parte do app)
-            ComponenteService.IniciarAutomatico();   // NOVO 4.4: liga o que pede para rodar junto (ex.: sincronização do EmuSync)
 #endif
             ThemeService.AplicarTema(c.Tema);
             ThemeService.AplicarAccent(AppInfo.Lite ? "#3DDC84" : c.Accent);
@@ -309,7 +308,6 @@ namespace GameModeHub
             {
 #if !LITE
                 if (_donoDoMutex) SegundaTelaService.Parar();   // 3.4.33: nunca deixa o jogo pausado nem o som mudo
-                ComponenteService.Parar();      // NOVO 4.4: desliga programas integrados (ex.: motor do EmuSync)
 #endif
                 if (_donoDoMutex) HdrJogosService.Parar();   // NOVO 4.8: não deixa o HDR ligado
                 Servidor?.Dispose(); Farol?.Dispose(); Controle?.Dispose(); Atalhos?.Dispose();

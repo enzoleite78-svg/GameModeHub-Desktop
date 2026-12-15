@@ -1,6 +1,6 @@
 // ======================================================================================================
 //  ARQUIVO: Views/OpcoesInstalacaoView.cs
-//  Bloco "OPCOES DE INSTALACAO" da tela Geral (3.4.34, so na Padrao): chaves para ligar/desligar as Sincronizacoes e a Segunda Tela, com o espaco que cada uma ocupa.
+//  Bloco "OPCOES DE INSTALACAO" da tela Geral (3.4.34, so na Padrao): chave para ligar/desligar a Segunda Tela, com o espaco que ocupa. 3.4.45: no lugar das Sincronizacoes, um aviso de que elas foram para o app GameModeSync.
 //  Antes de desligar mostra um aviso (AvisoWindow, em PecasTela.cs) com o que esta configurado, o que para, quanto espaco volta e o que NAO e apagado. O trabalho fica em Services/RecursosService.cs.
 // ======================================================================================================
 using System;
@@ -19,8 +19,8 @@ namespace GameModeHub.Views
     {
         readonly Window _dono;
         readonly Action<string> _irPara;
-        readonly CheckBox _nuvem = Interruptor("Sincronizações"), _tela = Interruptor("Segunda Tela");
-        readonly TextBlock _nuvemTam = Peca.Sub("", new Thickness(0, 4, 0, 0)), _telaTam = Peca.Sub("", new Thickness(0, 4, 0, 0));
+        readonly CheckBox _tela = Interruptor("Segunda Tela");
+        readonly TextBlock _telaTam = Peca.Sub("", new Thickness(0, 4, 0, 0));
         bool _ocupado;
 
         static CheckBox Interruptor(string nome) { var c = Peca.Estilo(new CheckBox { Content = nome, FontWeight = FontWeights.SemiBold }, "Interruptor"); AutomationProperties.SetName(c, nome); return c; }
@@ -31,26 +31,26 @@ namespace GameModeHub.Views
             SetResourceReference(StyleProperty, "Card");
             var p = new StackPanel();
             p.Children.Add(Peca.Sub("Deixe ligado só o que você usa. O que está desligado some da lateral e não gasta memória.", new Thickness(0, 0, 0, 14)));
-            p.Children.Add(_nuvem);
-            p.Children.Add(Peca.Sub("☁  Leva os saves dos emuladores, do RetroArch e do 3DS para a nuvem e para os outros aparelhos.", new Thickness(0, 6, 0, 0)));
-            p.Children.Add(_nuvemTam);
-            var div = new Border { Height = 1, Margin = new Thickness(0, 14, 0, 14) }; div.SetResourceReference(BackgroundProperty, "Surface2Brush");
-            p.Children.Add(div);
             p.Children.Add(_tela);
             p.Children.Add(Peca.Sub("📺  Jogos de Wii U e 3DS com duas telas: uma na TV e a outra no Switch (ou em outro monitor).", new Thickness(0, 6, 0, 0)));
             p.Children.Add(_telaTam);
+            var div = new Border { Height = 1, Margin = new Thickness(0, 14, 0, 14) }; div.SetResourceReference(BackgroundProperty, "Surface2Brush");
+            p.Children.Add(div);
+            var sync = new TextBlock { Text = "☁  Saves e nuvem", FontWeight = FontWeights.SemiBold }; sync.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            p.Children.Add(sync);
+            p.Children.Add(Peca.Sub("A sincronização de saves (3DS, Switch, RetroArch, cartão R4 e emuladores) agora é feita pelo GameModeSync, um app separado. O GameModeHub não mexe mais nos seus saves.", new Thickness(0, 6, 0, 0)));
+            var link = new Button { Content = "Baixar o GameModeSync  ↗", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+            link.SetResourceReference(StyleProperty, "BtnSecundario");
+            link.Click += (s, e) => ProcessService.Abrir("https://github.com/enzoleite78-svg/GameModeSync/releases");
+            p.Children.Add(link);
             Child = p;
-            _nuvem.Click += async (s, e) => await Trocar(_nuvem, LigarNuvem, DesligarNuvem);
             _tela.Click += async (s, e) => await Trocar(_tela, LigarTela, DesligarTela);
         }
 
         public async void Atualizar()
         {
-            _nuvem.IsChecked = RecursosService.NuvemLigada; _tela.IsChecked = RecursosService.SegundaTelaLigada;
-            var (motor, extra) = await Task.Run(() => (RecursosService.LiberaNuvem(), RecursosService.TamanhoPersonalizacao()));
-            _nuvemTam.Text = !RecursosService.NuvemLigada ? $"Desligada. Para usar de novo, o app baixa o motor (EmuSync): cerca de {RecursosService.MotorBaixarMB} MB."
-                : motor > 0 ? $"Ocupa {RecursosService.Texto(motor)} no PC e cerca de {RecursosService.MotorMemoriaMB} MB de memória enquanto o app está aberto."
-                : $"Ligada, mas o motor (EmuSync) ainda não foi baixado: cerca de {RecursosService.MotorBaixarMB} MB, dentro da aba.";
+            _tela.IsChecked = RecursosService.SegundaTelaLigada;
+            var extra = await Task.Run(RecursosService.TamanhoPersonalizacao);
             _telaTam.Text = "Quase não ocupa espaço: 0,2 MB, que já fazem parte do programa" + (extra > 0 ? $", mais {RecursosService.Texto(extra)} da música e das imagens que você escolheu." : ".");
         }
 
@@ -64,29 +64,7 @@ namespace GameModeHub.Views
             finally { _ocupado = false; c.IsEnabled = true; Atualizar(); }
         }
 
-        void LigarNuvem() { RecursosService.LigarNuvem(); _irPara("nuvem:jogos"); }
         void LigarTela() { RecursosService.LigarSegundaTela(); _irPara("segundatela"); }
-
-        async Task DesligarNuvem()
-        {
-            var r = await RecursosService.LerNuvem();
-            var agora = new List<string>();
-            if (r.Jogos > 0) agora.Add($"•  {r.Jogos} {(r.Jogos == 1 ? "jogo" : "jogos")} no EmuSync, {r.Automaticos} no automático");
-            if (r.RetroArch) agora.Add("•  Servidor do RetroArch ligado" + (r.SavesRetroArch > 0 ? $" ({r.SavesRetroArch} arquivos guardados)" : ""));
-            if (agora.Count == 0) agora.Add("•  Nada configurado no momento.");
-            var acontece = new List<string> { "•  A tela “Sincronizar na nuvem” sai da lateral e os saves deste PC param de ir para a nuvem e de receber novidades.", "•  O Switch e o 3DS não conseguem mais enviar saves para este PC." };
-            acontece.Add(r.Libera > 0 ? $"•  O motor baixado é apagado e libera {RecursosService.Texto(r.Libera)}. Para voltar, baixa de novo (cerca de {RecursosService.MotorBaixarMB} MB)." : "•  Não libera espaço: o motor do EmuSync não está baixado.");
-            if (r.OutroEmuSync) acontece.Add("•  Existe outro EmuSync rodando neste PC. O app não mexe nele: ele continua sincronizando sozinho.");
-            var (sim, login) = AvisoWindow.Perguntar(_dono, "Desligar as Sincronizações?", "", new[]
-            {
-                ("Configurado agora", agora.ToArray()),
-                ("O que vai acontecer", acontece.ToArray()),
-                ("O que NÃO é apagado", new[] { "•  Seus saves neste PC, os saves na nuvem, a lista de jogos e as cópias de segurança. Ao ligar de novo, tudo volta como estava." }),
-            }, r.TemLogin ? "Apagar também o login da nuvem neste PC" : null, "Só marque se não for mais usar neste PC. Ao voltar, será preciso entrar na conta e escolher as pastas dos jogos de novo. Nenhum save é apagado.", "Desligar");
-            if (!sim) return;
-            var livre = await RecursosService.DesligarNuvem(login);
-            ToastWindow.Mostrar("Sincronizações desligadas", livre > 0 ? "Liberou " + RecursosService.Texto(livre) + "." : "Ligue de novo quando quiser.", "☁");
-        }
 
         async Task DesligarTela()
         {

@@ -45,28 +45,8 @@ namespace GameModeHub.Core
         /// <summary>NOVO 3.4.19: controle como mouse (fora dos jogos).</summary>
         /// <summary>NOVO 3.4.20: como mostrar os botões — xbox | playstation | nintendo (só visual).</summary>
         public string EstiloBotoes { get; set; } = "xbox";
-        /// <summary>NOVO 3.4.22: pasta de saves do emulador de 3DS escolhida pelo usuário ("" = achar sozinho: Azahar, Lime3DS, Citra).</summary>
-        public string Saves3dsPasta { get; set; } = "";
-        /// <summary>3.4.41: pasta do emulador de Switch ("" = achar sozinho: Eden, Citron...) e o usuário dele que recebe os saves ("" = o único que houver).</summary>
-        public string SavesSwitchPasta { get; set; } = "";
-        public string SavesSwitchPerfil { get; set; } = "";
         /// <summary>3.4.27: "MEUS ADDONS" recolhido na lateral (a setinha ▸/▾).</summary>
         public bool AddonsRecolhidos { get; set; }
-        /// <summary>3.4.30: servidor de saves do RetroArch (WebDAV em /retroarch/ na mesma porta do celular). Desligado até a pessoa ligar.</summary>
-        public bool RetroArchServidor { get; set; }
-        /// <summary>3.4.30: senha do servidor do RetroArch (usuário "retroarch"); gerada na primeira vez.</summary>
-        public string RetroArchSenha { get; set; } = "";
-        /// <summary>3.4.30: pasta onde ficam os saves do RetroArch ("" = &lt;dados&gt;\retroarch-nuvem).</summary>
-        public string RetroArchPasta { get; set; } = "";
-        /// <summary>3.4.31: "saves/" do servidor aponta para esta pasta (a do RetroArch deste PC, ligada ao EmuSync). "" = dentro de RetroArchPasta.</summary>
-        public string RetroArchPastaSaves { get; set; } = "";
-        /// <summary>3.4.31: "states/" do servidor aponta para esta pasta. "" = dentro de RetroArchPasta.</summary>
-        public string RetroArchPastaStates { get; set; } = "";
-        /// <summary>3.4.43: saves do cartão R4 ligados a um save do PC (RetroArch ou outro emulador). Ver Services/SavesR4Service.cs.</summary>
-        public List<SavesR4Ligacao> SavesR4Ligacoes { get; set; } = new();
-        /// <summary>3.4.44: pasta do Pokémon Fulldex e do melonDS separado (achadas sozinhas e lembradas aqui).</summary>
-        public string SavesR4Fulldex { get; set; } = "";
-        public string SavesR4MelonDs { get; set; } = "";
         public bool ModoMouse { get; set; } = true;
         public bool MouseAutomatico { get; set; } = true;
         public int MouseVelocidade { get; set; } = 5;             // 1 a 10
@@ -106,7 +86,6 @@ namespace GameModeHub.Core
         [System.Text.Json.Serialization.JsonPropertyName("CemuPad")] public SegundaTelaConfig SegundaTela { get; set; } = new();
         /// <summary>3.4.34, Geral → Opções de instalação (Services/RecursosService.cs). null = ainda não decidido: liga sozinho para quem tinha o addon "GamePad do Cemu".</summary>
         public bool? SegundaTelaLigada { get; set; }
-        public bool NuvemLigada { get; set; } = true;
         /// <summary>Explicações de telas que a pessoa já fechou no "Entendi".</summary>
         public List<string> ExplicacoesVistas { get; set; } = new();
         public Dictionary<string, string> TelasConhecidas { get; set; } = new();
@@ -200,14 +179,6 @@ namespace GameModeHub.Core
     {
         public string Nome { get; set; } = "";
         public bool Duas { get; set; }
-    }
-
-    /// <summary>3.4.43: um save do cartão R4 (Rel = caminho no cartão) ligado a um arquivo de save do PC. Base = "miolo" do save na última vez que os dois ficaram iguais.</summary>
-    public class SavesR4Ligacao
-    {
-        public string Rel { get; set; } = "";
-        public string Destino { get; set; } = "";
-        public string Base { get; set; } = "";
     }
 
     public class DispositivoPareado

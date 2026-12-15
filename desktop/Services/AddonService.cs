@@ -402,7 +402,8 @@ namespace GameModeHub.Services
             bool temaDele = c.Tema.StartsWith("addon:" + a.Id + "/", StringComparison.Ordinal) || (a.Id == IdCustomizacao && c.Tema == "custom");
             // cor de destaque que veio do tema do addon também volta ao padrão
             var destaqueDele = temaDele ? (c.Tema == "custom" ? TemaPersonalizado()?.Destaque : AcharTema(c.Tema)?.Destaque) : null;
-            if (a.Componente != null) ComponenteService.Remover(a);   // desliga o motor e apaga o que foi baixado
+            // 3.4.45: addon com programa (era só o EmuSync): o app não roda mais esses programas; apaga o que foi baixado
+            if (a.Componente != null) try { var p = Path.Combine(Paths.DataDir, "componentes", a.Id); if (Directory.Exists(p)) Directory.Delete(p, true); } catch (Exception ex) { Log.Warn("Remover componente: " + ex.Message); }
             if (a.Id == LimpezaService.IdAddon) LimpezaService.Remover();   // NOVO 4.8: apaga o BleachBit baixado
             var velho = Path.Combine(Paths.AddonsDir, ".old-" + Guid.NewGuid().ToString("N"));
             Directory.Move(a.Pasta, velho);
